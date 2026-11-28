@@ -2,6 +2,15 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.1.2] — 2026-11-28
+
+### Fixed
+- **High-Confidence 2-Letter Russian Whitelist in `EN -> RU` Auto-Switch (`TextTransformEngine.swift`)**:
+  - Added immediate capitalization-preserving conversion for common 2-letter and short Russian words typed in English layout (`Ye` → `Ну`, `ye` → `ну`, `Lf` → `Да`, `Yt` → `Не`, `Jy` → `Он`, `Ns` → `Ты`, `Vs` → `Мы`, `Ds` → `Вы`, `Bp` → `Из`, `Jn` → `От`, `Lj` → `До`, `Pf` → `За`, `Yj` → `Но`, `Kb` → `Ли`, `nfr` → `так`, `Rfr` → `Как`, `xnj` → `что`, `dct` → `все`, `tcnm` → `есть`).
+  - Preserved strict protection for genuine 1-letter keys (`r`, `k`, `a`, `i`) and valid 2-letter English words (`ok`, `in`, `on`, `no`, `me`, `to`, `is`, `it`, etc.).
+- **Clean Buffer Reset on `Backspace` Across Word Boundaries (`EventTapService.swift`)**:
+  - Pressing `Backspace` immediately after a Space or punctuation word boundary now cleanly resets the active word buffer instead of resurrecting stale committed characters, eliminating merged keystrokes and backspace miscounts.
+
 ## [2.1.1] — 2026-11-28
 
 ### Changed

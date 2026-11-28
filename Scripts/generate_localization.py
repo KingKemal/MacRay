@@ -323,7 +323,7 @@ STRINGS = {
     },
 
     # Onboarding (2 Steps — Accessibility Only)
-    "onboarding.step1.title": {"en": "Welcome to MacRay v2.1.1", "ru": "Добро пожаловать в MacRay v2.1.1", "th": "ยินดีต้อนรับสู่ MacRay v2.1.1"},
+    "onboarding.step1.title": {"en": "Welcome to MacRay v2.1.2", "ru": "Добро пожаловать в MacRay v2.1.2", "th": "ยินดีต้อนรับสู่ MacRay v2.1.2"},
     "onboarding.step1.subtitle": {
         "en": "100% free, open-source keyboard layout switcher and native Menu Bar two-column translator for Apple Silicon.",
         "ru": "Бесплатный переключатель раскладки и нативный двухколоночный переводчик в строке меню для Apple Silicon без телеметрии.",
@@ -433,4 +433,4 @@ os.makedirs(f"{ROOT}/Sources/MacRayCore/Localization", exist_ok=True)
 with open(f"{ROOT}/Sources/MacRayCore/Localization/LocalizedStringCatalog.swift", "w", encoding="utf-8") as f:
     f.write("\n".join(lines))
 
-print(f"Generated {len(STRINGS)} clean v2.1.1 localization keys across {len(ALL_LANGS)} languages (100% EN/RU/TH).")
+print(f"Generated {len(STRINGS)} clean v2.1.2 localization keys across {len(ALL_LANGS)} languages (100% EN/RU/TH).")

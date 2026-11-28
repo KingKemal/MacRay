@@ -212,13 +212,23 @@ struct SwitcherSecurityClipboardTests {
         #expect(await backend.snapshot().items == initial)
     }
 
-    @Test("Backspace resyncs VolatileTypingBuffer and clearAll resets focus/revert state completely")
+    @Test("Backspace across a Space boundary resets active word buffer cleanly instead of merging stale characters")
     func backspaceAndFocusReset() {
         var buf = VolatileTypingBuffer()
         for ch in "ghbdtn " { buf.appendCharacter(ch) }
         #expect(buf.currentWord.isEmpty)
         buf.handleBackspace()
+        // Crossing back over Space cleanly resets the word buffer (zero stale merge on next keystrokes)
+        #expect(buf.currentWord.isEmpty)
+        #expect(buf.lastCommittedWord.isEmpty)
+        #expect(buf.lastBoundaryCharacter == nil)
+
+        // Mid-word backspace still edits the current word accurately
+        for ch in "ghbdx" { buf.appendCharacter(ch) }
+        buf.handleBackspace()
+        for ch in "tn" { buf.appendCharacter(ch) }
         #expect(buf.currentWord == "ghbdtn")
+
         buf.recordWordReplacement(original: "ghbdtn", replacement: "привет", hadBoundary: " ")
         #expect(buf.lastConversionOriginal == "ghbdtn")
         #expect(buf.activeOrLastWord() == "привет")
@@ -452,16 +462,77 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v2.1.1, 2.2, 2.10, and v2.1.0 accurately")
+    @Test("SemanticVersion compares v2.1.2, 2.2, 2.10, and v2.1.1 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "2.1.1")
-        #expect(AppUpdateConfig.currentBuild == "21")
-        #expect(SemanticVersion("2.1.0") < SemanticVersion("2.1.1"))
-        #expect(SemanticVersion("2.1.1") < SemanticVersion("2.2"))
-        #expect(SemanticVersion("2.1.1") < SemanticVersion("2.10"))
+        #expect(AppUpdateConfig.currentVersion == "2.1.2")
+        #expect(AppUpdateConfig.currentBuild == "22")
+        #expect(SemanticVersion("2.1.1") < SemanticVersion("2.1.2"))
+        #expect(SemanticVersion("2.1.2") < SemanticVersion("2.2"))
+        #expect(SemanticVersion("2.1.2") < SemanticVersion("2.10"))
         #expect(SemanticVersion("v2.1") == SemanticVersion("2.1.0"))
         #expect(!(SemanticVersion("2.1") < SemanticVersion("v2.1.0")))
         #expect(SemanticVersion("1.5.0") < SemanticVersion("2.0.0"))
+    }
+
+    @Test("High-confidence 2-letter Russian words convert on EN->RU while genuine short EN and single letters stay untouched")
+    func twoLetterRussianWhitelistAndGuards() {
+        let engine = TextTransformEngine()
+        let us = KeyboardLayoutMapper.referenceUSLayout
+        let ru = KeyboardLayoutMapper.referenceRussianLayout
+
+        let expectedConversions: [(String, String)] = [
+            ("Ye", "Ну"),
+            ("ye", "ну"),
+            ("Lf", "Да"),
+            ("lf", "да"),
+            ("Yt", "Не"),
+            ("yt", "не"),
+            ("Jy", "Он"),
+            ("Ns", "Ты"),
+            ("Vs", "Мы"),
+            ("Ds", "Вы"),
+            ("Bp", "Из"),
+            ("Jn", "От"),
+            ("Lj", "До"),
+            ("Pf", "За"),
+            ("Yj", "Но"),
+            ("Kb", "Ли"),
+            ("Rfr", "Как"),
+            ("nfr", "так"),
+            ("xnj", "что"),
+            ("dct", "все"),
+            ("tcnm", "есть"),
+        ]
+        for (typed, expected) in expectedConversions {
+            // Even when macOS spellchecker considers archaic/abbreviation forms like `ye`/`vs`/`kb` valid English,
+            // the high-confidence Russian whitelist converts them cleanly and preserves capitalization.
+            let decision = engine.evaluateLiveAutoSwitchSmart(
+                word: typed,
+                mode: .liveAutoSwitch,
+                protectCodeIdentifiers: true,
+                isInProtectedDictionary: false,
+                primaryTable: us,
+                secondaryTable: ru,
+                isValidOriginalFull: true,
+                isValidConvertedFull: true
+            )
+            #expect(decision == .convert(convertedWord: expected, targetLayoutID: ru.layoutID), "Failed conversion for \(typed)")
+        }
+
+        // Genuine English 2-letter words and single letters must NEVER be falsely converted
+        for untouched in ["ok", "in", "on", "no", "me", "to", "is", "it", "r", "k", "a", "i"] {
+            let decision = engine.evaluateLiveAutoSwitchSmart(
+                word: untouched,
+                mode: .liveAutoSwitch,
+                protectCodeIdentifiers: true,
+                isInProtectedDictionary: false,
+                primaryTable: us,
+                secondaryTable: ru,
+                isValidOriginalFull: false,
+                isValidConvertedFull: true
+            )
+            #expect(decision == .keepOriginal, "Should NOT convert \(untouched)")
+        }
     }
 
     @Test("Russian punctuation-letter auto-switching, short English whitelist, 24h update throttle, release notes formatting, and DMG plist parsing")

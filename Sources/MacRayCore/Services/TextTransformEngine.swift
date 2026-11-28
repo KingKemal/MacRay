@@ -43,6 +43,14 @@ public struct TextTransformEngine: Sendable {
     private static let cyrillicVowels: Set<Character> = ["а", "е", "ё", "и", "о", "у", "ы", "э", "ю", "я"]
     private static let latinVowels: Set<Character> = ["a", "e", "i", "o", "u", "y"]
 
+    /// High-confidence 2–4 letter Russian words typed on an English keyboard layout (`EN -> RU`)
+    /// that must convert immediately on Space/Enter/punctuation (preserving capitalization, e.g. `Ye` -> `Ну`),
+    /// even if macOS dictionaries accept archaic/abbreviation forms (`ye`, `vs`, `kb`, `ns`).
+    public static let highConfidenceWrongLayoutRussianTokens: Set<String> = [
+        "ye", "lf", "yt", "jy", "ns", "vs", "ds", "bp", "jn", "lj", "pf", "yj", "kb",
+        "nfr", "rfr", "xnj", "dct", "tcnm",
+    ]
+
     /// Short everyday English words and tech acronyms that must NEVER be falsely converted to Cyrillic.
     public static let protectedShortEnglishTokens: Set<String> = [
         "ok", "no", "in", "on", "to", "at", "by", "or", "an", "as", "is", "it",
@@ -173,6 +181,11 @@ public struct TextTransformEngine: Sendable {
             secondaryTable: secondaryTable
         )
         guard converted != word else { return .keepOriginal }
+
+        // High-confidence 2-letter and short Russian words typed on EN layout (`ye` -> `ну`, `lf` -> `да`, `yt` -> `не`, etc.)
+        if hasLatin && !hasCyrillic && Self.highConfidenceWrongLayoutRussianTokens.contains(word.lowercased()) {
+            return .convert(convertedWord: converted, targetLayoutID: targetLayoutID)
+        }
 
         // Highest-confidence signal: native macOS NSSpellChecker confirms the typed word is NOT valid
         // in its current language AND the converted word IS a real dictionary word in the target language!

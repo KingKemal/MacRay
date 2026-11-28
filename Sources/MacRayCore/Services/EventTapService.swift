@@ -110,18 +110,22 @@ public struct VolatileTypingBuffer: Sendable {
     public mutating func handleBackspace() {
         if !currentWord.isEmpty {
             currentWord.removeLast()
-        } else if !currentLine.isEmpty {
-            // User backspaced across a space/boundary into the previous word — resync `currentWord` from `currentLine`!
-            currentLine.removeLast()
-            let trailing = currentLine.reversed().prefix(while: { !$0.isWhitespace && !Self.isHardWordBoundaryPunctuation($0) })
-            currentWord = String(trailing.reversed())
+            if !currentLine.isEmpty {
+                currentLine.removeLast()
+            }
             clearConversionRevertState()
-            return
+        } else {
+            // User pressed Backspace after a Space/punctuation boundary flushed the previous word:
+            // cleanly reset the active word buffer instead of resurrecting stale committed characters
+            // that could merge with new typing or miscount backspaces.
+            currentWord.removeAll(keepingCapacity: false)
+            lastCommittedWord.removeAll(keepingCapacity: false)
+            lastBoundaryCharacter = nil
+            if !currentLine.isEmpty {
+                currentLine.removeLast()
+            }
+            clearConversionRevertState()
         }
-        if !currentLine.isEmpty {
-            currentLine.removeLast()
-        }
-        clearConversionRevertState()
     }
 
     public mutating func recordWordReplacement(original: String, replacement: String, hadBoundary: Character? = nil) {
