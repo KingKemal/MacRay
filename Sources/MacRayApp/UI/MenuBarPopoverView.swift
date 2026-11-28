@@ -70,7 +70,6 @@ public struct MenuBarPopoverView: View {
     @State private var copiedFeedback: Bool = false
     @State private var debounceTask: Task<Void, Never>?
     @State private var swapRotation: Double = 0
-    @State private var clearButtonHovered: Bool = false
     @State private var isHistoryPopoverPresented: Bool = false
     @State private var savedTranslatorSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
     @State private var dragStartSize: NSSize?
@@ -265,10 +264,11 @@ public struct MenuBarPopoverView: View {
 
                     sourceMoreMenu
                 }
-                .padding(.vertical, 2)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 8)
             }
-            .padding(.leading, 14)
-            .padding(.trailing, 10)
+            .padding(.leading, 10)
+            .padding(.trailing, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Divider()
@@ -296,10 +296,11 @@ public struct MenuBarPopoverView: View {
 
                     targetMoreMenu
                 }
-                .padding(.vertical, 2)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 8)
             }
-            .padding(.leading, 14)
-            .padding(.trailing, 14)
+            .padding(.leading, 10)
+            .padding(.trailing, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(height: MacRayLayoutMetrics.topBarHeight)
@@ -372,10 +373,10 @@ public struct MenuBarPopoverView: View {
             if let selectedTitle {
                 Text(selectedTitle)
                     .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: true)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 11)
             } else {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 13.5, weight: .semibold))
@@ -386,16 +387,11 @@ public struct MenuBarPopoverView: View {
         .frame(height: MacRayLayoutMetrics.languageTabHeight, alignment: .center)
         .background {
             if isSelected {
-                RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.14))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous)
-                            .strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1)
-                    )
+                TactileActivePillBackground()
                     .matchedGeometryEffect(id: matchedID, in: namespace)
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous))
+        .contentShape(Capsule())
     }
 
     // MARK: - 2. Clean Two-Column Input & Output Panes with Centered ⇄ Swap Button
@@ -469,22 +465,9 @@ public struct MenuBarPopoverView: View {
                     }
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(clearButtonHovered ? Color.primary : Color.secondary)
-                        .frame(width: 26, height: 26)
-                        .background(
-                            Circle()
-                                .fill(Color(nsColor: .controlBackgroundColor))
-                                .overlay(
-                                    Circle()
-                                        .strokeBorder(Color(nsColor: .separatorColor).opacity(clearButtonHovered ? 0.9 : 0.55), lineWidth: 1)
-                                )
-                        )
-                        .scaleEffect(clearButtonHovered ? 1.06 : 1.0)
+                        .font(.system(size: 11.5, weight: .semibold))
                 }
-                .buttonStyle(.plain)
-                .onHover { clearButtonHovered = $0 }
-                .animation(.easeOut(duration: 0.14), value: clearButtonHovered)
+                .buttonStyle(TactileCircularDiscButtonStyle(diameter: 26))
                 .padding(.top, 12)
                 .padding(.trailing, 14)
                 .transition(.opacity.combined(with: .scale(scale: 0.85)))
@@ -661,6 +644,7 @@ public struct MenuBarPopoverView: View {
         let source = state.translatorEngineSource
         let fallbackHint = (!source.isAIProvider) ? state.translatorFallbackShortHint : nil
         let badgeText = fallbackHint.map { "\(source.badgeTitle) · \($0)" } ?? source.badgeTitle
+        let accentTint: Color? = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : nil)
         let dotColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : Color.secondary.opacity(0.65))
         let textColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : .secondary)
 
@@ -673,25 +657,9 @@ public struct MenuBarPopoverView: View {
                 .foregroundStyle(textColor)
                 .lineLimit(1)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(
-            Capsule()
-                .fill(
-                    fallbackHint != nil
-                        ? Color.orange.opacity(0.10)
-                        : (source.isAIProvider ? Color.accentColor.opacity(0.10) : Color(nsColor: .controlBackgroundColor))
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(
-                            fallbackHint != nil
-                                ? Color.orange.opacity(0.32)
-                                : (source.isAIProvider ? Color.accentColor.opacity(0.28) : Color(nsColor: .separatorColor).opacity(0.55)),
-                            lineWidth: 1
-                        )
-                )
-        )
+        .padding(.horizontal, 9)
+        .padding(.vertical, 3.5)
+        .background(TactileEngineBadgeBackground(accentColor: accentTint))
         .help(state.translatorFallbackDetail ?? badgeText)
     }
 
@@ -769,45 +737,19 @@ public struct MenuBarPopoverView: View {
     }
 }
 
-// MARK: - Animated Language Tab Pill & Circular Center Swap Button
+// MARK: - Animated Tactile 3D Language Tab Pill & Circular Center Swap Disc
 
 private struct CircularSwapButton: View {
     let rotation: Double
     let action: () -> Void
 
-    @State private var isHovered: Bool = false
-    @State private var isPressed: Bool = false
-
     var body: some View {
         Button(action: action) {
             Image(systemName: "arrow.left.arrow.right")
                 .font(.system(size: 13.5, weight: .semibold))
-                .foregroundStyle(isHovered ? Color.accentColor : Color.secondary)
                 .rotationEffect(.degrees(rotation))
-                .frame(width: 32, height: 32, alignment: .center)
-                .background(
-                    Circle()
-                        .fill(Color(nsColor: .windowBackgroundColor))
-                        .shadow(color: Color.black.opacity(0.10), radius: 4, x: 0, y: 1)
-                        .overlay(
-                            Circle()
-                                .strokeBorder(
-                                    isHovered ? Color.accentColor.opacity(0.55) : Color(nsColor: .separatorColor).opacity(0.85),
-                                    lineWidth: 1
-                                )
-                        )
-                )
-                .scaleEffect(isPressed ? 0.92 : (isHovered ? 1.06 : 1.0))
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in isPressed = true }
-                .onEnded { _ in isPressed = false }
-        )
-        .animation(.easeOut(duration: 0.14), value: isHovered)
-        .animation(.easeOut(duration: 0.12), value: isPressed)
+        .buttonStyle(TactileCircularDiscButtonStyle(diameter: 34))
     }
 }
 
@@ -824,26 +766,21 @@ private struct LanguageTabPillView: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected ? Color.accentColor : (isHovered ? Color.primary : Color.secondary))
+                .foregroundStyle(isSelected ? Color.white : (isHovered ? Color.primary : Color.secondary))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: true)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 11)
                 .frame(height: MacRayLayoutMetrics.languageTabHeight, alignment: .center)
                 .background {
                     if isSelected {
-                        RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous)
-                            .fill(Color.accentColor.opacity(0.14))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous)
-                                    .strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1)
-                            )
+                        TactileActivePillBackground()
                             .matchedGeometryEffect(id: matchedID, in: namespace)
                     } else if isHovered {
-                        RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous)
-                            .fill(Color.primary.opacity(0.06))
+                        TactileHoverPillBackground()
                     }
                 }
-                .contentShape(RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous))
+                .contentShape(Capsule())
+                .offset(y: (!isSelected && isHovered) ? -0.5 : 0)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }

@@ -59,7 +59,7 @@ public enum LocalizedStringCatalog {
         "onboarding.perm.needed": ["en": "Required", "ru": "Требуется", "th": "จำเป็น"],
         "onboarding.perm.openSettings": ["en": "Open System Settings", "ru": "Открыть Системные настройки", "th": "เปิด System Settings"],
         "onboarding.step1.subtitle": ["en": "100% free, open-source keyboard layout switcher and native Menu Bar two-column translator for Apple Silicon.", "ru": "Бесплатный переключатель раскладки и нативный двухколоночный переводчик в строке меню для Apple Silicon без телеметрии.", "th": "ตัวสลับภาษาแป้นพิมพ์และตัวแปลสองคอลัมน์บนแถบเมนูฟรี 100% สำหรับ Apple Silicon"],
-        "onboarding.step1.title": ["en": "Welcome to MacRay v1.4.0", "ru": "Добро пожаловать в MacRay v1.4.0", "th": "ยินดีต้อนรับสู่ MacRay v1.4.0"],
+        "onboarding.step1.title": ["en": "Welcome to MacRay v1.4.1", "ru": "Добро пожаловать в MacRay v1.4.1", "th": "ยินดีต้อนรับสู่ MacRay v1.4.1"],
         "onboarding.step2.subtitle": ["en": "MacRay needs ONLY Accessibility access for keyboard switching and pasting translations. No microphone, no camera, no telemetry.", "ru": "MacRay запрашивает ТОЛЬКО «Универсальный доступ» для автопереключения раскладки и вставки переводов. Без микрофона, камеры и телеметрии.", "th": "MacRay ต้องการเพียงสิทธิ์การช่วยการเข้าถึงเท่านั้น ไม่มีไมโครโฟน ไม่มีกล้อง และไม่มีการเก็บข้อมูล"],
         "onboarding.step2.title": ["en": "One Permission: Accessibility", "ru": "Одно разрешение: Универсальный доступ", "th": "สิทธิ์เดียวที่ต้องใช้: การช่วยการเข้าถึง"],
         "routing.appleOffline": ["en": "Apple Offline Only (100% Local)", "ru": "Только Apple Offline (100% локально)", "th": "Apple ออฟไลน์เท่านั้น (ทำงานในเครื่อง 100%)"],

@@ -452,16 +452,16 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v1.4.0, 1.5, 1.10, and v1.3.1 accurately")
+    @Test("SemanticVersion compares v1.4.1, 1.5, 1.10, and v1.4.0 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "1.4.0")
-        #expect(AppUpdateConfig.currentBuild == "15")
-        #expect(SemanticVersion("1.3.1") < SemanticVersion("1.4.0"))
-        #expect(SemanticVersion("1.4.0") < SemanticVersion("1.5"))
-        #expect(SemanticVersion("1.4.0") < SemanticVersion("1.10"))
+        #expect(AppUpdateConfig.currentVersion == "1.4.1")
+        #expect(AppUpdateConfig.currentBuild == "16")
+        #expect(SemanticVersion("1.4.0") < SemanticVersion("1.4.1"))
+        #expect(SemanticVersion("1.4.1") < SemanticVersion("1.5"))
+        #expect(SemanticVersion("1.4.1") < SemanticVersion("1.10"))
         #expect(SemanticVersion("v1.4") == SemanticVersion("1.4.0"))
         #expect(!(SemanticVersion("1.4") < SemanticVersion("v1.4.0")))
-        #expect(SemanticVersion("1.3.0") < SemanticVersion("1.3.1"))
+        #expect(SemanticVersion("1.3.1") < SemanticVersion("1.4.0"))
     }
 
     @Test("TranslatorSpellHelper finds word ranges, applies UTF-16 replacements, checks macOS NSSpellChecker, and persists settings")

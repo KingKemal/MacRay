@@ -2,6 +2,15 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [1.4.1] — 2026-11-28
+
+### Changed
+- **Tactile 3D / Raised Button Design System (`TactileButtonStyle.swift`) Across Light & Dark Modes**:
+  - **Primary Blue 3D Capsule Buttons** (`Перевести`, `Вставить`, primary Settings actions): top-to-bottom vivid blue gradient (`#2E9BFF` → `#0063E5`), overhead `1pt` specular bevel highlight, blue ambient glow + tight contact shadow, hover brightness lift (`+4%`), and physical press-down (`offset(y: 1.5)`, `scaleEffect(0.97)`, collapsed shadow, pressed inner-top dark shade, `.spring(response: 0.20, dampingFraction: 0.65)` bounce-back).
+  - **Secondary & Icon Raised 3D Buttons** (`Копировать`, Paste, Clear, Pin, `⚙`, Settings actions): Soft-3D light gradient (`#FFFFFF` → `#EFF2F7`) with crisp white specular bevel in Light Mode, and elevated dark graphite hardware-key gradient (`#34363C` → `#24262B`) with overhead specular rim and dual-layer deep shadows in Dark Mode (zero flat dark buttons or muddy glows).
+  - **Raised 3D Active Language & Settings Pills**: upgraded selected language tabs (`Auto`, `Русский`, `English`, `ไทย`, `•••`) and Settings category tabs to raised 3D blue capsules preserving `matchedGeometryEffect` transitions, with subtle hover lift on inactive tabs and generous `ScrollView` padding so drop shadows are never clipped.
+  - **Tactile Circular Swap Disc (`⇄`, `34×34`) & Recessed Engine Badge**: raised 3D circular disc for centered `⇄` swap (with spring `180°` rotation) and clean subtly recessed pill finish for the engine source badge (`✦ Groq`, `Apple Offline`).
+
 ## [1.4.0] — 2026-11-28
 
 ### Added

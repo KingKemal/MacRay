@@ -4,14 +4,14 @@ import SwiftUI
 /// Shared symmetry & geometry metrics ensuring uniform button heights, corner radii, and spacing across all views.
 public enum MacRayLayoutMetrics {
     public static let buttonHeight: CGFloat = 34
-    public static let buttonCornerRadius: CGFloat = 10
-    public static let buttonHorizontalPadding: CGFloat = 14
+    public static let buttonCornerRadius: CGFloat = 14
+    public static let buttonHorizontalPadding: CGFloat = 13
     public static let iconButtonWidth: CGFloat = 36
     public static let buttonSpacing: CGFloat = 10
     public static let languageTabHeight: CGFloat = 28
-    public static let languageTabCornerRadius: CGFloat = 8
-    public static let bottomToolbarHeight: CGFloat = 56
-    public static let topBarHeight: CGFloat = 48
+    public static let languageTabCornerRadius: CGFloat = 14
+    public static let bottomToolbarHeight: CGFloat = 60
+    public static let topBarHeight: CGFloat = 52
 }
 
 /// Clean, crisp, flat native macOS card container (`cornerRadius: 12`, subtle 1pt hairline border, zero glass blur clutter).
@@ -61,10 +61,9 @@ public struct GlassSectionCard<Content: View>: View {
     }
 }
 
-// MARK: - Interactive Hover/Press Button Styles (Strict Symmetry)
+// MARK: - Interactive Tactile 3D Button Styles (Strict Symmetry, Light + Dark Mode)
 
-/// Crisp, non-truncating solid blue action button with fixed height (34pt), corner radius (10pt),
-/// and smooth hover/press spring feedback.
+/// Raised 3D primary blue capsule button backed by `TactilePrimaryButtonStyle`.
 public struct PrimaryPillButtonStyle: ButtonStyle {
     public var fullWidth: Bool
     public var minWidth: CGFloat?
@@ -75,56 +74,12 @@ public struct PrimaryPillButtonStyle: ButtonStyle {
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        HoverablePrimaryButtonBody(
-            configuration: configuration,
-            fullWidth: fullWidth,
-            minWidth: minWidth
-        )
+        TactilePrimaryButtonStyle(fullWidth: fullWidth, minWidth: minWidth)
+            .makeBody(configuration: configuration)
     }
 }
 
-private struct HoverablePrimaryButtonBody: View {
-    @Environment(\.isEnabled) private var isEnabled
-    @State private var isHovered: Bool = false
-
-    let configuration: ButtonStyle.Configuration
-    let fullWidth: Bool
-    let minWidth: CGFloat?
-
-    var body: some View {
-        let fillOpacity: Double = {
-            guard isEnabled else { return 0.40 }
-            if configuration.isPressed { return 0.80 }
-            if isHovered { return 0.92 }
-            return 1.0
-        }()
-
-        configuration.label
-            .font(.system(size: 14, weight: .semibold))
-            .lineLimit(1)
-            .fixedSize(horizontal: !fullWidth, vertical: true)
-            .foregroundStyle(.white)
-            .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
-            .frame(
-                minWidth: minWidth,
-                maxWidth: fullWidth ? .infinity : nil,
-                minHeight: MacRayLayoutMetrics.buttonHeight,
-                maxHeight: MacRayLayoutMetrics.buttonHeight,
-                alignment: .center
-            )
-            .background(
-                RoundedRectangle(cornerRadius: MacRayLayoutMetrics.buttonCornerRadius, style: .continuous)
-                    .fill(Color.accentColor.opacity(fillOpacity))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: MacRayLayoutMetrics.buttonCornerRadius, style: .continuous))
-            .scaleEffect(isEnabled ? (configuration.isPressed ? 0.97 : (isHovered ? 1.01 : 1.0)) : 1.0)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
-            .animation(.easeOut(duration: 0.14), value: isHovered)
-            .onHover { isHovered = $0 }
-    }
-}
-
-/// Crisp, non-truncating secondary action button matching `PrimaryPillButtonStyle` height (34pt) and radius (10pt).
+/// Raised 3D secondary capsule button backed by `TactileSecondaryButtonStyle`.
 public struct CleanBorderedButtonStyle: ButtonStyle {
     public var tintColor: Color?
     public var fullWidth: Bool
@@ -137,62 +92,12 @@ public struct CleanBorderedButtonStyle: ButtonStyle {
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        HoverableBorderedButtonBody(
-            configuration: configuration,
-            tintColor: tintColor,
-            fullWidth: fullWidth,
-            minWidth: minWidth
-        )
+        TactileSecondaryButtonStyle(tint: tintColor, fullWidth: fullWidth, minWidth: minWidth)
+            .makeBody(configuration: configuration)
     }
 }
 
-private struct HoverableBorderedButtonBody: View {
-    @Environment(\.isEnabled) private var isEnabled
-    @State private var isHovered: Bool = false
-
-    let configuration: ButtonStyle.Configuration
-    let tintColor: Color?
-    let fullWidth: Bool
-    let minWidth: CGFloat?
-
-    var body: some View {
-        configuration.label
-            .font(.system(size: 14, weight: .medium))
-            .lineLimit(1)
-            .fixedSize(horizontal: !fullWidth, vertical: true)
-            .foregroundStyle((tintColor ?? Color.primary).opacity(isEnabled ? 1.0 : 0.42))
-            .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
-            .frame(
-                minWidth: minWidth,
-                maxWidth: fullWidth ? .infinity : nil,
-                minHeight: MacRayLayoutMetrics.buttonHeight,
-                maxHeight: MacRayLayoutMetrics.buttonHeight,
-                alignment: .center
-            )
-            .background(
-                RoundedRectangle(cornerRadius: MacRayLayoutMetrics.buttonCornerRadius, style: .continuous)
-                    .fill(
-                        isEnabled && (isHovered || configuration.isPressed)
-                            ? (tintColor ?? Color.primary).opacity(configuration.isPressed ? 0.12 : 0.06)
-                            : Color(nsColor: .controlBackgroundColor)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: MacRayLayoutMetrics.buttonCornerRadius, style: .continuous)
-                            .strokeBorder(
-                                (tintColor ?? Color(nsColor: .separatorColor)).opacity(isEnabled && isHovered ? 1.0 : 0.80),
-                                lineWidth: 1
-                            )
-                    )
-            )
-            .contentShape(RoundedRectangle(cornerRadius: MacRayLayoutMetrics.buttonCornerRadius, style: .continuous))
-            .scaleEffect(isEnabled ? (configuration.isPressed ? 0.97 : (isHovered ? 1.01 : 1.0)) : 1.0)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
-            .animation(.easeOut(duration: 0.14), value: isHovered)
-            .onHover { isHovered = $0 }
-    }
-}
-
-/// Uniform icon-only toolbar button (`36×34`, `cornerRadius: 10`) with smooth hover/press feedback.
+/// Uniform tactile 3D icon-only toolbar button (`36×34`) backed by `TactileIconButtonStyle`.
 public struct CleanIconButtonStyle: ButtonStyle {
     public var tintColor: Color?
 
@@ -201,60 +106,19 @@ public struct CleanIconButtonStyle: ButtonStyle {
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        HoverableIconButtonBody(configuration: configuration, tintColor: tintColor)
+        TactileIconButtonStyle(tint: tintColor)
+            .makeBody(configuration: configuration)
     }
 }
 
-private struct HoverableIconButtonBody: View {
-    @Environment(\.isEnabled) private var isEnabled
-    @State private var isHovered: Bool = false
-
-    let configuration: ButtonStyle.Configuration
-    let tintColor: Color?
-
-    var body: some View {
-        configuration.label
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(
-                (tintColor ?? (isHovered && isEnabled ? Color.primary : Color.secondary))
-                    .opacity(isEnabled ? 1.0 : 0.35)
-            )
-            .frame(
-                width: MacRayLayoutMetrics.iconButtonWidth,
-                height: MacRayLayoutMetrics.buttonHeight,
-                alignment: .center
-            )
-            .background(
-                RoundedRectangle(cornerRadius: MacRayLayoutMetrics.buttonCornerRadius, style: .continuous)
-                    .fill(
-                        isEnabled && (isHovered || configuration.isPressed)
-                            ? (tintColor ?? Color.primary).opacity(configuration.isPressed ? 0.13 : 0.06)
-                            : Color(nsColor: .controlBackgroundColor)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: MacRayLayoutMetrics.buttonCornerRadius, style: .continuous)
-                            .strokeBorder(
-                                (tintColor ?? Color(nsColor: .separatorColor)).opacity(isEnabled && isHovered ? 0.95 : 0.72),
-                                lineWidth: 1
-                            )
-                    )
-            )
-            .contentShape(RoundedRectangle(cornerRadius: MacRayLayoutMetrics.buttonCornerRadius, style: .continuous))
-            .scaleEffect(isEnabled ? (configuration.isPressed ? 0.94 : (isHovered ? 1.03 : 1.0)) : 1.0)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
-            .animation(.easeOut(duration: 0.14), value: isHovered)
-            .onHover { isHovered = $0 }
-    }
-}
-
-/// Compact symmetrical top-bar icon button (`28×28` or custom width, `cornerRadius: 8`) for Pin, Settings, Close, and Swap.
+/// Compact tactile 3D circular top-bar icon button (`30×30`) for Settings close `×` and compact actions.
 public struct TopBarIconButtonStyle: ButtonStyle {
     public var width: CGFloat
     public var isActive: Bool
     public var showsBorder: Bool
 
     public init(
-        width: CGFloat = MacRayLayoutMetrics.languageTabHeight,
+        width: CGFloat = 30,
         isActive: Bool = false,
         showsBorder: Bool = false
     ) {
@@ -264,53 +128,8 @@ public struct TopBarIconButtonStyle: ButtonStyle {
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        HoverableTopBarIconButtonBody(
-            configuration: configuration,
-            width: width,
-            isActive: isActive,
-            showsBorder: showsBorder
-        )
-    }
-}
-
-private struct HoverableTopBarIconButtonBody: View {
-    @State private var isHovered: Bool = false
-
-    let configuration: ButtonStyle.Configuration
-    let width: CGFloat
-    let isActive: Bool
-    let showsBorder: Bool
-
-    var body: some View {
-        configuration.label
-            .foregroundStyle(isActive ? Color.accentColor : (isHovered ? Color.primary : Color.secondary))
-            .frame(width: width, height: MacRayLayoutMetrics.languageTabHeight, alignment: .center)
-            .background(
-                RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous)
-                    .fill(
-                        isActive
-                            ? Color.accentColor.opacity(configuration.isPressed ? 0.22 : 0.15)
-                            : (configuration.isPressed
-                                ? Color.primary.opacity(0.11)
-                                : (isHovered
-                                    ? Color.primary.opacity(0.06)
-                                    : (showsBorder ? Color(nsColor: .windowBackgroundColor).opacity(0.85) : Color.clear)))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous)
-                            .strokeBorder(
-                                isActive
-                                    ? Color.accentColor.opacity(0.38)
-                                    : (showsBorder ? Color(nsColor: .separatorColor).opacity(isHovered ? 0.9 : 0.65) : Color.clear),
-                                lineWidth: 1
-                            )
-                    )
-            )
-            .contentShape(RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.93 : (isHovered ? 1.03 : 1.0))
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
-            .animation(.easeOut(duration: 0.14), value: isHovered)
-            .onHover { isHovered = $0 }
+        TactileTopBarIconButtonStyle(width: width, isActive: isActive)
+            .makeBody(configuration: configuration)
     }
 }
 

@@ -45,7 +45,8 @@ public struct InWindowSettingsView: View {
                         }
                     }
                 }
-                .padding(.vertical, 2)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -85,7 +86,7 @@ public struct InWindowSettingsView: View {
             .buttonStyle(CleanBorderedButtonStyle(tint: .red))
         }
         .padding(.horizontal, 14)
-        .frame(height: 50)
+        .frame(height: 56)
         .background(Color(nsColor: .controlBackgroundColor))
     }
 
@@ -141,24 +142,19 @@ private struct SettingsCategoryPill: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: true)
             }
-            .foregroundStyle(isSelected ? Color.accentColor : (isHovered ? Color.primary : Color.secondary))
-            .padding(.horizontal, 10)
+            .foregroundStyle(isSelected ? Color.white : (isHovered ? Color.primary : Color.secondary))
+            .padding(.horizontal, 11)
             .frame(height: MacRayLayoutMetrics.languageTabHeight, alignment: .center)
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.14))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous)
-                                .strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1)
-                        )
+                    TactileActivePillBackground()
                         .matchedGeometryEffect(id: "activeSettingsTab", in: namespace)
                 } else if isHovered {
-                    RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous)
-                        .fill(Color.primary.opacity(0.06))
+                    TactileHoverPillBackground()
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous))
+            .contentShape(Capsule())
+            .offset(y: (!isSelected && isHovered) ? -0.5 : 0)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
