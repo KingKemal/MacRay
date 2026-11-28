@@ -1,0 +1,1007 @@
+import AppKit
+import MacRayCore
+import SwiftUI
+
+public struct SettingsSectionRouter: View {
+    @Bindable var state: MacRayAppState
+    let section: SettingsSection
+
+    public init(state: MacRayAppState, section: SettingsSection) {
+        self.state = state
+        self.section = section
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                switch section {
+                case .general:
+                    GeneralSettingsSection(state: state)
+                case .switcher:
+                    SwitcherSettingsSection(state: state)
+                case .translator:
+                    TranslatorAndAISection(state: state)
+                case .apps:
+                    PerAppRulesSection(state: state)
+                case .dictionary:
+                    DictionarySection(state: state)
+                case .support:
+                    DonationView(state: state)
+                }
+            }
+            .padding(18)
+        }
+        .onChange(of: state.settings) { _, _ in
+            state.persistSettings()
+        }
+    }
+}
+
+// MARK: - 1. General, Accessibility, GitHub Updates & Diagnostics Log
+
+struct GeneralSettingsSection: View {
+    @Bindable var state: MacRayAppState
+
+    var body: some View {
+        GlassSectionCard(
+            title: state.t("onboarding.perm.accessibility"),
+            symbolName: state.permissions.accessibilityGranted && state.isEventTapRunning ? "checkmark.shield.fill" : "exclamationmark.triangle.fill",
+            accent: state.permissions.accessibilityGranted && state.isEventTapRunning ? .green : .orange
+        ) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(
+                        state.permissions.accessibilityGranted && state.isEventTapRunning
+                            ? state.t("onboarding.perm.granted")
+                            : state.t("menubar.status.noAccess")
+                    )
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundStyle(state.permissions.accessibilityGranted && state.isEventTapRunning ? .green : .orange)
+
+                    Text(state.t("menubar.accessibilityWarning"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Button(state.t("menubar.recheckAccess")) {
+                    state.recheckOrGrantAccessibility()
+                }
+                .buttonStyle(PrimaryPillButtonStyle())
+            }
+        }
+
+        GlassSectionCard(
+            title: state.t("nav.general"),
+            symbolName: "slider.horizontal.3",
+            accent: .blue
+        ) {
+            DescribedToggle(
+                title: state.t("setting.master.title"),
+                description: state.t("setting.master.desc"),
+                isOn: $state.settings.isMasterEnabled
+            )
+
+            Divider()
+
+            DescribedPicker(
+                title: state.t("setting.language.title"),
+                description: state.t("setting.language.desc"),
+                selection: $state.settings.uiLanguageCode
+            ) {
+                ForEach(SupportedLanguage.all) { lang in
+                    Text(lang.code == "system" ? lang.nativeName : "\(lang.nativeName) (\(lang.englishName))")
+                        .tag(lang.code)
+                }
+            }
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.launchAtLogin.title"),
+                description: state.t("setting.launchAtLogin.desc"),
+                isOn: $state.settings.launchAtLogin
+            )
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.menuBadge.title"),
+                description: state.t("setting.menuBadge.desc"),
+                isOn: $state.settings.showLayoutBadgeInMenuBar
+            )
+        }
+
+        GlassSectionCard(
+            title: state.t("update.sectionTitle"),
+            symbolName: "arrow.triangle.2.circlepath.circle.fill",
+            accent: .teal
+        ) {
+            DescribedToggle(
+                title: state.t("setting.autoUpdate.title"),
+                description: state.t("setting.autoUpdate.desc"),
+                isOn: $state.settings.autoCheckForUpdates
+            )
+
+            Divider()
+
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(state.t("update.currentVersion")): v\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild))")
+                        .font(.system(size: 14.5, weight: .medium))
+                    if let status = state.updateStatusText {
+                        Text(status)
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("GitHub: \(AppUpdateConfig.githubOwner)/\(AppUpdateConfig.githubRepo)")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Button {
+                    Task { await state.checkForUpdates(manual: true) }
+                } label: {
+                    HStack(spacing: 6) {
+                        if state.isCheckingUpdates {
+                            ProgressView().controlSize(.small).tint(.white)
+                        }
+                        Text(state.t("update.checkNow"))
+                            .lineLimit(1)
+                    }
+                }
+                .buttonStyle(PrimaryPillButtonStyle(minWidth: 164))
+                .disabled(state.isCheckingUpdates)
+            }
+
+            if let release = state.availableRelease {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("\(release.title) (v\(release.versionString))")
+                        .font(.system(size: 15, weight: .semibold))
+                    if !release.releaseNotes.isEmpty {
+                        Text(release.releaseNotes)
+                            .font(.system(size: 13.5))
+                            .foregroundStyle(.secondary)
+                            .lineSpacing(3)
+                            .lineLimit(6)
+                    }
+                    HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                        if release.downloadableAssetURL != nil {
+                            Button {
+                                state.downloadAvailableUpdateAsset()
+                            } label: {
+                                HStack(spacing: 6) {
+                                    if state.isDownloadingUpdate {
+                                        ProgressView().controlSize(.small).tint(.white)
+                                    } else {
+                                        Image(systemName: "arrow.down.circle.fill")
+                                    }
+                                    Text(state.t("update.downloadToDownloads"))
+                                        .lineLimit(1)
+                                }
+                            }
+                            .buttonStyle(PrimaryPillButtonStyle(fullWidth: true))
+                            .disabled(state.isDownloadingUpdate)
+                        }
+                        Button {
+                            NSWorkspace.shared.open(release.releasePageURL)
+                        } label: {
+                            Label(state.t("update.openRelease"), systemImage: "safari")
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(CleanBorderedButtonStyle(fullWidth: release.downloadableAssetURL != nil))
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.08))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(Color.accentColor.opacity(0.3), lineWidth: 1)
+                        )
+                )
+            }
+        }
+
+        GlassSectionCard(
+            title: state.t("diagnostics.sectionTitle"),
+            symbolName: "ladybug.fill",
+            accent: .orange
+        ) {
+            Text(state.t("diagnostics.desc"))
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                Button {
+                    state.openErrorLogFile()
+                } label: {
+                    Label(state.t("diagnostics.openLog"), systemImage: "doc.text.magnifyingglass")
+                        .lineLimit(1)
+                }
+                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true))
+
+                Button {
+                    state.copyErrorReportToClipboard()
+                } label: {
+                    Label(state.t("diagnostics.copyReport"), systemImage: "doc.on.clipboard")
+                        .lineLimit(1)
+                }
+                .buttonStyle(PrimaryPillButtonStyle(fullWidth: true))
+            }
+        }
+
+        GlassSectionCard(
+            title: state.t("setting.backup.title"),
+            symbolName: "externaldrive.badge.timemachine",
+            accent: .indigo
+        ) {
+            Text(state.t("setting.backup.desc"))
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                Button {
+                    state.exportBackupInteractive()
+                } label: {
+                    Label(state.t("common.export"), systemImage: "square.and.arrow.up")
+                        .lineLimit(1)
+                }
+                .buttonStyle(CleanBorderedButtonStyle())
+
+                Button {
+                    state.importBackupInteractive()
+                } label: {
+                    Label(state.t("common.import"), systemImage: "square.and.arrow.down")
+                        .lineLimit(1)
+                }
+                .buttonStyle(CleanBorderedButtonStyle())
+
+                Spacer(minLength: MacRayLayoutMetrics.buttonSpacing)
+
+                Button {
+                    state.showOnboarding = true
+                } label: {
+                    Label(
+                        state.localizer.languageCode == "ru" ? "Мастер настройки" : "Setup Wizard",
+                        systemImage: "sparkles.rectangle.stack"
+                    )
+                    .lineLimit(1)
+                }
+                .buttonStyle(CleanBorderedButtonStyle())
+            }
+        }
+    }
+}
+
+// MARK: - 2. Layout Switcher, Micro-Fixes & Shortcuts
+
+struct SwitcherSettingsSection: View {
+    @Bindable var state: MacRayAppState
+
+    private let layoutLanguages = ["en", "ru", "de", "fr", "es", "uk", "kk", "tr", "pl", "pt", "it"]
+
+    private static let convertPresets: [HotkeyBinding] = [
+        .defaultConvertWord,
+        HotkeyBinding(keyCode: 61, modifiers: [.rightOptionOnly], keyLabel: ""),
+        HotkeyBinding(keyCode: 12, modifiers: [.control, .option], keyLabel: "Q"),
+        HotkeyBinding(keyCode: 15, modifiers: [.control, .option], keyLabel: "R"),
+    ]
+
+    private static let symbolFixPresets: [HotkeyBinding] = [
+        .defaultSymbolFix,
+        HotkeyBinding(keyCode: 44, modifiers: [.control, .option], keyLabel: "/"),
+        HotkeyBinding(keyCode: 41, modifiers: [.control, .option], keyLabel: ";"),
+    ]
+
+    private static let caseCyclePresets: [HotkeyBinding] = [
+        .defaultCaseCycle,
+        HotkeyBinding(keyCode: 32, modifiers: [.control, .option], keyLabel: "U"),
+    ]
+
+    private static let quickAddPresets: [HotkeyBinding] = [
+        .defaultQuickAddDictionary,
+        HotkeyBinding(keyCode: 3, modifiers: [.control, .option], keyLabel: "F"),
+    ]
+
+    var body: some View {
+        GlassSectionCard(
+            title: state.t("nav.switcher"),
+            symbolName: "keyboard",
+            accent: .indigo
+        ) {
+            DescribedPicker(
+                title: state.t("setting.switcherMode.title"),
+                description: state.t("setting.switcherMode.desc"),
+                selection: $state.settings.switcherMode
+            ) {
+                Text(state.t("mode.liveAutoSwitch")).tag(SwitcherMode.liveAutoSwitch)
+                Text(state.t("mode.safeOnDemand")).tag(SwitcherMode.safeOnDemand)
+            }
+
+            Divider()
+
+            DescribedPicker(
+                title: state.t("setting.primaryLang.title"),
+                description: state.t("setting.primaryLang.desc"),
+                selection: $state.settings.primaryLanguageCode
+            ) {
+                ForEach(layoutLanguages, id: \.self) { code in
+                    Text(code.uppercased()).tag(code)
+                }
+            }
+
+            Divider()
+
+            DescribedPicker(
+                title: state.t("setting.secondaryLang.title"),
+                description: state.t("setting.secondaryLang.desc"),
+                selection: $state.settings.secondaryLanguageCode
+            ) {
+                ForEach(layoutLanguages, id: \.self) { code in
+                    Text(code.uppercased()).tag(code)
+                }
+            }
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.protectCode.title"),
+                description: state.t("setting.protectCode.desc"),
+                isOn: $state.settings.protectCodeIdentifiers
+            )
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.perAppMemory.title"),
+                description: state.t("setting.perAppMemory.desc"),
+                isOn: $state.settings.perAppLayoutMemoryEnabled
+            )
+        }
+
+        GlassSectionCard(
+            title: state.localizer.languageCode == "ru" ? "Микро-правки текста" : "Text Micro-Fixes",
+            symbolName: "wand.and.stars",
+            accent: .purple
+        ) {
+            DescribedToggle(
+                title: state.t("setting.stickyShift.title"),
+                description: state.t("setting.stickyShift.desc"),
+                isOn: $state.settings.stickyShiftCorrectionEnabled
+            )
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.postFactum.title"),
+                description: state.t("setting.postFactum.desc"),
+                isOn: $state.settings.postFactumSymbolFixEnabled
+            )
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.caseCycler.title"),
+                description: state.t("setting.caseCycler.desc"),
+                isOn: $state.settings.caseCyclerEnabled
+            )
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.listContinuation.title"),
+                description: state.t("setting.listContinuation.desc"),
+                isOn: $state.settings.listAutoContinuationEnabled
+            )
+        }
+
+        GlassSectionCard(
+            title: state.localizer.languageCode == "ru" ? "Горячие клавиши раскладки" : "Layout Shortcuts",
+            symbolName: "command.square",
+            accent: .blue
+        ) {
+            DescribedShortcutRow(
+                title: state.t("setting.hotkey.convert.title"),
+                description: state.t("setting.hotkey.convert.desc"),
+                binding: $state.settings.convertWordHotkey,
+                presets: Self.convertPresets
+            )
+
+            Divider()
+
+            DescribedShortcutRow(
+                title: state.t("setting.hotkey.symbolFix.title"),
+                description: state.t("setting.hotkey.symbolFix.desc"),
+                binding: $state.settings.symbolFixHotkey,
+                presets: Self.symbolFixPresets
+            )
+
+            Divider()
+
+            DescribedShortcutRow(
+                title: state.t("setting.hotkey.caseCycle.title"),
+                description: state.t("setting.hotkey.caseCycle.desc"),
+                binding: $state.settings.caseCycleHotkey,
+                presets: Self.caseCyclePresets
+            )
+
+            Divider()
+
+            DescribedShortcutRow(
+                title: state.t("setting.hotkey.quickAdd.title"),
+                description: state.t("setting.hotkey.quickAdd.desc"),
+                binding: $state.settings.quickAddDictionaryHotkey,
+                presets: Self.quickAddPresets
+            )
+        }
+    }
+}
+
+// MARK: - 3. Translator, Apple Offline, Gemini AI & OpenAI-Compatible Providers
+
+struct TranslatorAndAISection: View {
+    @Bindable var state: MacRayAppState
+    @State private var geminiKeyInput: String = ""
+    @State private var openAIKeyInput: String = ""
+
+    private let sourceLanguages = ["auto", "ru", "en", "th", "de", "fr", "es", "uk", "tr", "ja", "zh-Hans", "ko", "pt", "it", "pl", "ar"]
+    private let targetLanguages = ["th", "ru", "en", "de", "fr", "es", "uk", "tr", "ja", "zh-Hans", "ko", "pt", "it", "pl", "ar"]
+
+    var body: some View {
+        GlassSectionCard(
+            title: state.t("nav.translator"),
+            symbolName: "translate",
+            accent: .teal
+        ) {
+            DescribedPicker(
+                title: state.t("setting.routingMode.title"),
+                description: state.t("setting.routingMode.desc"),
+                selection: $state.settings.translationRoutingMode
+            ) {
+                Text(state.t("routing.auto")).tag(TranslationRoutingMode.auto)
+                Text(state.t("routing.appleOffline")).tag(TranslationRoutingMode.appleOfflineOnly)
+                Text(state.t("routing.gemini")).tag(TranslationRoutingMode.geminiAPI)
+                Text(state.t("routing.openAICompatible")).tag(TranslationRoutingMode.openAICompatible)
+            }
+
+            Divider()
+
+            DescribedPicker(
+                title: state.t("setting.transSource.title"),
+                description: state.t("setting.transSource.desc"),
+                selection: $state.settings.translationSourceLanguage
+            ) {
+                ForEach(sourceLanguages, id: \.self) { code in
+                    Text(TranslatorLanguageOption.label(for: code)).tag(code)
+                }
+            }
+
+            Divider()
+
+            DescribedPicker(
+                title: state.t("setting.transTarget.title"),
+                description: state.t("setting.transTarget.desc"),
+                selection: $state.settings.translationTargetLanguage
+            ) {
+                ForEach(targetLanguages, id: \.self) { code in
+                    Text(TranslatorLanguageOption.label(for: code)).tag(code)
+                }
+            }
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.translatorAutoGrab.title"),
+                description: state.t("setting.translatorAutoGrab.desc"),
+                isOn: $state.settings.translatorAutoGrabSelection
+            )
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.historyEnabled.title"),
+                description: state.t("setting.historyEnabled.desc"),
+                isOn: $state.settings.translationHistoryEnabled
+            )
+
+            Divider()
+
+            DescribedShortcutRow(
+                title: state.t("setting.hotkey.translate.title"),
+                description: state.t("setting.hotkey.translate.desc"),
+                binding: $state.settings.translateHotkey,
+                presets: [
+                    .defaultTranslate,
+                    HotkeyBinding(keyCode: 17, modifiers: [.control, .option], keyLabel: "T"),
+                    HotkeyBinding(keyCode: 16, modifiers: [.control, .option], keyLabel: "Y"),
+                ]
+            )
+
+            Divider()
+
+            HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                Text(
+                    state.translationPackStatus == .installed
+                        ? (state.localizer.languageCode == "ru" ? "Офлайн-пакет Apple установлен ✓" : "Apple Offline Language Pack Installed ✓")
+                        : (state.localizer.languageCode == "ru" ? "Бесплатные офлайн-пакеты доступны в Системных настройках macOS" : "Free offline language packs are available in macOS System Settings")
+                )
+                .font(.system(size: 13.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: MacRayLayoutMetrics.buttonSpacing)
+
+                Button(state.t("translator.openQuick")) {
+                    withAnimation(.snappy(duration: 0.24)) {
+                        state.isShowingSettingsInWindow = false
+                    }
+                }
+                .buttonStyle(PrimaryPillButtonStyle())
+
+                Button(state.t("onboarding.perm.openSettings")) {
+                    PermissionsService.openTranslationLanguageSettings()
+                }
+                .buttonStyle(CleanBorderedButtonStyle())
+            }
+        }
+
+        GlassSectionCard(
+            title: state.t("setting.geminiKey.sectionTitle"),
+            symbolName: "sparkles",
+            accent: .blue
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(state.hasGeminiAPIKey ? Color.green : Color.secondary)
+                        .frame(width: 9, height: 9)
+                    Text(
+                        state.hasGeminiAPIKey
+                            ? state.t("setting.geminiKey.statusActive")
+                            : state.t("setting.geminiKey.statusInactive")
+                    )
+                    .font(.system(size: 14.5, weight: .medium))
+                }
+
+                HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                    SecureField(state.t("setting.geminiKey.placeholder"), text: $geminiKeyInput)
+                        .font(.system(size: 14, design: .monospaced))
+                        .textFieldStyle(.roundedBorder)
+
+                    Button(state.t("setting.geminiKey.save")) {
+                        state.saveGeminiAPIKey(geminiKeyInput)
+                        geminiKeyInput = ""
+                    }
+                    .buttonStyle(PrimaryPillButtonStyle())
+                    .disabled(geminiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    if state.hasGeminiAPIKey {
+                        Button(role: .destructive) {
+                            state.clearGeminiAPIKey()
+                            geminiKeyInput = ""
+                        } label: {
+                            Text(state.t("common.remove"))
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(CleanBorderedButtonStyle(tint: .red))
+                    }
+                }
+
+                Text(state.t("setting.geminiKey.desc"))
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+
+        GlassSectionCard(
+            title: state.t("setting.openai.sectionTitle"),
+            symbolName: "cpu.fill",
+            accent: .indigo
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                DescribedPicker(
+                    title: state.t("setting.openai.presetTitle"),
+                    description: state.t("setting.openai.presetDesc"),
+                    selection: Binding(
+                        get: { state.settings.openAIPreset },
+                        set: { state.applyOpenAIPreset($0) }
+                    )
+                ) {
+                    ForEach(OpenAICompatiblePreset.allCases) { preset in
+                        Text(preset.displayName).tag(preset)
+                    }
+                }
+
+                HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                    TextField("Base URL", text: $state.settings.openAIBaseURL)
+                        .font(.system(size: 13.5, design: .monospaced))
+                        .textFieldStyle(.roundedBorder)
+
+                    TextField("Model", text: $state.settings.openAIModel)
+                        .font(.system(size: 13.5, design: .monospaced))
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: 220)
+                }
+
+                HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                    SecureField(
+                        state.settings.openAIPreset == .ollama
+                            ? (state.localizer.languageCode == "ru" ? "API-ключ (не нужен для Local Ollama)" : "API Key (optional for Local Ollama)")
+                            : (state.localizer.languageCode == "ru" ? "API-ключ провайдера (хранится в Keychain)" : "Provider API key (stored in Keychain)"),
+                        text: $openAIKeyInput
+                    )
+                    .font(.system(size: 14, design: .monospaced))
+                    .textFieldStyle(.roundedBorder)
+
+                    Button(state.t("setting.geminiKey.save")) {
+                        state.saveOpenAIAPIKey(openAIKeyInput)
+                        openAIKeyInput = ""
+                    }
+                    .buttonStyle(PrimaryPillButtonStyle())
+                    .disabled(openAIKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    if state.hasOpenAIAPIKey {
+                        Button(role: .destructive) {
+                            state.clearOpenAIAPIKey()
+                            openAIKeyInput = ""
+                        } label: {
+                            Text(state.t("common.remove"))
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(CleanBorderedButtonStyle(tint: .red))
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill((state.hasOpenAIAPIKey || state.settings.openAIPreset == .ollama) ? Color.green : Color.secondary)
+                        .frame(width: 8, height: 8)
+                    Text(
+                        state.settings.openAIPreset == .ollama
+                            ? (state.localizer.languageCode == "ru" ? "Local Ollama не требует API-ключа" : "Local Ollama works without an API key")
+                            : (state.hasOpenAIAPIKey
+                                ? (state.localizer.languageCode == "ru" ? "Ключ сохранён в macOS Keychain ✓" : "Key stored in macOS Keychain ✓")
+                                : (state.localizer.languageCode == "ru" ? "Ключ не задан — при ошибке используется Apple Offline" : "Not configured — falls back to Apple Offline"))
+                    )
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                }
+            }
+        }
+
+        if state.settings.translationHistoryEnabled && !state.translationHistory.isEmpty {
+            GlassSectionCard(
+                title: state.t("translator.history"),
+                symbolName: "clock.arrow.circlepath",
+                accent: .secondary
+            ) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(state.translationHistory) { item in
+                        HStack(alignment: .center, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(item.sourceLanguageCode.uppercased()) → \(item.targetLanguageCode.uppercased()) · \(item.sourceText)")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                Text(item.translatedText)
+                                    .font(.system(size: item.targetLanguageCode == "th" ? 16 : 14.5, weight: .medium))
+                                    .lineLimit(2)
+                            }
+                            Spacer()
+                            Button(state.t("donation.copy")) {
+                                state.copyToClipboard(item.translatedText)
+                            }
+                            .buttonStyle(CleanBorderedButtonStyle(minWidth: 116))
+                        }
+                        .padding(10)
+                        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+
+                    HStack {
+                        Spacer()
+                        Button(state.t("translator.clearHistory")) {
+                            state.clearTranslationHistory()
+                        }
+                        .buttonStyle(CleanBorderedButtonStyle())
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 4. Per-App Rules & Exceptions
+
+struct PerAppRulesSection: View {
+    @Bindable var state: MacRayAppState
+    @State private var newBundleID: String = ""
+    @State private var newAppName: String = ""
+
+    var body: some View {
+        GlassSectionCard(
+            title: state.t("nav.apps"),
+            symbolName: "app.badge.checkmark",
+            accent: .orange
+        ) {
+            Text(
+                state.localizer.languageCode == "ru"
+                    ? "Отключайте автопереключение для терминалов, IDE и игр. Поля паролей всегда защищены во всех приложениях."
+                    : "Disable Auto-Switch per application (Terminal, Xcode, IDEs, games). Password fields are always protected everywhere."
+            )
+            .font(.system(size: 13))
+            .foregroundStyle(.secondary)
+            .lineSpacing(2)
+
+            HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                TextField("Bundle ID (e.g. com.jetbrains.intellij)", text: $newBundleID)
+                    .font(.system(size: 14))
+                    .textFieldStyle(.roundedBorder)
+                TextField(state.localizer.languageCode == "ru" ? "Название приложения" : "App Name", text: $newAppName)
+                    .font(.system(size: 14))
+                    .textFieldStyle(.roundedBorder)
+                Button(state.t("common.add")) {
+                    let bid = newBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let name = newAppName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !bid.isEmpty else { return }
+                    if !state.settings.appRules.contains(where: { $0.bundleIdentifier == bid }) {
+                        state.settings.appRules.append(
+                            AppExceptionRule(bundleIdentifier: bid, appName: name.isEmpty ? bid : name)
+                        )
+                    }
+                    newBundleID = ""
+                    newAppName = ""
+                }
+                .buttonStyle(PrimaryPillButtonStyle(minWidth: 100))
+            }
+
+            ForEach($state.settings.appRules) { $rule in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(rule.appName).font(.system(size: 14.5, weight: .semibold))
+                            Text(rule.bundleIdentifier).font(.system(size: 13, design: .monospaced)).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Toggle(state.localizer.languageCode == "ru" ? "Отключить автопереключение" : "Disable Auto-Switch", isOn: $rule.disableAutoSwitch)
+                            .toggleStyle(.checkbox)
+                            .font(.system(size: 13.5))
+                        Button(role: .destructive) {
+                            state.settings.appRules.removeAll { $0.bundleIdentifier == rule.bundleIdentifier }
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(CleanIconButtonStyle(tint: .red))
+                    }
+                }
+                .padding(.vertical, 4)
+                Divider()
+            }
+        }
+    }
+}
+
+// MARK: - 5. Dictionary
+
+struct DictionarySection: View {
+    @Bindable var state: MacRayAppState
+    @State private var newWord: String = ""
+
+    var body: some View {
+        GlassSectionCard(
+            title: state.t("nav.dictionary"),
+            symbolName: "book.closed.fill",
+            accent: .green
+        ) {
+            Text(
+                state.localizer.languageCode == "ru"
+                    ? "Слова в локальном словаре исключений никогда не изменяются при автопереключении раскладки. Хранятся только локально в dictionary.json."
+                    : "Words in your local exceptions dictionary are never altered by Auto-Switch. Stored strictly locally in dictionary.json."
+            )
+            .font(.system(size: 13))
+            .foregroundStyle(.secondary)
+            .lineSpacing(2)
+
+            HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                TextField(
+                    state.localizer.languageCode == "ru" ? "Новое слово-исключение…" : "New exception word…",
+                    text: $newWord
+                )
+                .font(.system(size: 14))
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(addCurrentWord)
+
+                Button(state.t("common.add"), action: addCurrentWord)
+                    .buttonStyle(PrimaryPillButtonStyle(minWidth: 100))
+            }
+
+            if state.customDictionaryWords.isEmpty {
+                Text(state.localizer.languageCode == "ru"
+                     ? "Пока нет пользовательских слов. Нажмите \(state.settings.quickAddDictionaryHotkey.displayString) в любом приложении."
+                     : "No custom words yet. Press \(state.settings.quickAddDictionaryHotkey.displayString) in any app to quick-add.")
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 8)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                    ForEach(state.customDictionaryWords, id: \.self) { word in
+                        HStack(spacing: 8) {
+                            Text(word)
+                                .font(.system(size: 14, design: .monospaced))
+                                .lineLimit(1)
+                            Spacer(minLength: 2)
+                            Button {
+                                state.removeDictionaryWord(word)
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Color(nsColor: .textBackgroundColor), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 1))
+                    }
+                }
+            }
+        }
+    }
+
+    private func addCurrentWord() {
+        let word = newWord
+        newWord = ""
+        Task { await state.quickAddWord(word) }
+    }
+}
+
+// MARK: - 6. Support Developer & Email Feedback (No Phone, No IIN, No IBAN)
+
+struct DonationView: View {
+    @Bindable var state: MacRayAppState
+    @State private var copiedField: String?
+
+    var body: some View {
+        GlassSectionCard(
+            title: state.t("donation.title"),
+            symbolName: "heart.fill",
+            accent: .red
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(AppDonationConfig.thankYouMessage(for: state.localizer.languageCode))
+                    .font(.system(size: 14.5))
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Divider()
+
+                donationRow(
+                    label: state.t("donation.developer"),
+                    value: "\(AppDonationConfig.developerName) (\(AppDonationConfig.developerNickname))",
+                    copyableValue: AppDonationConfig.developerNickname,
+                    fieldID: "dev"
+                )
+
+                donationRow(
+                    label: state.t("donation.kaspiCard"),
+                    value: AppDonationConfig.kaspiCardNumber,
+                    copyableValue: AppDonationConfig.kaspiCardNumber,
+                    fieldID: "kaspi_card"
+                )
+
+                Divider()
+
+                Text(state.t("donation.cryptoSection"))
+                    .font(.system(size: 15, weight: .semibold))
+
+                ForEach(AppDonationConfig.cryptoAddresses) { crypto in
+                    donationRow(
+                        label: crypto.networkLabel,
+                        value: crypto.address,
+                        copyableValue: crypto.address,
+                        fieldID: crypto.id
+                    )
+                }
+            }
+        }
+
+        GlassSectionCard(
+            title: state.t("donation.feedbackTitle"),
+            symbolName: "envelope.fill",
+            accent: .blue
+        ) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(state.t("donation.feedbackDesc"))
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(2)
+
+                HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                    Text(AppDonationConfig.feedbackEmail)
+                        .font(.system(size: 14.5, weight: .semibold, design: .monospaced))
+                        .textSelection(.enabled)
+                        .lineLimit(1)
+
+                    Spacer(minLength: MacRayLayoutMetrics.buttonSpacing)
+
+                    Button {
+                        state.copyToClipboard(AppDonationConfig.feedbackEmail)
+                        copiedField = "email"
+                        Task {
+                            try? await Task.sleep(nanoseconds: 1_600_000_000)
+                            if copiedField == "email" { copiedField = nil }
+                        }
+                    } label: {
+                        Label(
+                            copiedField == "email" ? state.t("donation.copied") : state.t("donation.copy"),
+                            systemImage: copiedField == "email" ? "checkmark" : "doc.on.doc"
+                        )
+                        .lineLimit(1)
+                    }
+                    .buttonStyle(CleanBorderedButtonStyle(tint: copiedField == "email" ? .green : nil, minWidth: 128))
+
+                    if let mailto = AppDonationConfig.feedbackMailtoURL {
+                        Button {
+                            NSWorkspace.shared.open(mailto)
+                        } label: {
+                            Label(state.t("donation.writeEmail"), systemImage: "paperplane.fill")
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(PrimaryPillButtonStyle())
+                    }
+                }
+            }
+        }
+    }
+
+    private func donationRow(label: String, value: String, copyableValue: String, fieldID: String) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(label)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Text(value)
+                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                    .textSelection(.enabled)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer()
+            Button {
+                state.copyToClipboard(copyableValue)
+                copiedField = fieldID
+                Task {
+                    try? await Task.sleep(nanoseconds: 1_800_000_000)
+                    if copiedField == fieldID {
+                        copiedField = nil
+                    }
+                }
+            } label: {
+                Label(
+                    copiedField == fieldID ? state.t("donation.copied") : state.t("donation.copy"),
+                    systemImage: copiedField == fieldID ? "checkmark" : "doc.on.doc"
+                )
+                .lineLimit(1)
+            }
+            .buttonStyle(CleanBorderedButtonStyle(tint: copiedField == fieldID ? .green : nil, minWidth: 128))
+        }
+        .padding(12)
+        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 1)
+        )
+    }
+}

@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_DIR="/Users/kemalpasaoglu/Documents/MacRay"
+RELEASE_APP="$PROJECT_DIR/.build/Build/Products/Release/MacRay.app"
+INSTALLER_DIR="/Users/kemalpasaoglu/Desktop/MacRay-Installer"
+DMG_STAGE="$(mktemp -d /tmp/macray-dmg-stage.XXXXXX)"
+
+trap 'rm -rf "$DMG_STAGE"' EXIT
+
+if [ ! -d "$RELEASE_APP" ]; then
+    echo "ERROR: Release MacRay.app not found at $RELEASE_APP"
+    exit 1
+fi
+
+mkdir -p "$INSTALLER_DIR"
+rm -rf "$INSTALLER_DIR/MacRay.app" "$INSTALLER_DIR/MacRay.dmg" "$INSTALLER_DIR/Установка_MacRay.txt"
+
+cp -R "$RELEASE_APP" "$INSTALLER_DIR/MacRay.app"
+xattr -cr "$INSTALLER_DIR/MacRay.app"
+
+SIGN_IDENTITY="-"
+if security find-identity -v -p codesigning 2>/dev/null | grep -Fq '"MacRay Local Sign"'; then
+    SIGN_IDENTITY="MacRay Local Sign"
+    echo "Signing with persistent local certificate: $SIGN_IDENTITY"
+else
+    echo "Local certificate 'MacRay Local Sign' not found; using ad-hoc signature (-)."
+fi
+
+codesign --force --deep --sign "$SIGN_IDENTITY" --entitlements "$PROJECT_DIR/Resources/MacRay.entitlements" "$INSTALLER_DIR/MacRay.app"
+codesign --verify --deep --strict "$INSTALLER_DIR/MacRay.app"
+
+cp -R "$INSTALLER_DIR/MacRay.app" "$DMG_STAGE/MacRay.app"
+ln -s /Applications "$DMG_STAGE/Applications"
+
+hdiutil create \
+    -volname "MacRay 1.3 Installer" \
+    -srcfolder "$DMG_STAGE" \
+    -ov \
+    -format UDZO \
+    "$INSTALLER_DIR/MacRay.dmg"
+
+xattr -cr "$INSTALLER_DIR/MacRay.dmg"
+
+cat <<'EOF' > "$INSTALLER_DIR/Установка_MacRay.txt"
+MacRay v1.3 — Установка и первый запуск (Apple Silicon, macOS 26/27+)
+======================================================================
+
+1. УСТАНОВКА
+   - Откройте MacRay.dmg и перетащите MacRay.app в папку «Программы» (Applications),
+     либо перетащите MacRay.app из этой папки напрямую в /Applications.
+   - Запустите MacRay из папки «Программы» — иконка появится в строке меню (Menu Bar).
+
+2. ЕДИНСТВЕННОЕ РАЗРЕШЕНИЕ (выдаётся один раз)
+   MacRay v1.3 не использует микрофон и камеру — требуется ТОЛЬКО «Универсальный доступ»:
+   - Системные настройки → Конфиденциальность и безопасность → Универсальный доступ → включите MacRay.
+   - Если ранее в списке была старая версия MacRay — удалите её кнопкой «−» и добавьте новый MacRay.app.
+
+3. ОСНОВНЫЕ ГОРЯЧИЕ КЛАВИШИ
+   - Умное автопереключение раскладки (RU ↔ EN): работает автоматически после пробела / Enter.
+   - ⌥ + Space (Option + Пробел): исправить последнее слово или выделение (повторное нажатие отменяет).
+   - ⌥ + T (Option + T): открыть двухколоночный переводчик под иконкой в строке меню.
+
+4. ПЕРЕВОДЧИК, AI-ПРОВАЙДЕРЫ, ОБНОВЛЕНИЯ И ДИАГНОСТИКА
+   - По умолчанию работает 100% бесплатный офлайн Apple Translation (`Apple Offline`).
+   - В Настройках (⚙ в правом нижнем углу переводчика) → «Переводчик» можно опционально подключить:
+     * Google Gemini API (`gemini-2.5-flash`, ключ в macOS Keychain);
+     * OpenAI-совместимый провайдер: Groq, OpenRouter, Local Ollama или Custom endpoint.
+     При отсутствии сети или лимите API MacRay автоматически переключится на Apple Offline.
+   - История переводов выключена по умолчанию ради минимализма и включается тумблером в настройках.
+   - В Настройках → «Основные» доступны проверка обновлений GitHub Releases, а также кнопки
+     «Открыть лог ошибок» (~/Library/Logs/MacRay/macray.log) и «Скопировать отчёт об ошибке».
+   - Обратная связь: kulievelnur1986@gmail.com.
+EOF
+
+echo "=== Installer Summary (v1.3) ==="
+echo "Signing Identity: $SIGN_IDENTITY"
+ls -lh "$INSTALLER_DIR"
+du -sh "$INSTALLER_DIR/MacRay.app" "$INSTALLER_DIR/MacRay.dmg"
+lipo -info "$INSTALLER_DIR/MacRay.app/Contents/MacOS/MacRay"
+defaults read "$INSTALLER_DIR/MacRay.app/Contents/Info" CFBundleShortVersionString
+defaults read "$INSTALLER_DIR/MacRay.app/Contents/Info" CFBundleVersion

@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to **MacRay** are documented in this file.
+
+## [1.3.0] — 2026-11-28
+
+### Added
+- **Native Menu Bar `NSPopover` with Centered Pointer Arrow**: Anchored directly beneath the Menu Bar status item with smooth Genie-like scale-from-anchor open/close animations (`0.22–0.26s`), `Pin` mode (`applicationDefined` behavior) to keep the translator above chats, and smooth dynamic resizing (`560…960 × 300…720`).
+- **Multi-Provider Translation Router (`TranslationRouterService`)**:
+  - Free **Apple Offline Translation** by default.
+  - Optional **Google Gemini API** (`gemini-2.5-flash`) stored in macOS Keychain.
+  - Optional **OpenAI-Compatible AI Provider** (`OpenAICompatibleTranslationService`) with one-click presets for **Groq**, **OpenRouter**, **Local Ollama** (no key required), and **Custom** endpoints.
+  - Routing modes (`Auto`, `Apple Offline Only`, `Gemini API`, `Custom OpenAI-Compatible`) with automatic silent fallback to Apple Offline.
+- **Translation Engine Source Badge**: Subtle pill in the output pane showing the exact engine (`Apple Offline`, `✦ Gemini AI`, `✦ Groq`, `✦ OpenRouter`, `✦ Local AI`, `✦ Custom AI`).
+- **Toggleable Translation History**: Off by default for minimalism; when enabled, shows a compact clock popover in the translator with the last 10 entries and "Clear History".
+- **Privacy-Safe Diagnostics Log (`ErrorLogService`)**: Non-sensitive technical logging to `~/Library/Logs/MacRay/macray.log` (1 MB rotation, strict secret redaction) with **"Открыть лог ошибок"** and **"Скопировать отчёт об ошибке"** buttons in Settings.
+- **Persistent Local Code Signing**: `Scripts/package_installer.sh` automatically uses `"MacRay Local Sign"` certificate if installed in Keychain (preserving Accessibility trust across rebuilds) with clean ad-hoc fallback.
+- **Complete GitHub Repository Kit**: `.gitignore`, `CHANGELOG.md`, `RELEASE_NOTES_v1.3.md`, `.github/ISSUE_TEMPLATE/*`, `.github/PULL_REQUEST_TEMPLATE.md`, updated `README.md`, `CONTRIBUTING.md`, and MIT `LICENSE`.
+
+### Changed
+- **In-Window Settings (`⚙` → `×`)**: Settings open smoothly inside the same anchored popover with animated category pills (`matchedGeometryEffect`) — no detached Settings window.
+- **Hola-Style Two-Column Polish**: Flag-badged `•••` language menus, circular center `⇄` swap button with spring rotation, animated active blue language pills, and equal-height (`34pt`) symmetrical toolbars with hover/press feedback.
+- Updated feedback contact to `kulievelnur1986@gmail.com`.
+
+### Removed
+- Completely removed custom Snippets (`{cursor}` templates, snippet editor UI, snippet settings, tests, and localization keys) for a leaner, more focused architecture.
+
+## [1.2.0] — 2026-11-28
+- Full codebase & UI symmetry audit, stale translation request cancellation (`translationGeneration`), `VolatileTypingBuffer` focus/revert reset fix, layout fallback switching, and graceful GitHub `404` / no-releases handling.
+
+## [1.1.0] — 2026-11-28
+- Removed voice dictation/speech modules and dual-theme switcher; introduced clean two-column Hola-style translator, optional Gemini API Key in Keychain, and GitHub Releases auto-update check.
+
+## [1.0.0] — 2026-11-28
+- Initial Apple Silicon (`arm64`) release of MacRay with Carbon `UCKeyTranslate` + `CGEventTap` keyboard layout switching.

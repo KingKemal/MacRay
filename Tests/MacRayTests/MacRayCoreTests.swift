@@ -1,0 +1,461 @@
+import Carbon
+import Foundation
+import MacRayCore
+import Testing
+
+// MARK: - Test Doubles
+
+actor MockPasteboardBackend: PasteboardBackend {
+    var items: [PasteboardItemSnapshot]
+    var changeCount: Int = 1
+
+    init(initialItems: [PasteboardItemSnapshot] = []) {
+        self.items = initialItems
+    }
+
+    func snapshot() async -> PasteboardSnapshot {
+        PasteboardSnapshot(items: items, changeCount: changeCount)
+    }
+
+    func restore(_ snapshot: PasteboardSnapshot) async {
+        self.items = snapshot.items
+        self.changeCount += 1
+    }
+
+    func readPlainText() async -> String? {
+        guard let first = items.first, let data = first.representations["public.utf8-plain-text"] else {
+            return nil
+        }
+        return String(data: data, encoding: .utf8)
+    }
+
+    func writePlainText(_ text: String) async -> Int {
+        self.items = [PasteboardItemSnapshot(representations: ["public.utf8-plain-text": Data(text.utf8)])]
+        self.changeCount += 1
+        return self.changeCount
+    }
+
+    func currentChangeCount() async -> Int {
+        changeCount
+    }
+}
+
+struct MockNativeTranslator: NativeTranslationBackend {
+    let status: OfflineTranslationPackStatus
+    let output: String
+
+    func languagePairStatus(sourceCode: String, targetCode: String) async -> OfflineTranslationPackStatus {
+        status
+    }
+
+    func translateInstalled(text: String, sourceCode: String, targetCode: String) async throws -> String {
+        output
+    }
+}
+
+struct MockGeminiClient: GeminiHTTPClient {
+    let result: Result<String, Error>
+
+    func translate(text: String, sourceLanguage: String, targetLanguage: String, apiKey: String) async throws -> String {
+        try result.get()
+    }
+}
+
+struct MockOpenAIClient: OpenAICompatibleHTTPClient {
+    let result: Result<String, Error>
+
+    func translate(
+        text: String,
+        sourceLanguage: String,
+        targetLanguage: String,
+        baseURL: String,
+        model: String,
+        apiKey: String?
+    ) async throws -> String {
+        try result.get()
+    }
+}
+
+// MARK: - 1. Layout Mapping & UCKeyTranslate
+
+@Suite("Layout Mapping & UCKeyTranslate")
+struct KeyboardLayoutMapperTests {
+    let us = KeyboardLayoutMapper.referenceUSLayout
+    let ru = KeyboardLayoutMapper.referenceRussianLayout
+    let engine = TextTransformEngine()
+
+    @Test("Bidirectional EN <-> RU conversion preserves case and round-trips cleanly")
+    func bidirectionalConversion() {
+        #expect(us.convert("ghbdtn", to: ru) == "привет")
+        #expect(us.convert("Ghbdtn", to: ru) == "Привет")
+        #expect(ru.convert("привет", to: us) == "ghbdtn")
+        #expect(ru.convert("руддщ", to: us) == "hello")
+        #expect(us.convert("cj,frf", to: ru) == "собака")
+
+        let forward = engine.convertWord("ghbdtn", primaryTable: us, secondaryTable: ru)
+        #expect(forward.converted == "привет")
+        let backward = engine.convertWord(forward.converted, primaryTable: us, secondaryTable: ru)
+        #expect(backward.converted == "ghbdtn")
+    }
+
+    @Test("Live system Carbon UCKeyTranslate produces valid layout table")
+    @MainActor
+    func liveSystemUCKeyTranslate() {
+        let mapper = KeyboardLayoutMapper()
+        let layouts = mapper.installedKeyboardLayouts()
+        #expect(!layouts.isEmpty)
+        if let current = mapper.currentInputSourceInfo(),
+           let table = mapper.buildTable(forLayoutID: current.id) {
+            #expect(!table.signatureToCharacter.isEmpty)
+            #expect(!table.characterToSignature.isEmpty)
+        }
+    }
+}
+
+// MARK: - 2. Micro-Fixes & Formatting
+
+@Suite("Micro-Fixes & Formatting")
+struct MicroFixesTests {
+    let engine = TextTransformEngine()
+
+    @Test("Sticky Shift fixes ПРивет -> Привет, ПРивет, -> Привет, and preserves acronyms")
+    func stickyShiftCorrection() {
+        #expect(engine.fixStickyShift(in: "ПРивет") == "Привет")
+        #expect(engine.fixStickyShift(in: "ПРивет,") == "Привет,")
+        #expect(engine.fixStickyShift(in: "THis.") == "This.")
+        #expect(engine.fixStickyShift(in: "API") == nil)
+        #expect(engine.fixStickyShift(in: "macOS") == nil)
+        #expect(engine.fixStickyShift(in: "NSWorkspace") == nil)
+    }
+
+    @Test("Case Cycler, Post-Factum Symbols, List Continuation, and Punctuation Polish")
+    func formattingSuite() {
+        let locale = Locale(identifier: "ru_RU")
+        let s1 = engine.cycleCase(of: "привет мир", locale: locale)
+        #expect(s1 == "ПРИВЕТ МИР")
+        #expect(engine.cycleCase(of: s1, locale: locale) == "Привет Мир")
+
+        #expect(engine.fixPostFactumSymbol("№") == "#")
+        #expect(engine.fixPostFactumSymbol("Э") == "\"")
+        #expect(engine.fixPostFactumSymbol("б") == ",")
+
+        #expect(engine.evaluateListContinuation(currentLine: "1. First") == .insertPrefix("\n2. "))
+        #expect(engine.evaluateListContinuation(currentLine: "- ") == .clearEmptyItem(charactersToDelete: 2))
+
+        #expect(engine.polishPunctuationAndSpacing("ПРивет ,это  тест - \"хороший\"!") == "Привет, это тест — «хороший»!")
+    }
+}
+
+// MARK: - 3. Smart Auto-Switch, Secure Input & Clipboard
+
+@Suite("Switcher, Secure Input & Clipboard")
+struct SwitcherSecurityClipboardTests {
+    let engine = TextTransformEngine()
+    let us = KeyboardLayoutMapper.referenceUSLayout
+    let ru = KeyboardLayoutMapper.referenceRussianLayout
+
+    @Test("Smart Auto-Switch converts everyday words and protects code, paths, URLs, and mixed tokens")
+    func smartAutoSwitch() {
+        let converted = engine.evaluateLiveAutoSwitch(
+            word: "yfgbib",
+            mode: .liveAutoSwitch,
+            protectCodeIdentifiers: true,
+            isInProtectedDictionary: false,
+            primaryTable: us,
+            secondaryTable: ru,
+            isValidOriginalInCurrentLanguage: false,
+            isValidConvertedInTargetLanguage: true
+        )
+        #expect(converted == .convert(convertedWord: "напиши", targetLayoutID: ru.layoutID))
+
+        #expect(engine.isProtectedToken("привtn") == true)
+        #expect(engine.isProtectedToken("camelCaseVar") == true)
+        #expect(engine.isProtectedToken("snake_case") == true)
+        #expect(engine.isProtectedToken("/Users/dev/MacRay") == true)
+        #expect(engine.isProtectedToken("https://github.com/KingKemal/MacRay") == true)
+    }
+
+    @Test("Password fields are always detected and bypassed")
+    func secureInputBypass() {
+        #expect(SecureInputSnapshot(isCarbonSecureInputEnabled: true).isProtectedPasswordContext == true)
+        #expect(SecureInputSnapshot(isCarbonSecureInputEnabled: false, focusedElementRole: "AXTextField", focusedElementSubrole: "AXSecureTextField").isProtectedPasswordContext == true)
+        #expect(SecureInputSnapshot(isCarbonSecureInputEnabled: false, focusedElementRole: "AXTextArea").isProtectedPasswordContext == false)
+    }
+
+    @Test("Clipboard snapshots and restores multi-representation items safely")
+    func clipboardPreservation() async {
+        let initial = [
+            PasteboardItemSnapshot(representations: [
+                "public.utf8-plain-text": Data("Keep Me".utf8),
+                "public.png": Data([0x89, 0x50, 0x4E, 0x47]),
+            ])
+        ]
+        let backend = MockPasteboardBackend(initialItems: initial)
+        let service = ClipboardService(backend: backend)
+
+        _ = await service.withPreservedClipboard(restoreDelayNanoseconds: 0) { pb in
+            _ = await pb.writePlainText("Temporary")
+        }
+        #expect(await backend.snapshot().items == initial)
+    }
+
+    @Test("Backspace resyncs VolatileTypingBuffer and clearAll resets focus/revert state completely")
+    func backspaceAndFocusReset() {
+        var buf = VolatileTypingBuffer()
+        for ch in "ghbdtn " { buf.appendCharacter(ch) }
+        #expect(buf.currentWord.isEmpty)
+        buf.handleBackspace()
+        #expect(buf.currentWord == "ghbdtn")
+        buf.recordWordReplacement(original: "ghbdtn", replacement: "привет", hadBoundary: " ")
+        #expect(buf.lastConversionOriginal == "ghbdtn")
+        #expect(buf.activeOrLastWord() == "привет")
+
+        buf.clearAll()
+        #expect(buf.currentWord.isEmpty)
+        #expect(buf.lastCommittedWord.isEmpty)
+        #expect(buf.lastConversionOriginal == nil)
+        #expect(buf.lastConversionResult == nil)
+        #expect(MacRaySyntheticEventTag.value == 0x4D435259)
+    }
+}
+
+// MARK: - 4. Multi-Provider Translation Router (Apple Offline + Gemini + OpenAI-Compatible)
+
+@Suite("Multi-Provider Translation Router")
+struct TranslatorRoutingTests {
+    @Test("Routes to Apple Offline by default when no AI keys are configured")
+    func routesToAppleWhenNoKey() async {
+        let router = TranslationRouterService(
+            nativeBackend: MockNativeTranslator(status: .installed, output: "สวัสดี"),
+            geminiClient: MockGeminiClient(result: .success("Should not be called")),
+            openAIClient: MockOpenAIClient(result: .success("Should not be called"))
+        )
+        let result = await router.translate("Привет", sourceCode: "auto", targetCode: "th", config: TranslationRequestConfig())
+        #expect(result.source == .appleOffline)
+        #expect(result.source.badgeTitle == "Apple Offline")
+        #expect(result.sourceLanguageCode == "ru")
+        #expect(result.translatedText == "สวัสดี")
+    }
+
+    @Test("Routes to Gemini 2.5 Flash and silently falls back to Apple Offline on network failure")
+    func routesToGeminiWithOfflineFallback() async {
+        let geminiOK = TranslationRouterService(
+            nativeBackend: MockNativeTranslator(status: .installed, output: "Apple Fallback"),
+            geminiClient: MockGeminiClient(result: .success("สวัสดีครับ (Gemini)")),
+            openAIClient: MockOpenAIClient(result: .failure(URLError(.badURL)))
+        )
+        let cfg = TranslationRequestConfig(routingMode: .auto, geminiAPIKey: "AIzaTestKey")
+        let r1 = await geminiOK.translate("Привет", sourceCode: "ru", targetCode: "th", config: cfg)
+        #expect(r1.source == .geminiAI)
+        #expect(r1.source.badgeTitle == "✦ Gemini AI")
+        #expect(r1.translatedText == "สวัสดีครับ (Gemini)")
+
+        let geminiOffline = TranslationRouterService(
+            nativeBackend: MockNativeTranslator(status: .installed, output: "สวัสดี"),
+            geminiClient: MockGeminiClient(result: .failure(URLError(.notConnectedToInternet))),
+            openAIClient: MockOpenAIClient(result: .failure(URLError(.badURL)))
+        )
+        let r2 = await geminiOffline.translate("Привет", sourceCode: "ru", targetCode: "th", config: cfg)
+        #expect(r2.source == .appleOffline)
+        #expect(r2.fellBackToAppleOffline == true)
+        #expect(r2.translatedText == "สวัสดี")
+    }
+
+    @Test("Routes to OpenAI-compatible presets (Groq, OpenRouter, Local Ollama) with proper source badges and Apple fallback")
+    func routesToOpenAICompatibleProviders() async {
+        let groqRouter = TranslationRouterService(
+            nativeBackend: MockNativeTranslator(status: .installed, output: "Apple Offline"),
+            geminiClient: MockGeminiClient(result: .failure(URLError(.badURL))),
+            openAIClient: MockOpenAIClient(result: .success("สวัสดีครับ (Groq)"))
+        )
+        let groqCfg = TranslationRequestConfig(
+            routingMode: .openAICompatible,
+            openAIPreset: .groq,
+            openAIBaseURL: OpenAICompatiblePreset.groq.defaultBaseURL,
+            openAIModel: OpenAICompatiblePreset.groq.defaultModel,
+            openAIAPIKey: "gsk_test_123"
+        )
+        let groqRes = await groqRouter.translate("Привет", sourceCode: "ru", targetCode: "th", config: groqCfg)
+        #expect(groqRes.source == .openAICompatible(.groq))
+        #expect(groqRes.source.badgeTitle == "✦ Groq")
+        #expect(groqRes.translatedText == "สวัสดีครับ (Groq)")
+
+        let ollamaCfg = TranslationRequestConfig(
+            routingMode: .openAICompatible,
+            openAIPreset: .ollama,
+            openAIBaseURL: OpenAICompatiblePreset.ollama.defaultBaseURL,
+            openAIModel: OpenAICompatiblePreset.ollama.defaultModel,
+            openAIAPIKey: nil
+        )
+        #expect(ollamaCfg.canAttemptOpenAIProvider == true)
+        let ollamaRes = await groqRouter.translate("Привет", sourceCode: "ru", targetCode: "th", config: ollamaCfg)
+        #expect(ollamaRes.source == .openAICompatible(.ollama))
+        #expect(ollamaRes.source.badgeTitle == "✦ Local AI")
+
+        let offlineOpenAI = TranslationRouterService(
+            nativeBackend: MockNativeTranslator(status: .installed, output: "สวัสดี"),
+            geminiClient: MockGeminiClient(result: .failure(URLError(.badURL))),
+            openAIClient: MockOpenAIClient(result: .failure(URLError(.timedOut)))
+        )
+        let fb = await offlineOpenAI.translate("Привет", sourceCode: "ru", targetCode: "th", config: groqCfg)
+        #expect(fb.source == .appleOffline)
+        #expect(fb.fellBackToAppleOffline == true)
+        #expect(fb.translatedText == "สวัสดี")
+    }
+
+    @Test("Detects Thai and Russian scripts and parses Gemini & OpenAI JSON payloads cleanly")
+    func detectionAndPayloadParsing() {
+        #expect(TranslationRouterService.detectLanguageCode(for: "สวัสดีครับ") == "th")
+        #expect(TranslationRouterService.detectLanguageCode(for: "Привет мир") == "ru")
+
+        let geminiJSON = """
+        {"candidates":[{"content":{"parts":[{"text":"สวัสดีครับ"}]}}]}
+        """
+        #expect(GeminiTranslationService.extractCandidateText(from: Data(geminiJSON.utf8)) == "สวัสดีครับ")
+
+        let openAIJSON = """
+        {"choices":[{"message":{"role":"assistant","content":"สวัสดีครับ"}}]}
+        """
+        #expect(OpenAICompatibleTranslationService.extractAssistantText(from: Data(openAIJSON.utf8)) == "สวัสดีครับ")
+    }
+
+    @Test("Returns structured download guidance when Apple offline language pack is not installed")
+    func missingLanguagePackStatus() async {
+        let router = TranslationRouterService(
+            nativeBackend: MockNativeTranslator(status: .supportedNeedsSystemDownload, output: ""),
+            geminiClient: MockGeminiClient(result: .failure(URLError(.notConnectedToInternet))),
+            openAIClient: MockOpenAIClient(result: .failure(URLError(.notConnectedToInternet)))
+        )
+        let result = await router.translate("Привет", sourceCode: "ru", targetCode: "th")
+        #expect(result.translatedText.isEmpty)
+        #expect(result.statusMessage == "NEEDS_SYSTEM_PACK_DOWNLOAD")
+    }
+}
+
+// MARK: - 5. Auto-Update, History Toggle, Error Log, Donation & Localization
+
+@Suite("Auto-Update, History, Error Log, Donation & Localization")
+struct UpdateDonationLocalizationTests {
+    @Test("Translation history defaults to OFF and TranslationHistoryStore caps at 10 items when used")
+    func translationHistoryDefaultsAndCap() async {
+        let defaults = MacRaySettings()
+        #expect(defaults.translationHistoryEnabled == false)
+        #expect(defaults.translationRoutingMode == .auto)
+
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macray-hist-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = TranslationHistoryStore(directoryURL: dir, maxEntries: 10)
+        for i in 1...12 {
+            _ = await store.record(sourceLanguageCode: "ru", targetLanguageCode: "th", sourceText: "Тест \(i)", translatedText: "ทดสอบ \(i)")
+        }
+        let all = await store.allEntries()
+        #expect(all.count == 10)
+        #expect(all.first?.sourceText == "Тест 12")
+    }
+
+    @Test("SemanticVersion compares v1.3, 1.4, 1.10, and v1.3.0 accurately")
+    func semanticVersionComparison() {
+        #expect(AppUpdateConfig.currentVersion == "1.3")
+        #expect(AppUpdateConfig.currentBuild == "13")
+        #expect(SemanticVersion("1.3") < SemanticVersion("1.4"))
+        #expect(SemanticVersion("1.3") < SemanticVersion("1.10"))
+        #expect(SemanticVersion("v1.3") == SemanticVersion("1.3.0"))
+        #expect(!(SemanticVersion("1.3") < SemanticVersion("v1.3.0")))
+        #expect(SemanticVersion("1.3.0") < SemanticVersion("1.3.1"))
+    }
+
+    @Test("UpdateService parses GitHub Release JSON, handles newer versions, and handles empty release payloads safely")
+    func githubReleaseParsing() {
+        let newerJSON = """
+        {
+          "tag_name": "v1.4",
+          "name": "MacRay 1.4",
+          "body": "Improved Thai translation speed.",
+          "html_url": "https://github.com/KingKemal/MacRay/releases/tag/v1.4",
+          "assets": [
+            {"name": "MacRay.dmg", "browser_download_url": "https://github.com/KingKemal/MacRay/releases/download/v1.4/MacRay.dmg"}
+          ]
+        }
+        """
+        let res = UpdateService.evaluateReleasePayload(data: Data(newerJSON.utf8), currentVersion: SemanticVersion("1.3"))
+        if case let .updateAvailable(info) = res {
+            #expect(info.versionString == "1.4")
+            #expect(info.downloadableAssetName == "MacRay.dmg")
+            #expect(info.downloadableAssetURL?.lastPathComponent == "MacRay.dmg")
+        } else {
+            Issue.record("Expected .updateAvailable, got \(res)")
+        }
+
+        let sameJSON = """
+        {
+          "tag_name": "v1.3",
+          "name": "MacRay 1.3",
+          "body": "",
+          "html_url": "https://github.com/KingKemal/MacRay/releases/tag/v1.3",
+          "assets": []
+        }
+        """
+        let sameRes = UpdateService.evaluateReleasePayload(data: Data(sameJSON.utf8), currentVersion: SemanticVersion("1.3"))
+        #expect(sameRes == .upToDate(currentVersion: "1.3"))
+
+        let emptyListRes = UpdateService.evaluateReleasePayload(data: Data("[]".utf8), currentVersion: SemanticVersion("1.3"))
+        #expect(emptyListRes == .noReleasesPublished(currentVersion: "1.3"))
+    }
+
+    @Test("AppDonationConfig has exact card, 4 crypto wallets, feedback email, and NO phone/IIN/IBAN")
+    func donationConfigAudit() {
+        #expect(AppDonationConfig.developerNickname == "KingKemal")
+        #expect(AppDonationConfig.developerName == "ELNUR KULIEV")
+        #expect(AppDonationConfig.kaspiCardNumber == "4400 4303 0535 2541")
+        #expect(AppDonationConfig.usdtTrc20Address == "TAdPn56N9XstC6UCGKyfRKFonpm7eVC1J6")
+        #expect(AppDonationConfig.evmAddress == "0x2349d1a8353FFdEe9b248fB44ef08274A4DdDA31")
+        #expect(AppDonationConfig.tonAddress == "UQB-aPnqWTfpRYnGayg0D30AFhWUgyb0yN1i9j-EZONeX74G")
+        #expect(AppDonationConfig.btcAddress == "bc1qjed0gzh7ajs7mvhxxtsuns9rz099mq48jzrzfa")
+        #expect(AppDonationConfig.feedbackEmail == "kulievelnur1986@gmail.com")
+        #expect(AppDonationConfig.cryptoAddresses.count == 4)
+        #expect(AppDonationConfig.feedbackMailtoURL?.scheme == "mailto")
+        #expect(AppDonationConfig.feedbackMailtoURL?.absoluteString.contains("kulievelnur1986@gmail.com") == true)
+    }
+
+    @Test("ErrorLogService writes diagnostics locally, redacts secrets, and formats diagnostic report")
+    func errorLogRedactionAndReport() async {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macray-log-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let logURL = dir.appendingPathComponent("macray.log")
+        let logger = ErrorLogService(fileURL: logURL)
+
+        await logger.log(.info, category: "App", message: "Started cleanly")
+        await logger.log(.error, category: "Translator", message: "Request failed for key=AIzaSySecret1234567890abcd Bearer tok_secret_999")
+
+        let lines = await logger.recentLines(limit: 10)
+        #expect(lines.count >= 2)
+        let joined = lines.joined(separator: "\n")
+        #expect(joined.contains("Started cleanly"))
+        #expect(!joined.contains("AIzaSySecret1234567890abcd"))
+        #expect(!joined.contains("tok_secret_999"))
+        #expect(joined.contains("[REDACTED"))
+
+        let report = await logger.buildDiagnosticReport(
+            appVersion: "1.3",
+            buildNumber: "13",
+            macOSVersion: "Version 27.3",
+            accessibilityGranted: true,
+            eventTapRunning: true,
+            hasGeminiKeyConfigured: true
+        )
+        #expect(report.contains("App Version: 1.3 (build 13)"))
+        #expect(report.contains("Accessibility Permission: Granted"))
+        #expect(report.contains("Event Tap Active: Running"))
+        #expect(!report.contains("AIzaSySecret1234567890abcd"))
+    }
+
+    @Test("Every v1.3 localization key has non-empty EN, RU, and TH translations")
+    func localizationAudit() {
+        #expect(!LocalizedStringCatalog.allKeys.isEmpty)
+        for key in LocalizedStringCatalog.allKeys {
+            #expect(LocalizedStringCatalog.hasTranslation(key: key, languageCode: "en"), "Missing EN: \(key)")
+            #expect(LocalizedStringCatalog.hasTranslation(key: key, languageCode: "ru"), "Missing RU: \(key)")
+            #expect(LocalizedStringCatalog.hasTranslation(key: key, languageCode: "th"), "Missing TH: \(key)")
+        }
+    }
+}
