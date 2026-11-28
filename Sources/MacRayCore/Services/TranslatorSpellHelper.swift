@@ -22,6 +22,7 @@ public struct SpellSuggestionMatch: Equatable, Sendable {
 /// Uses Apple's built-in `NSSpellChecker` with automatic multilingual identification (Russian, English, etc.).
 public enum TranslatorSpellHelper {
     /// Returns the UTF-16 range of the word at or immediately preceding `utf16Location`.
+    /// Cleanly handles Cyrillic, Latin, hyphenated words (`какая-то`), and apostrophes.
     public static func wordRange(at utf16Location: Int, in text: String) -> NSRange? {
         let nsText = text as NSString
         let length = nsText.length
@@ -33,6 +34,14 @@ public enum TranslatorSpellHelper {
         if anchor == length || !isWordCoreUnit(nsText.character(at: anchor)) {
             if anchor > 0 && isWordCoreUnit(nsText.character(at: anchor - 1)) {
                 anchor -= 1
+            } else if anchor < length && isInnerWordConnector(nsText.character(at: anchor)) {
+                if anchor > 0 && isWordCoreUnit(nsText.character(at: anchor - 1)) {
+                    anchor -= 1
+                } else if anchor + 1 < length && isWordCoreUnit(nsText.character(at: anchor + 1)) {
+                    anchor += 1
+                } else {
+                    return nil
+                }
             } else {
                 return nil
             }
@@ -75,97 +84,126 @@ public enum TranslatorSpellHelper {
         return nsText.replacingCharacters(in: range, with: replacement)
     }
 
-    /// Inspects the word at `utf16Location` using native `NSSpellChecker.shared`.
-    /// Returns a `SpellSuggestionMatch` only when the word is misspelled and at least one guess exists.
+    /// Inspects the word at `utf16Location` (or an explicit `forcedRange` read from `NSTextView`'s red underline)
+    /// using native `NSSpellChecker.shared`. Reliably supports Russian, English, and hyphenated words (`какая-то`).
     @MainActor
     public static func inspectMisspelledWord(
         at utf16Location: Int,
         in text: String,
         spellDocumentTag: Int,
+        forcedRange: NSRange? = nil,
         maxSuggestions: Int = 5
     ) -> SpellSuggestionMatch? {
-        guard let candidateRange = wordRange(at: utf16Location, in: text),
-              candidateRange.length >= 2 else {
+        let nsText = text as NSString
+        let totalLength = nsText.length
+        guard totalLength > 0 else { return nil }
+
+        let candidateRange: NSRange
+        if let forced = forcedRange, forced.location != NSNotFound, forced.length >= 2, NSMaxRange(forced) <= totalLength {
+            candidateRange = forced
+        } else if let found = wordRange(at: utf16Location, in: text), found.length >= 2 {
+            candidateRange = found
+        } else {
             return nil
         }
 
-        let nsText = text as NSString
         let candidateWord = nsText.substring(with: candidateRange)
         let checker = NSSpellChecker.shared
         checker.automaticallyIdentifiesLanguages = true
 
-        let preferredLang = preferredSpellLanguage(for: candidateWord)
+        let languageCandidates = candidateSpellLanguages(for: candidateWord)
+        var targetRange = NSRange(location: NSNotFound, length: 0)
+        var matchedLanguage: String?
 
-        // 1. Check spelling in full document context first (handles grammar & surrounding script naturally)
-        var targetRange = checker.checkSpelling(
-            of: text,
-            startingAt: candidateRange.location,
-            language: preferredLang,
-            wrap: false,
-            inSpellDocumentWithTag: spellDocumentTag,
-            wordCount: nil
-        )
+        if let forced = forcedRange, forced.location != NSNotFound, forced.length >= 2, NSMaxRange(forced) <= totalLength {
+            targetRange = forced
+            matchedLanguage = languageCandidates.compactMap { $0 }.first
+        } else {
+            // Check using automatic multilingual detection first (`nil`), then explicit script language fallbacks
+            for lang in languageCandidates {
+                let docMisspelled = checker.checkSpelling(
+                    of: text,
+                    startingAt: candidateRange.location,
+                    language: lang,
+                    wrap: false,
+                    inSpellDocumentWithTag: spellDocumentTag,
+                    wordCount: nil
+                )
+                if docMisspelled.location != NSNotFound,
+                   docMisspelled.length > 0,
+                   docMisspelled.location >= candidateRange.location,
+                   NSMaxRange(docMisspelled) <= NSMaxRange(candidateRange) {
+                    targetRange = docMisspelled
+                    matchedLanguage = lang
+                    break
+                }
 
-        let overlapsCandidate = targetRange.location != NSNotFound
-            && targetRange.location >= candidateRange.location
-            && NSMaxRange(targetRange) <= NSMaxRange(candidateRange)
-            && utf16Location >= targetRange.location
-            && utf16Location <= NSMaxRange(targetRange)
-
-        // 2. Fallback: check the isolated word directly (prevents mixed-language sentence masking)
-        if !overlapsCandidate {
-            let localMisspelled = checker.checkSpelling(
-                of: candidateWord,
-                startingAt: 0,
-                language: preferredLang,
-                wrap: false,
-                inSpellDocumentWithTag: spellDocumentTag,
-                wordCount: nil
-            )
-            guard localMisspelled.location != NSNotFound, localMisspelled.length > 0 else {
-                return nil
-            }
-            targetRange = NSRange(
-                location: candidateRange.location + localMisspelled.location,
-                length: localMisspelled.length
-            )
-            guard utf16Location >= targetRange.location && utf16Location <= NSMaxRange(targetRange) else {
-                return nil
+                let localMisspelled = checker.checkSpelling(
+                    of: candidateWord,
+                    startingAt: 0,
+                    language: lang,
+                    wrap: false,
+                    inSpellDocumentWithTag: spellDocumentTag,
+                    wordCount: nil
+                )
+                if localMisspelled.location != NSNotFound, localMisspelled.length > 0 {
+                    targetRange = NSRange(
+                        location: candidateRange.location + localMisspelled.location,
+                        length: localMisspelled.length
+                    )
+                    matchedLanguage = lang
+                    break
+                }
             }
         }
 
+        guard targetRange.location != NSNotFound, targetRange.length > 0, NSMaxRange(targetRange) <= totalLength else {
+            return nil
+        }
+
+        // If the candidate word is hyphenated (e.g. `какая-тоо`) and checkSpelling flagged only a sub-part,
+        // keep targetRange unless the whole hyphenated word has better guesses.
         let misspelledWord = nsText.substring(with: targetRange)
         var rawGuesses: [String] = []
 
-        if let guesses = checker.guesses(
-            forWordRange: targetRange,
-            in: text,
-            language: preferredLang,
-            inSpellDocumentWithTag: spellDocumentTag
-        ) {
-            rawGuesses.append(contentsOf: guesses)
-        }
-
-        if rawGuesses.isEmpty, preferredLang != nil {
-            if let fallbackGuesses = checker.guesses(
-                forWordRange: targetRange,
-                in: text,
-                language: nil,
+        func collectGuesses(for range: NSRange, in source: String, lang: String?) {
+            if let correction = checker.correction(
+                forWordRange: range,
+                in: source,
+                language: lang ?? "",
+                inSpellDocumentWithTag: spellDocumentTag
+            ), !correction.isEmpty {
+                rawGuesses.append(correction)
+            }
+            if let guesses = checker.guesses(
+                forWordRange: range,
+                in: source,
+                language: lang,
                 inSpellDocumentWithTag: spellDocumentTag
             ) {
-                rawGuesses.append(contentsOf: fallbackGuesses)
+                rawGuesses.append(contentsOf: guesses)
             }
         }
 
+        // Try matched language + automatic + explicit script languages
+        var triedLangs: [String?] = [matchedLanguage] + languageCandidates
+        var seenLangKeys = Set<String>()
+        triedLangs = triedLangs.filter { lang in
+            let key = lang ?? "__auto__"
+            return seenLangKeys.insert(key).inserted
+        }
+
+        for lang in triedLangs {
+            collectGuesses(for: targetRange, in: text, lang: lang)
+            if rawGuesses.count >= maxSuggestions { break }
+        }
+
+        // Also try isolated word lookup if document lookup returned nothing
         if rawGuesses.isEmpty {
             let localRange = NSRange(location: 0, length: (misspelledWord as NSString).length)
-            if let wordGuesses = checker.guesses(
-                forWordRange: localRange,
-                in: misspelledWord,
-                language: preferredLang,
-                inSpellDocumentWithTag: spellDocumentTag
-            ) {
-                rawGuesses.append(contentsOf: wordGuesses)
+            for lang in triedLangs {
+                collectGuesses(for: localRange, in: misspelledWord, lang: lang)
+                if rawGuesses.count >= maxSuggestions { break }
             }
         }
 
@@ -189,7 +227,7 @@ public enum TranslatorSpellHelper {
         return SpellSuggestionMatch(
             word: misspelledWord,
             range: targetRange,
-            language: preferredLang,
+            language: matchedLanguage,
             guesses: uniqueGuesses
         )
     }
@@ -208,7 +246,7 @@ public enum TranslatorSpellHelper {
         NSSpellChecker.shared.ignoreWord(trimmed, inSpellDocumentWithTag: tag)
     }
 
-    private static func preferredSpellLanguage(for word: String) -> String? {
+    private static func candidateSpellLanguages(for word: String) -> [String?] {
         var hasCyrillic = false
         var hasLatin = false
         for scalar in word.unicodeScalars {
@@ -219,17 +257,12 @@ public enum TranslatorSpellHelper {
             }
         }
         if hasCyrillic && !hasLatin {
-            return "ru"
+            return [nil, "ru", "ru_RU"]
         }
         if hasLatin && !hasCyrillic {
-            let recognizer = NLLanguageRecognizer()
-            recognizer.processString(word)
-            if let dominant = recognizer.dominantLanguage, dominant == .english {
-                return "en"
-            }
-            return "en"
+            return [nil, "en", "en_US"]
         }
-        return nil
+        return [nil, "ru", "en"]
     }
 
     private static func isWordCoreUnit(_ unit: unichar) -> Bool {
@@ -238,7 +271,7 @@ public enum TranslatorSpellHelper {
     }
 
     private static func isInnerWordConnector(_ unit: unichar) -> Bool {
-        // Straight apostrophe, curly apostrophe, or hyphen inside compound words
+        // Straight apostrophe, curly apostrophe, or hyphen inside compound words (`какая-то`, `don't`)
         unit == 0x0027 || unit == 0x2019 || unit == 0x002D
     }
 }

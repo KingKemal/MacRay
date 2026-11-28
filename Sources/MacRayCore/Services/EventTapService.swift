@@ -138,8 +138,15 @@ public struct VolatileTypingBuffer: Sendable {
 
     /// Characters that always terminate a word on BOTH EN and RU layouts (note: `,`, `.`, `;`, `'`, `[`, `]`
     /// are intentionally EXCLUDED because on an EN layout they represent Russian letters `б`, `ю`, `ж`, `э`, `х`, `ъ`!).
+    /// `/` is included so typing `/word` resets the buffer cleanly and never leaves a leading character behind.
     public static func isHardWordBoundaryPunctuation(_ char: Character) -> Bool {
         char == "!" || char == "?" || char == ")" || char == "(" || char == "\t"
+            || char == "/" || char == "\\" || char == "=" || char == "+" || char == "|"
+    }
+
+    /// Exact UTF-16 backspace count needed to delete `word` plus optional trailing `boundaryChar`.
+    public static func backspaceCountForReplacement(word: String, boundaryChar: Character?) -> Int {
+        word.utf16.count + (boundaryChar.map { String($0).utf16.count } ?? 0)
     }
 
     private mutating func appendToLine(_ char: Character) {
@@ -368,8 +375,10 @@ public actor EventTapService {
     private let layoutMapper: KeyboardLayoutMapper
 
     private var isSynthesizingReplacement: Bool = false
+    private var lastAutoSwitchTimestamp: Date = .distantPast
     private var hotkeyHandler: (@Sendable (HotkeyAction, String) async -> Void)?
     private var secureStateObserver: (@Sendable (Bool) async -> Void)?
+    private var inProcessTextReplacer: (@Sendable (Int, String) async -> Bool)?
 
     public init(
         settings: MacRaySettings,
@@ -393,6 +402,19 @@ public actor EventTapService {
 
     public func setSecureStateObserver(_ observer: @escaping @Sendable (Bool) async -> Void) {
         self.secureStateObserver = observer
+    }
+
+    /// Optional atomic in-process text replacer used when MacRay's own `NSTextView` is focused,
+    /// eliminating any timing race between synthetic CGEvent backspaces and macOS spellcheck/autocorrect.
+    public func setInProcessTextReplacer(_ replacer: @escaping @Sendable (Int, String) async -> Bool) {
+        self.inProcessTextReplacer = replacer
+    }
+
+    /// Resets the typing buffer when the user manually changes keyboard layout (ignoring our own recent auto-switches).
+    public func handleExternalInputSourceChanged() {
+        if Date().timeIntervalSince(lastAutoSwitchTimestamp) > 0.35 {
+            buffer.clearAll()
+        }
     }
 
     public func updateSettings(_ settings: MacRaySettings) {
@@ -579,14 +601,13 @@ public actor EventTapService {
 
         let frontmost = await MainActor.run { PerAppLayoutService.queryFrontmostApplication() }
         let policy = await perAppLayoutService.policy(for: frontmost?.bundleIdentifier)
-        let boundaryUTF16 = String(boundaryChar).utf16.count
-        let wordUTF16 = word.utf16.count
+        let deleteCount = VolatileTypingBuffer.backspaceCountForReplacement(word: word, boundaryChar: boundaryChar)
 
         // 1. Sticky Shift Correction (`ПРивет` -> `Привет`)
         if config.stickyShiftCorrectionEnabled,
            let fixed = transformEngine.fixStickyShift(in: word) {
             await replacePrecedingCharacters(
-                deleteUTF16Count: wordUTF16 + boundaryUTF16,
+                deleteUTF16Count: deleteCount,
                 with: fixed + String(boundaryChar)
             )
             buffer.recordWordReplacement(original: word, replacement: fixed, hadBoundary: boundaryChar)
@@ -633,8 +654,9 @@ public actor EventTapService {
                 if case let .convert(converted, targetLayoutID) = decision {
                     let boundaryText = boundaryChar == "\n" ? "\n" : String(boundaryChar)
                     let targetLangCode = (targetLayoutID == primaryTable.layoutID) ? primaryTable.languageCode : secondaryTable.languageCode
+                    lastAutoSwitchTimestamp = Date()
                     await replacePrecedingCharacters(
-                        deleteUTF16Count: wordUTF16 + boundaryUTF16,
+                        deleteUTF16Count: deleteCount,
                         with: converted + boundaryText
                     )
                     await MainActor.run {
@@ -808,10 +830,23 @@ public actor EventTapService {
         isSynthesizingReplacement = true
         defer { isSynthesizingReplacement = false }
 
+        // If MacRay's own NSTextView is the active editor, perform atomic in-process replacement
+        // so synthetic CGEvent backspaces can never race with macOS spellcheck or drop a leading character.
+        let isMacRayFrontmost = await MainActor.run {
+            NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Bundle.main.bundleIdentifier
+        }
+        if isMacRayFrontmost, let replacer = inProcessTextReplacer {
+            // Yield briefly so the triggering boundary keyDown finishes entering NSTextView before atomic replace
+            try? await Task.sleep(nanoseconds: 12_000_000)
+            if await replacer(deleteUTF16Count, replacement) {
+                return
+            }
+        }
+
         if deleteUTF16Count > 0 {
-            await sendPacedBackspaces(count: deleteUTF16Count)
-            // Brief settle pause so Electron/Chromium/Telegram finish applying deletes before Cmd+V arrives.
-            try? await Task.sleep(nanoseconds: 20_000_000)
+            await sendPacedBackspaces(count: deleteUTF16Count, spacingNanoseconds: isMacRayFrontmost ? 3_200_000 : 2_200_000)
+            // Brief settle pause so Electron/Chromium/Telegram/NSTextView finish applying deletes before Cmd+V arrives.
+            try? await Task.sleep(nanoseconds: isMacRayFrontmost ? 32_000_000 : 24_000_000)
         }
 
         // Clipboard paste with 400 ms preservation is universally reliable across Safari, Chrome, Telegram, WhatsApp, Notes, and Xcode.
@@ -843,11 +878,11 @@ public actor EventTapService {
         }
     }
 
-    /// Sends paced `kVK_Delete` (1.8 ms spacing) so browsers, Telegram, WhatsApp, and Xcode never drop deletes.
-    private func sendPacedBackspaces(count: Int) async {
+    /// Sends paced `kVK_Delete` so browsers, Telegram, WhatsApp, and Xcode never drop deletes.
+    private func sendPacedBackspaces(count: Int, spacingNanoseconds: UInt64 = 2_200_000) async {
         for _ in 0..<count {
             Self.postTaggedKeyCombo(virtualKey: 51, flags: [])
-            try? await Task.sleep(nanoseconds: 1_800_000) // 1.8 ms micro-pacing
+            try? await Task.sleep(nanoseconds: spacingNanoseconds)
         }
     }
 

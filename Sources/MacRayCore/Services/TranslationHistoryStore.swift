@@ -57,7 +57,12 @@ public actor TranslationHistoryStore {
     ) -> [TranslationHistoryEntry] {
         let src = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         let dst = translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !src.isEmpty, !dst.isEmpty else { return entries }
+        // Never record empty or untranslated identical-text entries into History
+        guard !src.isEmpty,
+              !dst.isEmpty,
+              src.caseInsensitiveCompare(dst) != .orderedSame else {
+            return entries
+        }
 
         let now = Date()
 

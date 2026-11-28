@@ -1,0 +1,695 @@
+import AppKit
+import SwiftUI
+
+// MARK: - 1. True Translucent macOS Liquid Glass Window Backing (NSVisualEffectView)
+
+/// Genuine AppKit translucent vibrancy backing (`NSVisualEffectView`) so wallpaper and windows
+/// beneath MacRay subtly refract through the popover in both Light and Dark modes.
+public struct LiquidGlassVisualEffectBackground: NSViewRepresentable {
+    public var material: NSVisualEffectView.Material
+    public var blendingMode: NSVisualEffectView.BlendingMode
+
+    public init(
+        material: NSVisualEffectView.Material = .popover,
+        blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
+    ) {
+        self.material = material
+        self.blendingMode = blendingMode
+    }
+
+    public func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = .active
+        view.isEmphasized = true
+        return view
+    }
+
+    public func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        if nsView.material != material {
+            nsView.material = material
+        }
+        if nsView.blendingMode != blendingMode {
+            nsView.blendingMode = blendingMode
+        }
+        nsView.state = .active
+    }
+}
+
+/// Adaptive popover canvas combining native `NSVisualEffectView` translucency with a subtle Liquid Glass veil.
+public struct LiquidGlassPopoverCanvas: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    public init() {}
+
+    public var body: some View {
+        ZStack {
+            LiquidGlassVisualEffectBackground(material: .popover, blendingMode: .behindWindow)
+            (colorScheme == .dark
+                ? Color.black.opacity(0.14)
+                : Color.white.opacity(0.18))
+        }
+        .ignoresSafeArea()
+    }
+}
+
+// MARK: - 2. Apple Liquid Glass Optical Primitives (macOS 26/27.3 HIG)
+
+/// Applies native SwiftUI `.glassEffect(...)` on macOS 26/27+ with a clean optical fallback.
+private struct AppleGlassEffectModifier<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let tint: Color?
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            if let tint {
+                content.glassEffect(.regular.tint(tint), in: shape)
+            } else {
+                content.glassEffect(.regular, in: shape)
+            }
+        } else {
+            content.background(shape.fill(.ultraThinMaterial))
+        }
+    }
+}
+
+enum AppleLiquidGlassTokens {
+    /// Pure vibrant Apple System Blue (`#007AFF` Light / `#0A84FF` Dark).
+    static func systemBlue(colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark
+            ? Color(red: 0.039, green: 0.518, blue: 1.000) // #0A84FF
+            : Color(red: 0.000, green: 0.478, blue: 1.000) // #007AFF
+    }
+
+    static func frostedGlassFill(colorScheme: ColorScheme, isHovered: Bool, isPressed: Bool) -> Color {
+        if colorScheme == .dark {
+            if isPressed { return Color.white.opacity(0.13) }
+            if isHovered { return Color.white.opacity(0.12) }
+            return Color.white.opacity(0.08)
+        } else {
+            if isPressed { return Color.white.opacity(0.46) }
+            if isHovered { return Color.white.opacity(0.72) }
+            return Color.white.opacity(0.58)
+        }
+    }
+
+    /// Signature Apple `0.75pt` diagonal refractive glass rim (bright top-left → near-transparent mid → soft bottom-right).
+    static func refractiveRim(
+        colorScheme: ColorScheme,
+        tint: Color? = nil,
+        isHovered: Bool = false,
+        isPressed: Bool = false
+    ) -> LinearGradient {
+        if let tint {
+            return LinearGradient(
+                stops: [
+                    .init(color: tint.opacity(isHovered ? 0.62 : 0.44), location: 0.0),
+                    .init(color: tint.opacity(0.12), location: 0.5),
+                    .init(color: tint.opacity(0.28), location: 1.0),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+        if colorScheme == .dark {
+            let boost: Double = isHovered ? 0.12 : (isPressed ? -0.06 : 0.0)
+            return LinearGradient(
+                stops: [
+                    .init(color: Color.white.opacity(0.34 + boost), location: 0.0),
+                    .init(color: Color.white.opacity(0.06), location: 0.5),
+                    .init(color: Color.white.opacity(0.16 + boost * 0.5), location: 1.0),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        } else {
+            let boost: Double = isHovered ? 0.06 : (isPressed ? -0.15 : 0.0)
+            return LinearGradient(
+                stops: [
+                    .init(color: Color.white.opacity(min(1.0, 0.92 + boost)), location: 0.0),
+                    .init(color: Color.white.opacity(0.25), location: 0.5),
+                    .init(color: Color.white.opacity(0.65), location: 1.0),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+    }
+
+    static func primaryTopSpecularSheen(isPressed: Bool) -> LinearGradient {
+        LinearGradient(
+            colors: [
+                Color.white.opacity(isPressed ? 0.12 : 0.35),
+                Color.white.opacity(0.04),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    /// Feather-light optical elevation (never muddy gray halos in Light Mode).
+    static func featherShadowColor(colorScheme: ColorScheme) -> Color {
+        Color.black.opacity(colorScheme == .dark ? 0.28 : 0.08)
+    }
+
+    static func blueGlowColor(colorScheme: ColorScheme) -> Color {
+        systemBlue(colorScheme: colorScheme).opacity(colorScheme == .dark ? 0.36 : 0.26)
+    }
+}
+
+/// Reusable frosted Apple Liquid Glass surface for capsules, circles, and cards.
+public struct AppleFrostedGlassSurface<S: InsettableShape>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let shape: S
+    var tint: Color?
+    var isHovered: Bool
+    var isPressed: Bool
+    var rimWidth: CGFloat
+
+    public init(
+        shape: S,
+        tint: Color? = nil,
+        isHovered: Bool = false,
+        isPressed: Bool = false,
+        rimWidth: CGFloat = 0.75
+    ) {
+        self.shape = shape
+        self.tint = tint
+        self.isHovered = isHovered
+        self.isPressed = isPressed
+        self.rimWidth = rimWidth
+    }
+
+    public var body: some View {
+        ZStack {
+            shape
+                .fill(AppleLiquidGlassTokens.frostedGlassFill(colorScheme: colorScheme, isHovered: isHovered, isPressed: isPressed))
+            if let tint {
+                shape.fill(tint.opacity(colorScheme == .dark ? 0.16 : 0.10))
+            }
+            if colorScheme == .light {
+                // Ultra-subtle outer hairline for crisp separation on bright Light Mode backgrounds
+                shape.strokeBorder(Color.black.opacity(0.06), lineWidth: 0.5)
+            }
+            shape
+                .strokeBorder(
+                    AppleLiquidGlassTokens.refractiveRim(
+                        colorScheme: colorScheme,
+                        tint: tint,
+                        isHovered: isHovered,
+                        isPressed: isPressed
+                    ),
+                    lineWidth: rimWidth
+                )
+        }
+        .modifier(AppleGlassEffectModifier(shape: shape, tint: nil))
+    }
+}
+
+// MARK: - 3. Unified Floating Glass Pill Track (Apple HIG Segmented Glass Bar)
+
+/// Continuous frosted glass capsule container used for Language selectors, Top-Right Utility cluster,
+/// and the centered 4-tab Settings glass bar (matching Apple's `Today | Games | Apps | Arcade` pattern).
+public struct LiquidGlassPillTrack<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let horizontalPadding: CGFloat
+    let verticalPadding: CGFloat
+    let content: Content
+
+    public init(
+        horizontalPadding: CGFloat = 4,
+        verticalPadding: CGFloat = 3,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.horizontalPadding = horizontalPadding
+        self.verticalPadding = verticalPadding
+        self.content = content()
+    }
+
+    public var body: some View {
+        content
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
+            .background {
+                AppleFrostedGlassSurface(shape: Capsule(), rimWidth: 0.75)
+            }
+            .shadow(
+                color: AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme),
+                radius: 8,
+                x: 0,
+                y: 3
+            )
+    }
+}
+
+/// Gliding active blue Liquid Glass capsule lens inside `LiquidGlassPillTrack` (`matchedGeometryEffect`).
+public struct TactileActivePillBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    public init() {}
+
+    public var body: some View {
+        let blue = AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
+        ZStack {
+            Capsule().fill(blue)
+            Capsule().fill(AppleLiquidGlassTokens.primaryTopSpecularSheen(isPressed: false))
+            Capsule()
+                .strokeBorder(
+                    LinearGradient(
+                        stops: [
+                            .init(color: Color.white.opacity(0.45), location: 0.0),
+                            .init(color: Color.white.opacity(0.08), location: 0.5),
+                            .init(color: Color.white.opacity(0.20), location: 1.0),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.75
+                )
+        }
+        .modifier(AppleGlassEffectModifier(shape: Capsule(), tint: blue.opacity(0.22)))
+        .shadow(
+            color: AppleLiquidGlassTokens.blueGlowColor(colorScheme: colorScheme),
+            radius: 7,
+            x: 0,
+            y: 2.5
+        )
+    }
+}
+
+public struct TactileHoverPillBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    public init() {}
+
+    public var body: some View {
+        Capsule()
+            .fill(colorScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.05))
+    }
+}
+
+// MARK: - 4. Apple Liquid Glass Action Button Styles (Primary Blue, Frosted Secondary, Icon, Cluster, Swap Disc)
+
+public struct TactilePrimaryButtonStyle: ButtonStyle {
+    public var fullWidth: Bool
+    public var minWidth: CGFloat?
+    public var height: CGFloat
+
+    public init(fullWidth: Bool = false, minWidth: CGFloat? = nil, height: CGFloat = MacRayLayoutMetrics.buttonHeight) {
+        self.fullWidth = fullWidth
+        self.minWidth = minWidth
+        self.height = height
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        ApplePrimaryGlassButtonBody(
+            configuration: configuration,
+            fullWidth: fullWidth,
+            minWidth: minWidth,
+            height: height
+        )
+    }
+}
+
+private struct ApplePrimaryGlassButtonBody: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovered: Bool = false
+
+    let configuration: ButtonStyle.Configuration
+    let fullWidth: Bool
+    let minWidth: CGFloat?
+    let height: CGFloat
+
+    var body: some View {
+        let pressed = isEnabled && configuration.isPressed
+        let hovered = isEnabled && isHovered && !pressed
+        let blue = AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
+
+        configuration.label
+            .font(.system(size: height <= 30 ? 13 : 13.5, weight: .semibold))
+            .lineLimit(1)
+            .fixedSize(horizontal: !fullWidth, vertical: true)
+            .foregroundStyle(Color.white.opacity(isEnabled ? 1.0 : 0.65))
+            .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
+            .frame(
+                minWidth: minWidth,
+                maxWidth: fullWidth ? .infinity : nil,
+                minHeight: height,
+                maxHeight: height,
+                alignment: .center
+            )
+            .background {
+                ZStack {
+                    Capsule().fill(blue.opacity(isEnabled ? 1.0 : 0.42))
+                    Capsule().fill(AppleLiquidGlassTokens.primaryTopSpecularSheen(isPressed: pressed))
+                    Capsule()
+                        .strokeBorder(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: Color.white.opacity(hovered ? 0.56 : 0.42), location: 0.0),
+                                    .init(color: Color.white.opacity(0.06), location: 0.5),
+                                    .init(color: Color.white.opacity(0.18), location: 1.0),
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.75
+                        )
+                }
+                .modifier(AppleGlassEffectModifier(shape: Capsule(), tint: isEnabled ? blue.opacity(0.22) : nil))
+            }
+            .brightness(hovered ? 0.04 : (pressed ? -0.04 : 0.0))
+            .shadow(
+                color: isEnabled ? AppleLiquidGlassTokens.blueGlowColor(colorScheme: colorScheme) : .clear,
+                radius: pressed ? 2 : (hovered ? 10 : 8),
+                x: 0,
+                y: pressed ? 1 : (hovered ? 4 : 3)
+            )
+            .scaleEffect(pressed ? 0.97 : 1.0)
+            .contentShape(Capsule())
+            .animation(.spring(response: 0.22, dampingFraction: 0.70), value: pressed)
+            .animation(.easeOut(duration: 0.14), value: hovered)
+            .onHover { isHovered = $0 }
+    }
+}
+
+public struct TactileSecondaryButtonStyle: ButtonStyle {
+    public var tintColor: Color?
+    public var fullWidth: Bool
+    public var minWidth: CGFloat?
+    public var height: CGFloat
+
+    public init(
+        tint: Color? = nil,
+        fullWidth: Bool = false,
+        minWidth: CGFloat? = nil,
+        height: CGFloat = MacRayLayoutMetrics.buttonHeight
+    ) {
+        self.tintColor = tint
+        self.fullWidth = fullWidth
+        self.minWidth = minWidth
+        self.height = height
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        AppleSecondaryGlassButtonBody(
+            configuration: configuration,
+            tintColor: tintColor,
+            fullWidth: fullWidth,
+            minWidth: minWidth,
+            height: height
+        )
+    }
+}
+
+private struct AppleSecondaryGlassButtonBody: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovered: Bool = false
+
+    let configuration: ButtonStyle.Configuration
+    let tintColor: Color?
+    let fullWidth: Bool
+    let minWidth: CGFloat?
+    let height: CGFloat
+
+    var body: some View {
+        let pressed = isEnabled && configuration.isPressed
+        let hovered = isEnabled && isHovered && !pressed
+
+        configuration.label
+            .font(.system(size: height <= 30 ? 13 : 13.5, weight: .medium))
+            .lineLimit(1)
+            .fixedSize(horizontal: !fullWidth, vertical: true)
+            .foregroundStyle((tintColor ?? Color.primary).opacity(isEnabled ? 1.0 : 0.40))
+            .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
+            .frame(
+                minWidth: minWidth,
+                maxWidth: fullWidth ? .infinity : nil,
+                minHeight: height,
+                maxHeight: height,
+                alignment: .center
+            )
+            .background {
+                AppleFrostedGlassSurface(
+                    shape: Capsule(),
+                    tint: isEnabled ? tintColor : nil,
+                    isHovered: hovered,
+                    isPressed: pressed,
+                    rimWidth: 0.75
+                )
+            }
+            .shadow(
+                color: isEnabled ? AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme) : .clear,
+                radius: pressed ? 2 : (hovered ? 9 : 8),
+                x: 0,
+                y: pressed ? 1 : (hovered ? 3.5 : 3)
+            )
+            .scaleEffect(pressed ? 0.97 : 1.0)
+            .contentShape(Capsule())
+            .animation(.spring(response: 0.22, dampingFraction: 0.70), value: pressed)
+            .animation(.easeOut(duration: 0.14), value: hovered)
+            .onHover { isHovered = $0 }
+    }
+}
+
+public struct TactileIconButtonStyle: ButtonStyle {
+    public var tintColor: Color?
+    public var diameter: CGFloat
+
+    public init(tint: Color? = nil, diameter: CGFloat = MacRayLayoutMetrics.buttonHeight) {
+        self.tintColor = tint
+        self.diameter = diameter
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        AppleIconGlassButtonBody(configuration: configuration, tintColor: tintColor, diameter: diameter)
+    }
+}
+
+private struct AppleIconGlassButtonBody: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovered: Bool = false
+
+    let configuration: ButtonStyle.Configuration
+    let tintColor: Color?
+    let diameter: CGFloat
+
+    var body: some View {
+        let pressed = isEnabled && configuration.isPressed
+        let hovered = isEnabled && isHovered && !pressed
+
+        configuration.label
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(
+                (tintColor ?? (hovered ? Color.primary : Color.secondary))
+                    .opacity(isEnabled ? 1.0 : 0.35)
+            )
+            .frame(width: diameter, height: diameter, alignment: .center)
+            .background {
+                AppleFrostedGlassSurface(
+                    shape: Circle(),
+                    tint: isEnabled ? tintColor : nil,
+                    isHovered: hovered,
+                    isPressed: pressed,
+                    rimWidth: 0.75
+                )
+            }
+            .shadow(
+                color: isEnabled ? AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme) : .clear,
+                radius: pressed ? 2 : 8,
+                x: 0,
+                y: pressed ? 1 : 3
+            )
+            .scaleEffect(pressed ? 0.95 : 1.0)
+            .contentShape(Circle())
+            .animation(.spring(response: 0.22, dampingFraction: 0.70), value: pressed)
+            .animation(.easeOut(duration: 0.14), value: hovered)
+            .onHover { isHovered = $0 }
+    }
+}
+
+public struct TactileTopBarIconButtonStyle: ButtonStyle {
+    public var width: CGFloat
+    public var isActive: Bool
+
+    public init(width: CGFloat = 30, isActive: Bool = false) {
+        self.width = width
+        self.isActive = isActive
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        AppleTopBarGlassButtonBody(configuration: configuration, width: width, isActive: isActive)
+    }
+}
+
+private struct AppleTopBarGlassButtonBody: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovered: Bool = false
+
+    let configuration: ButtonStyle.Configuration
+    let width: CGFloat
+    let isActive: Bool
+
+    var body: some View {
+        let pressed = configuration.isPressed
+        let hovered = isHovered && !pressed
+        let blue = AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
+
+        configuration.label
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(isActive ? Color.white : (hovered ? Color.primary : Color.secondary))
+            .frame(width: width, height: 30, alignment: .center)
+            .background {
+                if isActive {
+                    ZStack {
+                        Circle().fill(blue)
+                        Circle().fill(AppleLiquidGlassTokens.primaryTopSpecularSheen(isPressed: pressed))
+                        Circle().strokeBorder(Color.white.opacity(0.38), lineWidth: 0.75)
+                    }
+                    .modifier(AppleGlassEffectModifier(shape: Circle(), tint: blue.opacity(0.22)))
+                } else {
+                    AppleFrostedGlassSurface(
+                        shape: Circle(),
+                        isHovered: hovered,
+                        isPressed: pressed,
+                        rimWidth: 0.75
+                    )
+                }
+            }
+            .shadow(
+                color: isActive
+                    ? AppleLiquidGlassTokens.blueGlowColor(colorScheme: colorScheme)
+                    : AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme),
+                radius: pressed ? 2 : 7,
+                x: 0,
+                y: pressed ? 1 : 2.5
+            )
+            .scaleEffect(pressed ? 0.95 : 1.0)
+            .contentShape(Circle())
+            .animation(.spring(response: 0.22, dampingFraction: 0.70), value: pressed)
+            .animation(.easeOut(duration: 0.14), value: hovered)
+            .onHover { isHovered = $0 }
+    }
+}
+
+/// Compact button rendered INSIDE a unified `LiquidGlassPillTrack` (for Top-Right Utility Cluster: History | Pin | ⚙).
+public struct GlassClusterIconButtonStyle: ButtonStyle {
+    public var isActive: Bool
+
+    public init(isActive: Bool = false) {
+        self.isActive = isActive
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        GlassClusterIconButtonBody(configuration: configuration, isActive: isActive)
+    }
+}
+
+private struct GlassClusterIconButtonBody: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovered: Bool = false
+
+    let configuration: ButtonStyle.Configuration
+    let isActive: Bool
+
+    var body: some View {
+        let pressed = configuration.isPressed
+        let hovered = isHovered && !pressed
+        let blue = AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
+
+        configuration.label
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(isActive ? Color.white : (hovered ? Color.primary : Color.secondary))
+            .frame(width: 28, height: 26, alignment: .center)
+            .background {
+                if isActive {
+                    Circle()
+                        .fill(blue)
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.32), lineWidth: 0.6))
+                } else if hovered || pressed {
+                    Circle()
+                        .fill(colorScheme == .dark ? Color.white.opacity(pressed ? 0.14 : 0.10) : Color.black.opacity(pressed ? 0.09 : 0.055))
+                }
+            }
+            .scaleEffect(pressed ? 0.92 : 1.0)
+            .contentShape(Circle())
+            .animation(.spring(response: 0.20, dampingFraction: 0.72), value: pressed)
+            .animation(.easeOut(duration: 0.12), value: hovered)
+            .onHover { isHovered = $0 }
+    }
+}
+
+/// Floating `36x36` Liquid Glass circular lens for the centered `⇄` swap control & `26x26` clear disc.
+public struct TactileCircularDiscButtonStyle: ButtonStyle {
+    public var diameter: CGFloat
+
+    public init(diameter: CGFloat = 36) {
+        self.diameter = diameter
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        AppleSwapLensButtonBody(configuration: configuration, diameter: diameter)
+    }
+}
+
+private struct AppleSwapLensButtonBody: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovered: Bool = false
+
+    let configuration: ButtonStyle.Configuration
+    let diameter: CGFloat
+
+    var body: some View {
+        let pressed = configuration.isPressed
+        let hovered = isHovered && !pressed
+        let blue = AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
+
+        configuration.label
+            .foregroundStyle(hovered ? blue : Color.primary.opacity(colorScheme == .dark ? 0.88 : 0.74))
+            .frame(width: diameter, height: diameter, alignment: .center)
+            .background {
+                AppleFrostedGlassSurface(
+                    shape: Circle(),
+                    tint: hovered ? blue : nil,
+                    isHovered: hovered,
+                    isPressed: pressed,
+                    rimWidth: 0.75
+                )
+            }
+            .shadow(
+                color: AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme),
+                radius: pressed ? 2 : (hovered ? 10 : 8),
+                x: 0,
+                y: pressed ? 1 : 3
+            )
+            .scaleEffect(pressed ? 0.94 : (hovered ? 1.03 : 1.0))
+            .contentShape(Circle())
+            .animation(.spring(response: 0.22, dampingFraction: 0.68), value: pressed)
+            .animation(.easeOut(duration: 0.14), value: hovered)
+            .onHover { isHovered = $0 }
+    }
+}
+
+/// Minimal translucent Liquid Glass micro-pill for the engine source badge (`✦ Groq` / `Apple Offline`).
+public struct TactileEngineBadgeBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let accentColor: Color?
+
+    public init(accentColor: Color?) {
+        self.accentColor = accentColor
+    }
+
+    public var body: some View {
+        AppleFrostedGlassSurface(
+            shape: Capsule(),
+            tint: accentColor,
+            isHovered: false,
+            isPressed: false,
+            rimWidth: 0.6
+        )
+    }
+}

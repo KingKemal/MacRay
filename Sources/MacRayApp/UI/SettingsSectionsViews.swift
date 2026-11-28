@@ -455,6 +455,19 @@ struct SwitcherSettingsSection: View {
                 binding: $state.settings.quickAddDictionaryHotkey,
                 presets: Self.quickAddPresets
             )
+
+            Divider()
+
+            DescribedShortcutRow(
+                title: state.t("setting.hotkey.translate.title"),
+                description: state.t("setting.hotkey.translate.desc"),
+                binding: $state.settings.translateHotkey,
+                presets: [
+                    .defaultTranslate,
+                    HotkeyBinding(keyCode: 17, modifiers: [.control, .option], keyLabel: "T"),
+                    HotkeyBinding(keyCode: 16, modifiers: [.control, .option], keyLabel: "Y"),
+                ]
+            )
         }
 
         // Cleanly integrated collapsible subsections for Per-App Rules & Personal Dictionary
@@ -608,23 +621,10 @@ struct TranslatorAndAISection: View {
                             HapticFeedback.light()
                             state.clearTranslationHistory()
                         }
-                        .buttonStyle(CleanBorderedButtonStyle())
+                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
                     }
                 }
             }
-
-            Divider()
-
-            DescribedShortcutRow(
-                title: state.t("setting.hotkey.translate.title"),
-                description: state.t("setting.hotkey.translate.desc"),
-                binding: $state.settings.translateHotkey,
-                presets: [
-                    .defaultTranslate,
-                    HotkeyBinding(keyCode: 17, modifiers: [.control, .option], keyLabel: "T"),
-                    HotkeyBinding(keyCode: 16, modifiers: [.control, .option], keyLabel: "Y"),
-                ]
-            )
 
             Divider()
 
@@ -644,7 +644,7 @@ struct TranslatorAndAISection: View {
                     HapticFeedback.light()
                     PermissionsService.openTranslationLanguageSettings()
                 }
-                .buttonStyle(CleanBorderedButtonStyle())
+                .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
             }
         }
 

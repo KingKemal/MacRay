@@ -120,6 +120,7 @@ public final class MacRayAppState {
     private var activeTranslationTask: Task<Void, Never>?
     private var pendingHistoryCommitTask: Task<Void, Never>?
     private var finalizedHistoryGeneration: UInt64?
+    private var lastCompletedSnapshot: (sourceLang: String, targetLang: String, sourceText: String, translatedText: String)?
 
     public var localizer: MacRayLocalizer {
         MacRayLocalizer(selectedLanguageCode: settings.uiLanguageCode)
@@ -208,6 +209,14 @@ public final class MacRayAppState {
             }
             await self.eventTapService.setHotkeyHandler { [weak self] action, contextText in
                 await self?.handleGlobalHotkey(action: action, contextText: contextText)
+            }
+            await self.eventTapService.setInProcessTextReplacer { deleteCount, replacement in
+                await MainActor.run {
+                    MacRayTranslatorNSTextView.replaceInActiveEditor(
+                        deleteUTF16Count: deleteCount,
+                        replacement: replacement
+                    )
+                }
             }
 
             await self.refreshTranslationPackStatus()
@@ -600,6 +609,7 @@ public final class MacRayAppState {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.refreshSystemLayouts()
+                await self.eventTapService.handleExternalInputSourceChanged()
                 if let currentID = self.layoutMapper.currentInputSourceInfo()?.id,
                    let frontmost = PerAppLayoutService.queryFrontmostApplication() {
                     await self.perAppLayoutService.recordLayout(currentID, for: frontmost.bundleIdentifier)
@@ -683,6 +693,7 @@ public final class MacRayAppState {
     public func swapTranslatorLanguages() {
         HapticFeedback.light()
         commitCurrentTranslationToHistory()
+        lastCompletedSnapshot = nil
 
         let swapped = TranslatorLanguageLogic.computeSwap(
             sourceLanguage: settings.translationSourceLanguage,
@@ -708,6 +719,7 @@ public final class MacRayAppState {
         if let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !clip.isEmpty {
             HapticFeedback.light()
+            lastCompletedSnapshot = nil
             translatorSourceText = clip
             triggerPopoverTranslation(finalizeHistory: true)
         }
@@ -719,6 +731,7 @@ public final class MacRayAppState {
         pendingHistoryCommitTask?.cancel()
         pendingHistoryCommitTask = nil
         finalizedHistoryGeneration = nil
+        lastCompletedSnapshot = nil
         translationGeneration &+= 1
         translatorSourceText = ""
         translatorOutputText = ""
@@ -729,23 +742,34 @@ public final class MacRayAppState {
         isTranslatingInPopover = false
     }
 
-    /// Commits the currently visible translation to local history immediately (called on Copy, Insert, Swap).
+    /// Commits the exact completed translation snapshot to local history immediately (never mixes pre/post-swap pairs).
     public func commitCurrentTranslationToHistory() {
         pendingHistoryCommitTask?.cancel()
         pendingHistoryCommitTask = nil
-        guard settings.translationHistoryEnabled else { return }
-        let srcText = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let dstText = translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !srcText.isEmpty, !dstText.isEmpty else { return }
-        let srcLang = translatorDetectedSourceCode ?? settings.translationSourceLanguage
-        let targetLang = settings.translationTargetLanguage
+        guard settings.translationHistoryEnabled,
+              let snap = lastCompletedSnapshot else {
+            return
+        }
+        let srcText = snap.sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let dstText = snap.translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !srcText.isEmpty,
+              !dstText.isEmpty,
+              srcText.caseInsensitiveCompare(dstText) != .orderedSame else {
+            return
+        }
         Task {
             translationHistory = await translationHistoryStore.record(
-                sourceLanguageCode: srcLang,
-                targetLanguageCode: targetLang,
+                sourceLanguageCode: snap.sourceLang,
+                targetLanguageCode: snap.targetLang,
                 sourceText: srcText,
                 translatedText: dstText
             )
+        }
+    }
+
+    public func resetAutoSwitchTypingBuffer() {
+        Task {
+            await eventTapService.resetTypingBuffer()
         }
     }
 
@@ -760,13 +784,15 @@ public final class MacRayAppState {
         )
     }
 
-    /// Routes translation according to `settings.translationRoutingMode` with monotonic request generation
-    /// so fast typing never overwrites newer results, and automatic silent fallback to Apple Offline.
+    /// Routes translation according to `settings.translationRoutingMode` with smart auto-flip when
+    /// target-language text is pasted into a manually locked source slot, monotonic generation guard,
+    /// and automatic fallback to Apple Offline.
     public func triggerPopoverTranslation(finalizeHistory: Bool = false) {
         activeTranslationTask?.cancel()
         activeTranslationTask = nil
         pendingHistoryCommitTask?.cancel()
         pendingHistoryCommitTask = nil
+        lastCompletedSnapshot = nil
         translationGeneration &+= 1
         let requestGeneration = translationGeneration
         finalizedHistoryGeneration = finalizeHistory ? requestGeneration : nil
@@ -778,6 +804,22 @@ public final class MacRayAppState {
             translatorStatusNote = nil
             isTranslatingInPopover = false
             return
+        }
+
+        // Smart Auto-Flip: if user pastes/types text clearly in the target language while source is manually locked
+        // (e.g. left=Русский, right=ไทย, pasted Thai text), automatically flip left <-> right before translating!
+        let autoFlip = TranslatorLanguageLogic.resolveAutoFlipIfTargetLanguagePasted(
+            text: trimmed,
+            sourceLanguage: settings.translationSourceLanguage,
+            targetLanguage: settings.translationTargetLanguage
+        )
+        if autoFlip.didFlip {
+            withAnimation(.snappy(duration: 0.22)) {
+                settings.translationSourceLanguage = autoFlip.newSource
+                settings.translationTargetLanguage = autoFlip.newTarget
+            }
+            persistSettings()
+            HapticFeedback.light()
         }
 
         let resolvedSource = settings.translationSourceLanguage == "auto"
@@ -886,15 +928,27 @@ public final class MacRayAppState {
         }
         translatorStatusNote = nil
         isTranslatingInPopover = false
-        if settings.translationHistoryEnabled {
-            let targetCode = settings.translationTargetLanguage
+        let targetCode = settings.translationTargetLanguage
+        let cleanSrc = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanDst = translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isMeaningfulTranslation = !cleanSrc.isEmpty
+            && !cleanDst.isEmpty
+            && cleanSrc.caseInsensitiveCompare(cleanDst) != .orderedSame
+
+        if isMeaningfulTranslation {
+            lastCompletedSnapshot = (src, targetCode, cleanSrc, cleanDst)
+        } else {
+            lastCompletedSnapshot = nil
+        }
+
+        if settings.translationHistoryEnabled, isMeaningfulTranslation {
             if let generation, finalizedHistoryGeneration == generation {
                 finalizedHistoryGeneration = nil
                 translationHistory = await translationHistoryStore.record(
                     sourceLanguageCode: src,
                     targetLanguageCode: targetCode,
-                    sourceText: sourceText,
-                    translatedText: translatedText
+                    sourceText: cleanSrc,
+                    translatedText: cleanDst
                 )
             } else {
                 // Only record live-typed phrases once the user pauses (2.2s) and merge progressive prefixes
@@ -903,15 +957,12 @@ public final class MacRayAppState {
                 pendingHistoryCommitTask = Task { [weak self] in
                     try? await Task.sleep(nanoseconds: 2_200_000_000)
                     guard !Task.isCancelled, let self, self.translationGeneration == capturedGen else { return }
-                    guard self.settings.translationHistoryEnabled else { return }
-                    let trimmedSrc = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let trimmedDst = translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard trimmedSrc.count >= 2, !trimmedDst.isEmpty else { return }
+                    guard self.settings.translationHistoryEnabled, cleanSrc.count >= 2 else { return }
                     self.translationHistory = await self.translationHistoryStore.record(
                         sourceLanguageCode: src,
                         targetLanguageCode: targetCode,
-                        sourceText: trimmedSrc,
-                        translatedText: trimmedDst
+                        sourceText: cleanSrc,
+                        translatedText: cleanDst
                     )
                 }
             }

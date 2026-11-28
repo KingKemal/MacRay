@@ -452,16 +452,83 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v1.5.0, 1.6, 1.10, and v1.4.1 accurately")
+    @Test("SemanticVersion compares v2.0.0, 2.1, 2.10, and v1.5.0 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "1.5.0")
-        #expect(AppUpdateConfig.currentBuild == "17")
+        #expect(AppUpdateConfig.currentVersion == "2.0.0")
+        #expect(AppUpdateConfig.currentBuild == "18")
+        #expect(SemanticVersion("1.5.0") < SemanticVersion("2.0.0"))
+        #expect(SemanticVersion("2.0.0") < SemanticVersion("2.1"))
+        #expect(SemanticVersion("2.0.0") < SemanticVersion("2.10"))
+        #expect(SemanticVersion("v2.0") == SemanticVersion("2.0.0"))
+        #expect(!(SemanticVersion("2.0") < SemanticVersion("v2.0.0")))
         #expect(SemanticVersion("1.4.1") < SemanticVersion("1.5.0"))
-        #expect(SemanticVersion("1.5.0") < SemanticVersion("1.6"))
-        #expect(SemanticVersion("1.5.0") < SemanticVersion("1.10"))
-        #expect(SemanticVersion("v1.5") == SemanticVersion("1.5.0"))
-        #expect(!(SemanticVersion("1.5") < SemanticVersion("v1.5.0")))
-        #expect(SemanticVersion("1.3.1") < SemanticVersion("1.4.0"))
+    }
+
+    @Test("Auto-flip flips locked source when target language pasted, history rejects identical entries, and buffer resets cleanly after slash punctuation")
+    @MainActor
+    func v200AutoFlipHistoryGuardBufferResetAndRussianSpellcheck() async {
+        // 1. Auto-flip when Thai text is pasted into manually locked RU -> TH slot
+        let flipThai = TranslatorLanguageLogic.resolveAutoFlipIfTargetLanguagePasted(
+            text: "สวัสดีครับ วันนี้อากาศดีมาก",
+            sourceLanguage: "ru",
+            targetLanguage: "th"
+        )
+        #expect(flipThai.didFlip == true)
+        #expect(flipThai.newSource == "th")
+        #expect(flipThai.newTarget == "ru")
+
+        // No flip when Russian text is pasted into RU -> TH slot
+        let noFlipRussian = TranslatorLanguageLogic.resolveAutoFlipIfTargetLanguagePasted(
+            text: "Привет, сегодня отличная погода",
+            sourceLanguage: "ru",
+            targetLanguage: "th"
+        )
+        #expect(noFlipRussian.didFlip == false)
+        #expect(noFlipRussian.newSource == "ru")
+        #expect(noFlipRussian.newTarget == "th")
+
+        // No flip when source is "auto"
+        let noFlipAuto = TranslatorLanguageLogic.resolveAutoFlipIfTargetLanguagePasted(
+            text: "สวัสดีครับ",
+            sourceLanguage: "auto",
+            targetLanguage: "th"
+        )
+        #expect(noFlipAuto.didFlip == false)
+
+        // 2. History strictly rejects identical source == translated (case-insensitive) and preserves exact snapshot pairs
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macray-hist-v200-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = TranslationHistoryStore(directoryURL: dir, maxEntries: 10)
+        _ = await store.record(sourceLanguageCode: "th", targetLanguageCode: "ru", sourceText: "Привет", translatedText: "привет")
+        #expect((await store.allEntries()).isEmpty)
+        _ = await store.record(sourceLanguageCode: "th", targetLanguageCode: "ru", sourceText: "สวัสดี", translatedText: "Привет")
+        let stored = await store.allEntries()
+        #expect(stored.count == 1)
+        #expect(stored.first?.sourceLanguageCode == "th")
+        #expect(stored.first?.targetLanguageCode == "ru")
+
+        // 3. VolatileTypingBuffer resets cleanly on `/` punctuation and calculates exact UTF-16 backspace count (prevents `dможет`)
+        var buf = VolatileTypingBuffer()
+        for ch in "d/vj;tn" {
+            buf.appendCharacter(ch)
+        }
+        #expect(buf.currentWord == "vj;tn")
+        #expect(VolatileTypingBuffer.backspaceCountForReplacement(word: buf.currentWord, boundaryChar: " ") == 6)
+
+        // 4. Hyphenated Russian word range & multilingual NSSpellChecker lookup
+        let ruSentence = "Это какая-тоо ошибка"
+        let hyphenOffset = (ruSentence as NSString).range(of: "какая-тоо").location + 5
+        let hyphenRange = TranslatorSpellHelper.wordRange(at: hyphenOffset, in: ruSentence)
+        #expect(hyphenRange == (ruSentence as NSString).range(of: "какая-тоо"))
+
+        let tag = NSSpellChecker.uniqueSpellDocumentTag()
+        defer { NSSpellChecker.shared.closeSpellDocument(withTag: tag) }
+        let ruTypoSentence = "Приввет мир"
+        let ruMatch = TranslatorSpellHelper.inspectMisspelledWord(at: 2, in: ruTypoSentence, spellDocumentTag: tag, maxSuggestions: 5)
+        if let ruMatch {
+            #expect(ruMatch.word == "Приввет")
+            #expect(!ruMatch.guesses.isEmpty)
+        }
     }
 
     @Test("Language swap promotes active pill cleanly, history merges progressive keystrokes, and haptic setting persists")

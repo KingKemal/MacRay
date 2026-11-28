@@ -47,6 +47,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate {
         let rootView = MenuBarPopoverView(state: state)
         let hostingController = NSHostingController(rootView: rootView)
         hostingController.view.wantsLayer = true
+        hostingController.view.layer?.backgroundColor = NSColor.clear.cgColor
         popover.contentViewController = hostingController
         popover.contentSize = currentContentSize
 

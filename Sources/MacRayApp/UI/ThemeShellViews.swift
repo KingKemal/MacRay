@@ -5,6 +5,7 @@ import SwiftUI
 /// In-window Settings view rendered seamlessly inside the exact same popover or floating panel
 /// as the translator, with animated category pills and a top-right `×` close button returning to Translator.
 public struct InWindowSettingsView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
     let onClose: () -> Void
 
@@ -16,63 +17,57 @@ public struct InWindowSettingsView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
+        let hairlineColor = colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
+
+        return VStack(spacing: 0) {
             settingsHeaderBar
-            Divider()
+            Rectangle().fill(hairlineColor).frame(height: 0.5)
             SettingsSectionRouter(state: state, section: state.selectedSection)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .windowBackgroundColor))
-            Divider()
+            Rectangle().fill(hairlineColor).frame(height: 0.5)
             settingsFooterBar
         }
         .environment(\.layoutDirection, state.localizer.isRightToLeft ? .rightToLeft : .leftToRight)
     }
 
     private var settingsHeaderBar: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Button {
-                HapticFeedback.light()
-                onClose()
-            } label: {
-                Image(systemName: "chevron.backward")
-                    .font(.system(size: 13, weight: .semibold))
-            }
-            .buttonStyle(TopBarIconButtonStyle(width: 30, showsBorder: true))
-            .keyboardShortcut(.escape, modifiers: [])
-            .help(state.localizer.languageCode == "ru" ? "Вернуться к переводчику" : "Back to Translator")
-
-            HStack(alignment: .center, spacing: 8) {
-                ForEach(SettingsSection.allCases) { section in
-                    SettingsCategoryPill(
-                        title: shortSectionTitle(for: section),
-                        symbolName: section.symbolName,
-                        isSelected: state.selectedSection == section,
-                        namespace: sectionTabNamespace
-                    ) {
-                        HapticFeedback.light()
-                        withAnimation(.snappy(duration: 0.22)) {
-                            state.selectedSection = section
+        ZStack {
+            // Centered single Apple Liquid Glass floating pill bar (4 spacious tabs: Переводчик | Раскладка | Основные | Поддержка)
+            LiquidGlassPillTrack(horizontalPadding: 4, verticalPadding: 3) {
+                HStack(alignment: .center, spacing: 4) {
+                    ForEach(SettingsSection.allCases) { section in
+                        SettingsCategoryPill(
+                            title: shortSectionTitle(for: section),
+                            symbolName: section.symbolName,
+                            isSelected: state.selectedSection == section,
+                            namespace: sectionTabNamespace
+                        ) {
+                            HapticFeedback.light()
+                            withAnimation(.snappy(duration: 0.24)) {
+                                state.selectedSection = section
+                            }
                         }
                     }
                 }
             }
-            .padding(.vertical, 8)
 
-            Spacer(minLength: 8)
-
-            Button {
-                HapticFeedback.light()
-                onClose()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12.5, weight: .semibold))
+            // Single clean circular frosted glass `×` close button on top right (no duplicate left `←` button)
+            HStack {
+                Spacer()
+                Button {
+                    HapticFeedback.light()
+                    onClose()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12.5, weight: .semibold))
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: 30))
+                .keyboardShortcut(.escape, modifiers: [])
+                .help(state.localizer.languageCode == "ru" ? "Вернуться к переводчику" : "Back to Translator")
             }
-            .buttonStyle(TopBarIconButtonStyle(width: 30, showsBorder: true))
-            .help(state.localizer.languageCode == "ru" ? "Закрыть настройки" : "Close Settings")
+            .padding(.horizontal, 14)
         }
-        .padding(.horizontal, 14)
         .frame(height: MacRayLayoutMetrics.topBarHeight)
-        .background(.ultraThinMaterial)
     }
 
     private var settingsFooterBar: some View {
@@ -96,11 +91,10 @@ public struct InWindowSettingsView: View {
                 Text(state.t("menubar.action.quit"))
                     .lineLimit(1)
             }
-            .buttonStyle(CleanBorderedButtonStyle(tint: .red))
+            .buttonStyle(CleanBorderedButtonStyle(tint: .red, height: MacRayLayoutMetrics.settingsButtonHeight))
         }
         .padding(.horizontal, 14)
-        .frame(height: 60)
-        .background(.ultraThinMaterial)
+        .frame(height: 54)
     }
 
     private func shortSectionTitle(for section: SettingsSection) -> String {

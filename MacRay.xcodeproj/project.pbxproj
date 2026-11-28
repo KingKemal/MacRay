@@ -33,10 +33,10 @@
 		08A0B9AF281A9DF6F1FC393E /* FloatingOverlays.swift */ = {isa = PBXBuildFile; fileRef = F7A9B5E469AFEE559A1DE408 /* Sources/MacRayApp/UI/FloatingOverlays.swift */; };
 		A1497B3DEF9B30D6BA4B4E00 /* HapticFeedback.swift */ = {isa = PBXBuildFile; fileRef = 6820BDBF613FA0D19DEA6823 /* Sources/MacRayApp/UI/HapticFeedback.swift */; };
 		0E58D922B360397E68AF3679 /* LiquidGlassComponents.swift */ = {isa = PBXBuildFile; fileRef = A75D6DF1FE55B34B2F350EBC /* Sources/MacRayApp/UI/LiquidGlassComponents.swift */; };
+		467EF40D0DA5C573472737F1 /* LiquidGlassDesignSystem.swift */ = {isa = PBXBuildFile; fileRef = BF41FFDEB094644C3AA900CF /* Sources/MacRayApp/UI/LiquidGlassDesignSystem.swift */; };
 		4FB4A7617BB79BE63AD9AEC8 /* MenuBarPopoverView.swift */ = {isa = PBXBuildFile; fileRef = 939CB2FC35C458462DD80315 /* Sources/MacRayApp/UI/MenuBarPopoverView.swift */; };
 		8B819073E58AEFC06FCE6238 /* SettingsSectionsViews.swift */ = {isa = PBXBuildFile; fileRef = 0E8A457201ECC4F7CA8B91FD /* Sources/MacRayApp/UI/SettingsSectionsViews.swift */; };
 		E09FB75AEDCA51B78AE70BEC /* SpellCheckingTextView.swift */ = {isa = PBXBuildFile; fileRef = C2726D6586A250C743FDFCD2 /* Sources/MacRayApp/UI/SpellCheckingTextView.swift */; };
-		AE59E062122F7C517E290B82 /* TactileButtonStyle.swift */ = {isa = PBXBuildFile; fileRef = 1A5ACF52C1E50D5482AEAD20 /* Sources/MacRayApp/UI/TactileButtonStyle.swift */; };
 		EC819D974C532760EFD725C0 /* ThemeShellViews.swift */ = {isa = PBXBuildFile; fileRef = A03EFE7865C9300414426660 /* Sources/MacRayApp/UI/ThemeShellViews.swift */; };
 		17C77EC5599F3D102C206FED /* Assets.xcassets */ = {isa = PBXBuildFile; fileRef = 5B15DB5AF2A709DD87F02198 /* Resources/Assets.xcassets */; };
 		966C7EFB6A14DC99B13B02AD /* Localizable.xcstrings */ = {isa = PBXBuildFile; fileRef = B69389AF7333C649EDA04A07 /* Resources/Localizable.xcstrings */; };
@@ -96,10 +96,10 @@
 		F7A9B5E469AFEE559A1DE408 /* FloatingOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FloatingOverlays.swift"; path = "Sources/MacRayApp/UI/FloatingOverlays.swift"; sourceTree = "<group>"; };
 		6820BDBF613FA0D19DEA6823 /* HapticFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HapticFeedback.swift"; path = "Sources/MacRayApp/UI/HapticFeedback.swift"; sourceTree = "<group>"; };
 		A75D6DF1FE55B34B2F350EBC /* LiquidGlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiquidGlassComponents.swift"; path = "Sources/MacRayApp/UI/LiquidGlassComponents.swift"; sourceTree = "<group>"; };
+		BF41FFDEB094644C3AA900CF /* LiquidGlassDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiquidGlassDesignSystem.swift"; path = "Sources/MacRayApp/UI/LiquidGlassDesignSystem.swift"; sourceTree = "<group>"; };
 		939CB2FC35C458462DD80315 /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MenuBarPopoverView.swift"; path = "Sources/MacRayApp/UI/MenuBarPopoverView.swift"; sourceTree = "<group>"; };
 		0E8A457201ECC4F7CA8B91FD /* SettingsSectionsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsSectionsViews.swift"; path = "Sources/MacRayApp/UI/SettingsSectionsViews.swift"; sourceTree = "<group>"; };
 		C2726D6586A250C743FDFCD2 /* SpellCheckingTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SpellCheckingTextView.swift"; path = "Sources/MacRayApp/UI/SpellCheckingTextView.swift"; sourceTree = "<group>"; };
-		1A5ACF52C1E50D5482AEAD20 /* TactileButtonStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TactileButtonStyle.swift"; path = "Sources/MacRayApp/UI/TactileButtonStyle.swift"; sourceTree = "<group>"; };
 		A03EFE7865C9300414426660 /* ThemeShellViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ThemeShellViews.swift"; path = "Sources/MacRayApp/UI/ThemeShellViews.swift"; sourceTree = "<group>"; };
 		5ACF011033F5660454B7890E /* MacRayCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacRayCoreTests.swift"; path = "Tests/MacRayTests/MacRayCoreTests.swift"; sourceTree = "<group>"; };
 		5B15DB5AF2A709DD87F02198 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "Resources/Assets.xcassets"; sourceTree = "<group>"; };
@@ -178,10 +178,10 @@
 				F7A9B5E469AFEE559A1DE408 /* FloatingOverlays.swift */,
 				6820BDBF613FA0D19DEA6823 /* HapticFeedback.swift */,
 				A75D6DF1FE55B34B2F350EBC /* LiquidGlassComponents.swift */,
+				BF41FFDEB094644C3AA900CF /* LiquidGlassDesignSystem.swift */,
 				939CB2FC35C458462DD80315 /* MenuBarPopoverView.swift */,
 				0E8A457201ECC4F7CA8B91FD /* SettingsSectionsViews.swift */,
 				C2726D6586A250C743FDFCD2 /* SpellCheckingTextView.swift */,
-				1A5ACF52C1E50D5482AEAD20 /* TactileButtonStyle.swift */,
 				A03EFE7865C9300414426660 /* ThemeShellViews.swift */,
 			);
 			name = "MacRayApp";
@@ -341,10 +341,10 @@
 				08A0B9AF281A9DF6F1FC393E /* FloatingOverlays.swift */,
 				A1497B3DEF9B30D6BA4B4E00 /* HapticFeedback.swift */,
 				0E58D922B360397E68AF3679 /* LiquidGlassComponents.swift */,
+				467EF40D0DA5C573472737F1 /* LiquidGlassDesignSystem.swift */,
 				4FB4A7617BB79BE63AD9AEC8 /* MenuBarPopoverView.swift */,
 				8B819073E58AEFC06FCE6238 /* SettingsSectionsViews.swift */,
 				E09FB75AEDCA51B78AE70BEC /* SpellCheckingTextView.swift */,
-				AE59E062122F7C517E290B82 /* TactileButtonStyle.swift */,
 				EC819D974C532760EFD725C0 /* ThemeShellViews.swift */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -438,10 +438,10 @@
 				CODE_SIGN_ENTITLEMENTS = Resources/MacRay.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks");
-				MARKETING_VERSION = 1.5.0;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kingkemal.macray;
 				PRODUCT_NAME = MacRay;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -456,10 +456,10 @@
 				CODE_SIGN_ENTITLEMENTS = Resources/MacRay.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks");
-				MARKETING_VERSION = 1.5.0;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kingkemal.macray;
 				PRODUCT_NAME = MacRay;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;

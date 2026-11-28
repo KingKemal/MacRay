@@ -2,6 +2,25 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.0.0] — 2026-11-28
+
+### Changed
+- **Full Apple Liquid Glass Redesign (macOS 26/27.3 HIG — Light & Dark Modes)**:
+  - Created `LiquidGlassDesignSystem.swift` replacing opaque white/flat-gray boxes and heavy drop shadows with genuine macOS translucency (`NSVisualEffectView` `.popover` vibrancy + adaptive glass veil) and native SwiftUI `.glassEffect(...)` with `0.75pt` diagonal refractive rims and feather-light elevation (`radius: 8, y: 3`).
+  - Grouped left/right language selectors, top-right utility cluster (`History | Pin | ⚙`), and the centered 4-tab Settings bar (`Переводчик | Раскладка | Основные | Поддержка`) into unified Apple-style floating Liquid Glass pill tracks (`LiquidGlassPillTrack`) with gliding Apple System Blue (`#007AFF` / `#0A84FF`) active lenses.
+  - Removed the duplicate left `←` back button in Settings (keeping one clean circular frosted glass `×` close button on the top right), upgraded Settings cards to continuous `16pt` frosted glass cards with `0.5pt` refractive rims, and styled the centered `36×36` `⇄` swap lens and Spellcheck suggestion bubble in matching Apple Liquid Glass.
+  - Moved the redundant Quick Translator hotkey row out of Settings → Переводчик into Раскладка → Горячие клавиши so the Translator tab stays cleanly focused.
+
+### Fixed
+- **Eliminated `dможет` Auto-Switch Corruption Inside MacRay & After Punctuation (`/`)**:
+  - Added `/` (and `\`, `=`, `+`, `|`) to hard word boundaries in `VolatileTypingBuffer`, added automatic buffer reset on manual layout switches and `NSTextView` autocorrect/click events, and implemented an atomic in-process `NSTextView` replacer (`MacRayTranslatorNSTextView.replaceInActiveEditor`) eliminating synthetic backspace races inside MacRay.
+- **Fixed Click-to-Suggest Spellcheck Popover on Misspelled Russian/English/Hyphenated Words**:
+  - `MacRayTranslatorNSTextView.mouseDown` now hit-tests the exact clicked character index via `characterIndexForInsertion(at:)` AND reads macOS `NSLayoutManager`'s `.spellingState` red-underline range directly, paired with multilingual `NSSpellChecker` auto-detection (`language: nil` + `ru`/`ru_RU`/`en`/`en_US`) and `correction` + `guesses` lookup.
+- **Smart Auto-Flip When Pasting Target-Language Text (`TranslatorLanguageLogic.resolveAutoFlipIfTargetLanguagePasted`)**:
+  - Pasting or typing text clearly belonging to the target language (confidence `>= 0.75` via script ratio + `NLLanguageRecognizer`) into a manually locked source language automatically flips source ↔ target before translating so untranslated text is never echoed.
+- **Zero Corrupted / Identical-Text History Entries**:
+  - `TranslationHistoryStore` strictly rejects identical `source == translated` entries, and `MacRayAppState` commits strictly from the completed translation snapshot (`lastCompletedSnapshot`), preventing pre-swap text from ever mixing with post-swap language codes.
+
 ## [1.5.0] — 2026-11-28
 
 ### Added

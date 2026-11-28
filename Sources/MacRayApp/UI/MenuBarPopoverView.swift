@@ -65,6 +65,7 @@ private struct SendableTranslationSessionBox: @unchecked Sendable {
 /// scale-from-anchor transitions, animated language pills, circular swap control, source engine badge,
 /// toggleable history popover, and symmetrical bottom action bars.
 public struct MenuBarPopoverView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
 
     @State private var copiedFeedback: Bool = false
@@ -125,7 +126,7 @@ public struct MenuBarPopoverView: View {
             idealHeight: StatusBarPopoverController.defaultTranslatorSize.height,
             maxHeight: .infinity
         )
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(LiquidGlassPopoverCanvas())
         .scaleEffect(state.isPopoverContentExpanded ? 1.0 : 0.93, anchor: .top)
         .opacity(state.isPopoverContentExpanded ? 1.0 : 0.0)
         .animation(.spring(response: 0.24, dampingFraction: 0.82), value: state.isPopoverContentExpanded)
@@ -196,7 +197,9 @@ public struct MenuBarPopoverView: View {
     private var translatorContent: some View {
         VStack(spacing: 0) {
             topLanguageBar
-            Divider()
+            Rectangle()
+                .fill(colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
+                .frame(height: 0.5)
             twoColumnSplitBody
         }
     }
@@ -262,49 +265,46 @@ public struct MenuBarPopoverView: View {
 
     private var topLanguageBar: some View {
         HStack(alignment: .center, spacing: 0) {
-            // Left header: Auto · Русский · English (or dynamically promoted active language) · •••
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .center, spacing: 6) {
-                    ForEach(visibleSourceTabs) { tab in
-                        let isSelected = state.settings.translationSourceLanguage == tab.code
-                        let displayTitle: String = {
-                            if tab.code == "auto", isSelected, let detected = state.translatorDetectedSourceCode {
-                                return "Auto · \(TranslatorLanguageOption.label(for: detected))"
+            // Left header: Unified Apple Liquid Glass Pill Track (`Auto | Русский | English | …`)
+            HStack(alignment: .center, spacing: 0) {
+                LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+                    HStack(alignment: .center, spacing: 2) {
+                        ForEach(visibleSourceTabs) { tab in
+                            let isSelected = state.settings.translationSourceLanguage == tab.code
+                            let displayTitle: String = {
+                                if tab.code == "auto", isSelected, let detected = state.translatorDetectedSourceCode {
+                                    return "Auto · \(TranslatorLanguageOption.label(for: detected))"
+                                }
+                                return tab.shortLabel
+                            }()
+                            LanguageTabPillView(
+                                title: displayTitle,
+                                isSelected: isSelected,
+                                matchedID: "sourceActivePill",
+                                namespace: sourceTabNamespace
+                            ) {
+                                HapticFeedback.light()
+                                withAnimation(.snappy(duration: 0.24)) {
+                                    state.settings.translationSourceLanguage = tab.code
+                                }
+                                state.persistSettings()
+                                state.triggerPopoverTranslation()
                             }
-                            return tab.shortLabel
-                        }()
-                        LanguageTabPillView(
-                            title: displayTitle,
-                            isSelected: isSelected,
-                            matchedID: "sourceActivePill",
-                            namespace: sourceTabNamespace
-                        ) {
-                            HapticFeedback.light()
-                            withAnimation(.snappy(duration: 0.22)) {
-                                state.settings.translationSourceLanguage = tab.code
-                            }
-                            state.persistSettings()
-                            state.triggerPopoverTranslation()
                         }
-                    }
 
-                    sourceMoreMenu
+                        sourceMoreMenu
+                    }
                 }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 8)
+                Spacer(minLength: 0)
             }
-            .padding(.leading, 10)
+            .padding(.leading, 14)
             .padding(.trailing, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Divider()
-                .frame(height: 22)
-                .opacity(0.6)
-
-            // Right header: ไทย · Русский · English (or dynamically promoted active language) · ••• + compact Utility Icons
-            HStack(alignment: .center, spacing: 6) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .center, spacing: 6) {
+            // Right header: Unified Liquid Glass Language Track + Single Unified Utility Glass Capsule (`History | Pin | ⚙`)
+            HStack(alignment: .center, spacing: 8) {
+                LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+                    HStack(alignment: .center, spacing: 2) {
                         ForEach(visibleTargetTabs) { tab in
                             let isSelected = state.settings.translationTargetLanguage == tab.code
                             LanguageTabPillView(
@@ -314,7 +314,7 @@ public struct MenuBarPopoverView: View {
                                 namespace: targetTabNamespace
                             ) {
                                 HapticFeedback.light()
-                                withAnimation(.snappy(duration: 0.22)) {
+                                withAnimation(.snappy(duration: 0.24)) {
                                     state.settings.translationTargetLanguage = tab.code
                                 }
                                 state.persistSettings()
@@ -324,56 +324,66 @@ public struct MenuBarPopoverView: View {
 
                         targetMoreMenu
                     }
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 8)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
 
-                // Compact right-aligned utility icon cluster: History (if enabled), Pin, Settings (⚙)
-                HStack(alignment: .center, spacing: 6) {
-                    if state.settings.translationHistoryEnabled {
+                Spacer(minLength: 4)
+
+                // Single sleek Apple Liquid Glass utility capsule (`History | Pin | ⚙`)
+                LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+                    HStack(alignment: .center, spacing: 2) {
+                        if state.settings.translationHistoryEnabled {
+                            Button {
+                                HapticFeedback.light()
+                                isHistoryPopoverPresented.toggle()
+                            } label: {
+                                Image(systemName: "clock.arrow.circlepath")
+                            }
+                            .buttonStyle(GlassClusterIconButtonStyle(isActive: isHistoryPopoverPresented))
+                            .help(state.t("translator.history"))
+                            .popover(isPresented: $isHistoryPopoverPresented, arrowEdge: .bottom) {
+                                historyPopoverContent
+                            }
+
+                            clusterSeparator
+                        }
+
+                        Button {
+                            withAnimation(.snappy(duration: 0.20)) {
+                                state.toggleTranslatorPin()
+                            }
+                        } label: {
+                            Image(systemName: state.isTranslatorPinned ? "pin.fill" : "pin")
+                        }
+                        .buttonStyle(GlassClusterIconButtonStyle(isActive: state.isTranslatorPinned))
+                        .help(state.t("translator.pin"))
+
+                        clusterSeparator
+
                         Button {
                             HapticFeedback.light()
-                            isHistoryPopoverPresented.toggle()
+                            withAnimation(.snappy(duration: 0.24)) {
+                                state.isShowingSettingsInWindow = true
+                            }
                         } label: {
-                            Image(systemName: "clock.arrow.circlepath")
+                            Image(systemName: "gearshape")
                         }
-                        .buttonStyle(TopBarIconButtonStyle(width: 30, isActive: isHistoryPopoverPresented))
-                        .help(state.t("translator.history"))
-                        .popover(isPresented: $isHistoryPopoverPresented, arrowEdge: .bottom) {
-                            historyPopoverContent
-                        }
+                        .buttonStyle(GlassClusterIconButtonStyle())
+                        .keyboardShortcut(",", modifiers: .command)
+                        .help(state.t("menubar.action.openSettingsShort"))
                     }
-
-                    Button {
-                        withAnimation(.snappy(duration: 0.20)) {
-                            state.toggleTranslatorPin()
-                        }
-                    } label: {
-                        Image(systemName: state.isTranslatorPinned ? "pin.fill" : "pin")
-                    }
-                    .buttonStyle(TopBarIconButtonStyle(width: 30, isActive: state.isTranslatorPinned))
-                    .help(state.t("translator.pin"))
-
-                    Button {
-                        HapticFeedback.light()
-                        withAnimation(.snappy(duration: 0.24)) {
-                            state.isShowingSettingsInWindow = true
-                        }
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .buttonStyle(TopBarIconButtonStyle(width: 30))
-                    .keyboardShortcut(",", modifiers: .command)
-                    .help(state.t("menubar.action.openSettingsShort"))
                 }
-                .padding(.trailing, 12)
+                .padding(.trailing, 14)
             }
-            .padding(.leading, 10)
+            .padding(.leading, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(height: MacRayLayoutMetrics.topBarHeight)
-        .background(.ultraThinMaterial)
+    }
+
+    private var clusterSeparator: some View {
+        Rectangle()
+            .fill(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.10))
+            .frame(width: 0.5, height: 14)
     }
 
     private var sourceMoreMenu: some View {
@@ -469,16 +479,20 @@ public struct MenuBarPopoverView: View {
     // MARK: - 2. Clean Two-Column Input & Output Panes with Centered ⇄ Swap Button
 
     private var twoColumnSplitBody: some View {
-        VStack(spacing: 0) {
+        let hairlineColor = colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
+
+        return VStack(spacing: 0) {
             ZStack(alignment: .center) {
                 HStack(spacing: 0) {
                     leftInputTextArea
-                    Divider()
+                    Rectangle()
+                        .fill(hairlineColor)
+                        .frame(width: 0.5)
                     rightOutputTextArea
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                // Circular Swap button ⇄ vertically centered directly on the vertical divider between text areas
+                // Floating 36x36 Apple Liquid Glass circular swap lens centered on the 0.5pt hairline divider
                 CircularSwapButton(rotation: swapRotation) {
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
                         swapRotation += 180
@@ -489,11 +503,15 @@ public struct MenuBarPopoverView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            Divider().opacity(0.6)
+            Rectangle()
+                .fill(hairlineColor)
+                .frame(height: 0.5)
 
             HStack(spacing: 0) {
                 leftBottomToolbar
-                Divider()
+                Rectangle()
+                    .fill(hairlineColor)
+                    .frame(width: 0.5)
                 rightBottomToolbar
             }
             .frame(height: MacRayLayoutMetrics.bottomToolbarHeight)
@@ -510,13 +528,16 @@ public struct MenuBarPopoverView: View {
                     autoCorrectEnabled: state.settings.translatorAutoCorrectEnabled,
                     languageCode: state.localizer.languageCode,
                     onSubmit: {
-                        state.triggerPopoverTranslation()
+                        state.triggerPopoverTranslation(finalizeHistory: true)
                     },
                     onSuggestionApplied: {
                         state.triggerPopoverTranslation()
+                    },
+                    onResetAutoSwitchBuffer: {
+                        state.resetAutoSwitchTypingBuffer()
                     }
                 )
-                .padding(.trailing, 30)
+                .padding(.trailing, 32)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if state.translatorSourceText.isEmpty {
@@ -525,7 +546,7 @@ public struct MenuBarPopoverView: View {
                         .foregroundStyle(.tertiary)
                         .padding(.top, 14)
                         .padding(.leading, 19)
-                        .padding(.trailing, 44)
+                        .padding(.trailing, 46)
                         .allowsHitTesting(false)
                 }
             }
@@ -538,7 +559,7 @@ public struct MenuBarPopoverView: View {
                     }
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                 }
                 .buttonStyle(TactileCircularDiscButtonStyle(diameter: 26))
                 .padding(.top, 12)
@@ -549,7 +570,7 @@ public struct MenuBarPopoverView: View {
         }
         .animation(.easeOut(duration: 0.16), value: state.translatorSourceText.isEmpty)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(colorScheme == .dark ? Color.white.opacity(0.02) : Color.white.opacity(0.32))
     }
 
     private var rightOutputTextArea: some View {
@@ -588,11 +609,11 @@ public struct MenuBarPopoverView: View {
             }
         }
         .padding(.top, 14)
-        .padding(.leading, 26)
+        .padding(.leading, 28)
         .padding(.trailing, 16)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.38))
+        .background(colorScheme == .dark ? Color.black.opacity(0.10) : Color.white.opacity(0.14))
     }
 
     private var leftBottomToolbar: some View {
@@ -616,7 +637,6 @@ public struct MenuBarPopoverView: View {
         }
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.ultraThinMaterial)
     }
 
     private var rightBottomToolbar: some View {
@@ -664,7 +684,6 @@ public struct MenuBarPopoverView: View {
         }
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.ultraThinMaterial)
     }
 
     private var translationSourceBadge: some View {
@@ -739,10 +758,12 @@ public struct MenuBarPopoverView: View {
                                 }
                                 .padding(10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(Color(nsColor: .controlBackgroundColor))
-                                )
+                                .background {
+                                    AppleFrostedGlassSurface(
+                                        shape: RoundedRectangle(cornerRadius: 12, style: .continuous),
+                                        rimWidth: 0.6
+                                    )
+                                }
                             }
                             .buttonStyle(.plain)
                         }
@@ -753,6 +774,7 @@ public struct MenuBarPopoverView: View {
         }
         .padding(14)
         .frame(width: 340)
+        .background(LiquidGlassPopoverCanvas())
     }
 
     private func paneIconButton(
@@ -779,10 +801,10 @@ private struct CircularSwapButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "arrow.left.arrow.right")
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .rotationEffect(.degrees(rotation))
         }
-        .buttonStyle(TactileCircularDiscButtonStyle(diameter: 34))
+        .buttonStyle(TactileCircularDiscButtonStyle(diameter: 36))
     }
 }
 

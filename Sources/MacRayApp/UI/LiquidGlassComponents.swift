@@ -4,18 +4,21 @@ import SwiftUI
 /// Shared symmetry & geometry metrics ensuring uniform button heights, corner radii, and spacing across all views.
 public enum MacRayLayoutMetrics {
     public static let buttonHeight: CGFloat = 34
-    public static let buttonCornerRadius: CGFloat = 14
+    public static let settingsButtonHeight: CGFloat = 30
+    public static let buttonCornerRadius: CGFloat = 17
     public static let buttonHorizontalPadding: CGFloat = 14
-    public static let iconButtonWidth: CGFloat = 36
+    public static let iconButtonWidth: CGFloat = 34
     public static let buttonSpacing: CGFloat = 10
-    public static let languageTabHeight: CGFloat = 28
-    public static let languageTabCornerRadius: CGFloat = 14
-    public static let bottomToolbarHeight: CGFloat = 64
+    public static let languageTabHeight: CGFloat = 26
+    public static let languageTabCornerRadius: CGFloat = 13
+    public static let bottomToolbarHeight: CGFloat = 60
     public static let topBarHeight: CGFloat = 54
 }
 
-/// Clean, crisp, flat native macOS card container (`cornerRadius: 12`, subtle 1pt hairline border, zero glass blur clutter).
+/// Apple Liquid Glass continuous `16pt` rounded settings card (`white 0.55` Light / `white 0.06` Dark)
+/// with a `0.5pt` diagonal refractive glass rim — zero harsh gray boxy outlines.
 public struct GlassSectionCard<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String?
     let symbolName: String?
     let accent: Color
@@ -34,84 +37,108 @@ public struct GlassSectionCard<Content: View>: View {
     }
 
     public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(alignment: .leading, spacing: 14) {
             if let title {
                 HStack(spacing: 9) {
                     if let symbolName {
                         Image(systemName: symbolName)
-                            .font(.system(size: 15.5, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(accent)
                     }
                     Text(title)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 15.5, weight: .semibold))
                 }
             }
             content
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-                )
+        .background {
+            ZStack {
+                shape
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.55))
+                if colorScheme == .light {
+                    shape.strokeBorder(Color.black.opacity(0.05), lineWidth: 0.5)
+                }
+                shape
+                    .strokeBorder(
+                        AppleLiquidGlassTokens.refractiveRim(colorScheme: colorScheme),
+                        lineWidth: 0.5
+                    )
+            }
+        }
+        .shadow(
+            color: AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme).opacity(0.65),
+            radius: 6,
+            x: 0,
+            y: 2
         )
     }
 }
 
-// MARK: - Interactive Tactile 3D Button Styles (Strict Symmetry, Light + Dark Mode)
+// MARK: - Apple Liquid Glass Button Styles (Light & Dark Mode HIG)
 
-/// Raised 3D primary blue capsule button backed by `TactilePrimaryButtonStyle`.
+/// Vibrant Apple System Blue Liquid Glass `Capsule` action button (`34pt` Translator / `30pt` Settings).
 public struct PrimaryPillButtonStyle: ButtonStyle {
     public var fullWidth: Bool
     public var minWidth: CGFloat?
+    public var height: CGFloat
 
-    public init(fullWidth: Bool = false, minWidth: CGFloat? = nil) {
+    public init(fullWidth: Bool = false, minWidth: CGFloat? = nil, height: CGFloat = MacRayLayoutMetrics.buttonHeight) {
         self.fullWidth = fullWidth
         self.minWidth = minWidth
+        self.height = height
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        TactilePrimaryButtonStyle(fullWidth: fullWidth, minWidth: minWidth)
+        TactilePrimaryButtonStyle(fullWidth: fullWidth, minWidth: minWidth, height: height)
             .makeBody(configuration: configuration)
     }
 }
 
-/// Raised 3D secondary capsule button backed by `TactileSecondaryButtonStyle`.
+/// Pure frosted Apple Liquid Glass `Capsule` secondary button matching Apple's `Cancel` / `Don't Allow` pills.
 public struct CleanBorderedButtonStyle: ButtonStyle {
     public var tintColor: Color?
     public var fullWidth: Bool
     public var minWidth: CGFloat?
+    public var height: CGFloat
 
-    public init(tint: Color? = nil, fullWidth: Bool = false, minWidth: CGFloat? = nil) {
+    public init(
+        tint: Color? = nil,
+        fullWidth: Bool = false,
+        minWidth: CGFloat? = nil,
+        height: CGFloat = MacRayLayoutMetrics.buttonHeight
+    ) {
         self.tintColor = tint
         self.fullWidth = fullWidth
         self.minWidth = minWidth
+        self.height = height
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        TactileSecondaryButtonStyle(tint: tintColor, fullWidth: fullWidth, minWidth: minWidth)
+        TactileSecondaryButtonStyle(tint: tintColor, fullWidth: fullWidth, minWidth: minWidth, height: height)
             .makeBody(configuration: configuration)
     }
 }
 
-/// Uniform tactile 3D icon-only toolbar button (`36×34`) backed by `TactileIconButtonStyle`.
+/// Frosted Apple Liquid Glass circular icon button (`34×34` Translator / `30×30` Settings).
 public struct CleanIconButtonStyle: ButtonStyle {
     public var tintColor: Color?
+    public var diameter: CGFloat
 
-    public init(tint: Color? = nil) {
+    public init(tint: Color? = nil, diameter: CGFloat = MacRayLayoutMetrics.buttonHeight) {
         self.tintColor = tint
+        self.diameter = diameter
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        TactileIconButtonStyle(tint: tintColor)
+        TactileIconButtonStyle(tint: tintColor, diameter: diameter)
             .makeBody(configuration: configuration)
     }
 }
 
-/// Compact tactile 3D circular top-bar icon button (`30×30`) for Settings close `×` and compact actions.
+/// Compact frosted Apple Liquid Glass circular top-bar button (`30×30`) for Settings close `×`.
 public struct TopBarIconButtonStyle: ButtonStyle {
     public var width: CGFloat
     public var isActive: Bool

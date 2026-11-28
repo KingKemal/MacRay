@@ -3,8 +3,8 @@ import MacRayCore
 import SwiftUI
 
 /// Native AppKit `NSTextView` for the Translator input pane with built-in offline macOS spellchecking,
-/// grammar checking, optional autocorrect, standard right-click spelling menu, and a floating
-/// click-to-suggest popover bubble directly above any clicked misspelled word.
+/// grammar checking, optional autocorrect, atomic in-process auto-switch replacement, standard right-click
+/// spelling menu, and a floating Apple Liquid Glass click-to-suggest popover directly above misspelled words.
 struct SpellCheckingTextView: NSViewRepresentable {
     @Binding var text: String
     var spellCheckEnabled: Bool
@@ -12,6 +12,7 @@ struct SpellCheckingTextView: NSViewRepresentable {
     var languageCode: String
     var onSubmit: () -> Void
     var onSuggestionApplied: () -> Void
+    var onResetAutoSwitchBuffer: () -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -78,18 +79,27 @@ struct SpellCheckingTextView: NSViewRepresentable {
         textView.onTypingWillBegin = { [weak coordinator = context.coordinator] in
             coordinator?.dismissSuggestions()
         }
-        textView.onLeftClickFinished = { [weak coordinator = context.coordinator] location, length in
-            coordinator?.handleLeftClickAt(location: location, selectionLength: length)
+        textView.onLeftClickAtIndex = { [weak coordinator = context.coordinator] clickedIndex, selectionLength, underlinedRange in
+            coordinator?.handleLeftClick(
+                at: clickedIndex,
+                selectionLength: selectionLength,
+                underlinedRange: underlinedRange
+            )
+        }
+        textView.onTextMutatedExternally = { [weak coordinator = context.coordinator] newString in
+            coordinator?.syncExternalTextMutation(newString)
         }
 
         scrollView.documentView = textView
         context.coordinator.attach(textView: textView, scrollView: scrollView)
+        MacRayTranslatorNSTextView.registerActive(textView)
         return scrollView
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = scrollView.documentView as? MacRayTranslatorNSTextView else { return }
+        MacRayTranslatorNSTextView.registerActive(textView)
 
         applySpellConfiguration(to: textView)
 
@@ -127,7 +137,6 @@ struct SpellCheckingTextView: NSViewRepresentable {
             textView.isAutomaticSpellingCorrectionEnabled = autoCorrect
         }
         if !continuous {
-            // Clear existing red underlines immediately when user turns off spellchecking
             let fullRange = NSRange(location: 0, length: (textView.string as NSString).length)
             textView.layoutManager?.removeTemporaryAttribute(.spellingState, forCharacterRange: fullRange)
         }
@@ -196,8 +205,30 @@ struct SpellCheckingTextView: NSViewRepresentable {
             }
         }
 
+        func textView(
+            _ textView: NSTextView,
+            didCheckTextIn range: NSRange,
+            types checkingTypes: NSTextCheckingTypes,
+            options: [NSSpellChecker.OptionKey: Any] = [:],
+            results: [NSTextCheckingResult],
+            orthography: NSOrthography,
+            wordCount: Int
+        ) -> [NSTextCheckingResult] {
+            // Whenever macOS autocorrect modifies text, reset CGEventTap's typing buffer so no stale chars remain
+            if results.contains(where: { $0.resultType == .correction }) {
+                parent.onResetAutoSwitchBuffer()
+            }
+            return results
+        }
+
         func textDidEndEditing(_ notification: Notification) {
             dismissSuggestions()
+        }
+
+        func syncExternalTextMutation(_ updatedText: String) {
+            isProgrammaticUpdate = true
+            parent.text = updatedText
+            isProgrammaticUpdate = false
         }
 
         func handleEscapeKey() -> Bool {
@@ -210,7 +241,8 @@ struct SpellCheckingTextView: NSViewRepresentable {
             bubbleController.dismiss()
         }
 
-        func handleLeftClickAt(location: Int, selectionLength: Int) {
+        func handleLeftClick(at location: Int, selectionLength: Int, underlinedRange: NSRange?) {
+            parent.onResetAutoSwitchBuffer()
             guard parent.spellCheckEnabled,
                   selectionLength == 0,
                   let textView,
@@ -224,6 +256,7 @@ struct SpellCheckingTextView: NSViewRepresentable {
                 at: location,
                 in: content,
                 spellDocumentTag: textView.spellCheckerDocumentTag,
+                forcedRange: underlinedRange,
                 maxSuggestions: 5
             ) else {
                 dismissSuggestions()
@@ -261,13 +294,13 @@ struct SpellCheckingTextView: NSViewRepresentable {
             let currentLength = (textView.string as NSString).length
             guard range.location >= 0, NSMaxRange(range) <= currentLength else { return }
 
-            // Preserve native macOS Undo stack via shouldChangeText / didChangeText
             if textView.shouldChangeText(in: range, replacementString: replacement) {
                 textView.textStorage?.replaceCharacters(in: range, with: replacement)
                 textView.didChangeText()
                 let newCaret = range.location + (replacement as NSString).length
                 textView.setSelectedRange(NSRange(location: newCaret, length: 0))
                 parent.text = textView.string
+                parent.onResetAutoSwitchBuffer()
                 HapticFeedback.subtle()
                 parent.onSuggestionApplied()
             }
@@ -275,12 +308,14 @@ struct SpellCheckingTextView: NSViewRepresentable {
 
         private func learnWord(_ word: String) {
             dismissSuggestions()
+            HapticFeedback.light()
             TranslatorSpellHelper.learnWord(word)
             textView?.checkTextInDocument(nil)
         }
 
         private func ignoreWord(_ word: String) {
             dismissSuggestions()
+            HapticFeedback.light()
             guard let textView else { return }
             TranslatorSpellHelper.ignoreWord(word, inSpellDocumentWithTag: textView.spellCheckerDocumentTag)
             textView.checkTextInDocument(nil)
@@ -288,13 +323,49 @@ struct SpellCheckingTextView: NSViewRepresentable {
     }
 }
 
-// MARK: - Custom NSTextView Subclass
+// MARK: - Custom NSTextView Subclass (Exact Click Hit-Testing & Atomic In-Process Auto-Switch Replace)
 
+@MainActor
 final class MacRayTranslatorNSTextView: NSTextView {
+    private static weak var activeInstance: MacRayTranslatorNSTextView?
+
+    static func registerActive(_ instance: MacRayTranslatorNSTextView) {
+        activeInstance = instance
+    }
+
+    /// Performs an atomic, race-free replacement directly inside MacRay's focused `NSTextView`
+    /// when `CGEventTap` auto-switches a word typed inside MacRay itself (eliminates `dможет` artifacts).
+    static func replaceInActiveEditor(deleteUTF16Count: Int, replacement: String) -> Bool {
+        guard let textView = activeInstance,
+              let window = textView.window,
+              window.isVisible,
+              window.firstResponder === textView else {
+            return false
+        }
+        let sel = textView.selectedRange()
+        guard sel.length == 0, deleteUTF16Count > 0, sel.location >= deleteUTF16Count else {
+            return false
+        }
+        let replaceRange = NSRange(location: sel.location - deleteUTF16Count, length: deleteUTF16Count)
+        let currentLength = (textView.string as NSString).length
+        guard NSMaxRange(replaceRange) <= currentLength else { return false }
+
+        if textView.shouldChangeText(in: replaceRange, replacementString: replacement) {
+            textView.textStorage?.replaceCharacters(in: replaceRange, with: replacement)
+            textView.didChangeText()
+            let nextCaret = replaceRange.location + (replacement as NSString).length
+            textView.setSelectedRange(NSRange(location: nextCaret, length: 0))
+            textView.onTextMutatedExternally?(textView.string)
+            return true
+        }
+        return false
+    }
+
     var onSubmitCommandReturn: (() -> Void)?
     var onEscapeWhenBubbleVisible: (() -> Bool)?
     var onTypingWillBegin: (() -> Void)?
-    var onLeftClickFinished: ((Int, Int) -> Void)?
+    var onLeftClickAtIndex: ((Int, Int, NSRange?) -> Void)?
+    var onTextMutatedExternally: ((String) -> Void)?
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -314,13 +385,38 @@ final class MacRayTranslatorNSTextView: NSTextView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        let clickPoint = convert(event.locationInWindow, from: nil)
+        let clickedIndex = characterIndexForInsertion(at: clickPoint)
         super.mouseDown(with: event)
+
         let selection = selectedRange()
-        onLeftClickFinished?(selection.location, selection.length)
+        let effectiveIndex = selection.length == 0 ? clickedIndex : selection.location
+        let underlinedRange = redUnderlineRange(near: effectiveIndex)
+        onLeftClickAtIndex?(effectiveIndex, selection.length, underlinedRange)
+    }
+
+    /// Reads the exact red-underlined `.spellingState` range drawn by macOS's `NSLayoutManager`
+    /// at or immediately before `index`, guaranteeing click-to-suggest works on every red-underlined word.
+    private func redUnderlineRange(near index: Int) -> NSRange? {
+        guard let layoutManager else { return nil }
+        let totalLength = (string as NSString).length
+        guard totalLength > 0 else { return nil }
+
+        let probeIndices = [index, index - 1].filter { $0 >= 0 && $0 < totalLength }
+        for probe in probeIndices {
+            var effective = NSRange(location: NSNotFound, length: 0)
+            if let state = layoutManager.temporaryAttribute(.spellingState, atCharacterIndex: probe, effectiveRange: &effective) as? Int,
+               state != 0,
+               effective.location != NSNotFound,
+               effective.length > 0 {
+                return effective
+            }
+        }
+        return nil
     }
 }
 
-// MARK: - Floating "Suggestions Above Word" Bubble Panel
+// MARK: - Floating Apple Liquid Glass "Suggestions Above Word" Popover
 
 @MainActor
 final class SpellSuggestionBubbleController {
@@ -371,7 +467,6 @@ final class SpellSuggestionBubbleController {
         panel.collectionBehavior = [.transient, .ignoresCycle, .moveToActiveSpace]
         panel.contentView = hostingView
 
-        // Position directly above the clicked misspelled word, clamped to visible screen frame
         let screenFrame = (parentWindow.screen ?? NSScreen.main)?.visibleFrame
             ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let verticalGap: CGFloat = 6
@@ -398,7 +493,6 @@ final class SpellSuggestionBubbleController {
             if let sourceTextView, event.window == sourceTextView.window {
                 let pt = sourceTextView.convert(event.locationInWindow, from: nil)
                 if sourceTextView.bounds.contains(pt) {
-                    // TextView's own mouseDown will either show new suggestions or dismiss
                     return event
                 }
             }
@@ -424,6 +518,7 @@ final class SpellSuggestionBubbleController {
 }
 
 private struct SpellSuggestionBubbleView: View {
+    @Environment(\.colorScheme) private var colorScheme
     let guesses: [String]
     let languageCode: String
     let onSelectGuess: (String) -> Void
@@ -446,6 +541,7 @@ private struct SpellSuggestionBubbleView: View {
     }
 
     var body: some View {
+        let blue = AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
         HStack(alignment: .center, spacing: 4) {
             ForEach(guesses, id: \.self) { guess in
                 Button {
@@ -456,29 +552,34 @@ private struct SpellSuggestionBubbleView: View {
                         .foregroundStyle(hoveredGuess == guess ? Color.white : Color.primary)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: true)
-                        .padding(.horizontal, 9)
+                        .padding(.horizontal, 10)
                         .frame(height: 26)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(hoveredGuess == guess ? Color.accentColor : Color.primary.opacity(0.06))
-                        )
+                        .background {
+                            Capsule()
+                                .fill(
+                                    hoveredGuess == guess
+                                        ? blue
+                                        : (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.045))
+                                )
+                        }
                 }
                 .buttonStyle(.plain)
                 .onHover { hoveredGuess = $0 ? guess : (hoveredGuess == guess ? nil : hoveredGuess) }
             }
 
             Divider()
-                .frame(height: 16)
+                .frame(height: 15)
+                .opacity(0.55)
                 .padding(.horizontal, 2)
 
             Button(action: onLearnWord) {
                 Image(systemName: "plus.circle")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(hoveredAction == "learn" ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(hoveredAction == "learn" ? blue : Color.secondary)
                     .frame(width: 24, height: 24)
                     .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(hoveredAction == "learn" ? Color.accentColor.opacity(0.12) : Color.clear)
+                        Circle()
+                            .fill(hoveredAction == "learn" ? blue.opacity(0.14) : Color.clear)
                     )
             }
             .buttonStyle(.plain)
@@ -491,7 +592,7 @@ private struct SpellSuggestionBubbleView: View {
                     .foregroundStyle(hoveredAction == "ignore" ? Color.primary : Color.secondary)
                     .frame(width: 24, height: 24)
                     .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        Circle()
                             .fill(hoveredAction == "ignore" ? Color.primary.opacity(0.08) : Color.clear)
                     )
             }
@@ -499,15 +600,10 @@ private struct SpellSuggestionBubbleView: View {
             .onHover { hoveredAction = $0 ? "ignore" : (hoveredAction == "ignore" ? nil : hoveredAction) }
             .help(ignoreTooltip)
         }
-        .padding(.horizontal, 7)
+        .padding(.horizontal, 8)
         .padding(.vertical, 5)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(.regularMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color(nsColor: .separatorColor).opacity(0.75), lineWidth: 1)
-                )
-        )
+        .background {
+            AppleFrostedGlassSurface(shape: Capsule(), rimWidth: 0.75)
+        }
     }
 }
