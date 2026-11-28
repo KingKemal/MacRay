@@ -269,6 +269,26 @@ STRINGS = {
         "ru": "При открытии переводчика горячей клавишей автоматически подставляет выделенный текст и возвращает прежнее содержимое буфера обмена.",
         "th": "ดึงข้อความที่เลือกเข้าตัวแปลอัตโนมัติและคืนค่าคลิปบอร์ดเดิม",
     },
+    "setting.translatorSpellCheck.title": {
+        "en": "Underline Misspellings & Suggest Fixes",
+        "ru": "Подчёркивать ошибки и предлагать замены",
+        "th": "ขีดเส้นใต้คำผิดและแนะนำคำแก้ไข",
+    },
+    "setting.translatorSpellCheck.desc": {
+        "en": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries.",
+        "ru": "Подчёркивает опечатки и грамматику в поле ввода переводчика и показывает всплывающие варианты замены над словом по клику. Работает на 100% локально и бесплатно через встроенные словари macOS.",
+        "th": "ขีดเส้นใต้คำสะกดผิดในช่องพิมพ์และแสดงคำแนะนำเมื่อคลิก ทำงานแบบออฟไลน์และฟรี 100% ผ่านพจนานุกรมในตัวของ macOS",
+    },
+    "setting.translatorAutoCorrect.title": {
+        "en": "Auto-Correct Typos",
+        "ru": "Автоисправление опечаток",
+        "th": "แก้คำผิดอัตโนมัติ",
+    },
+    "setting.translatorAutoCorrect.desc": {
+        "en": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps).",
+        "ru": "Автоматически исправляет явные опечатки во время ввода в переводчике с помощью бесплатных встроенных офлайн-словарей macOS (не затрагивает другие приложения).",
+        "th": "แก้ไขคำพิมพ์ผิดที่ชัดเจนโดยอัตโนมัติขณะพิมพ์ในตัวแปลภาษาด้วยพจนานุกรมออฟไลน์ฟรีของ macOS",
+    },
     "setting.historyEnabled.title": {"en": "Translation History", "ru": "История переводов", "th": "ประวัติการแปล"},
     "setting.historyEnabled.desc": {
         "en": "Off by default for maximum minimalism. When enabled, keeps the last 10 translations locally and shows a compact clock button in the translator.",
@@ -295,7 +315,7 @@ STRINGS = {
     },
 
     # Onboarding (2 Steps — Accessibility Only)
-    "onboarding.step1.title": {"en": "Welcome to MacRay v1.3.1", "ru": "Добро пожаловать в MacRay v1.3.1", "th": "ยินดีต้อนรับสู่ MacRay v1.3.1"},
+    "onboarding.step1.title": {"en": "Welcome to MacRay v1.4.0", "ru": "Добро пожаловать в MacRay v1.4.0", "th": "ยินดีต้อนรับสู่ MacRay v1.4.0"},
     "onboarding.step1.subtitle": {
         "en": "100% free, open-source keyboard layout switcher and native Menu Bar two-column translator for Apple Silicon.",
         "ru": "Бесплатный переключатель раскладки и нативный двухколоночный переводчик в строке меню для Apple Silicon без телеметрии.",
@@ -405,4 +425,4 @@ os.makedirs(f"{ROOT}/Sources/MacRayCore/Localization", exist_ok=True)
 with open(f"{ROOT}/Sources/MacRayCore/Localization/LocalizedStringCatalog.swift", "w", encoding="utf-8") as f:
     f.write("\n".join(lines))
 
-print(f"Generated {len(STRINGS)} clean v1.3.1 localization keys across {len(ALL_LANGS)} languages (100% EN/RU/TH).")
+print(f"Generated {len(STRINGS)} clean v1.4.0 localization keys across {len(ALL_LANGS)} languages (100% EN/RU/TH).")

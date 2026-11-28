@@ -41,6 +41,7 @@ CORE_SOURCES = sorted([
     "Sources/MacRayCore/Services/TextTransformEngine.swift",
     "Sources/MacRayCore/Services/TranslationHistoryStore.swift",
     "Sources/MacRayCore/Services/TranslationRouterService.swift",
+    "Sources/MacRayCore/Services/TranslatorSpellHelper.swift",
     "Sources/MacRayCore/Services/UpdateService.swift",
 ])
 
@@ -51,6 +52,7 @@ APP_SOURCES = sorted([
     "Sources/MacRayApp/UI/LiquidGlassComponents.swift",
     "Sources/MacRayApp/UI/MenuBarPopoverView.swift",
     "Sources/MacRayApp/UI/SettingsSectionsViews.swift",
+    "Sources/MacRayApp/UI/SpellCheckingTextView.swift",
     "Sources/MacRayApp/UI/ThemeShellViews.swift",
 ])
 
@@ -440,10 +442,10 @@ for conf_id, name in [(APP_DEBUG, "Debug"), (APP_RELEASE, "Release")]:
     lines.append("\t\t\t\tCODE_SIGN_ENTITLEMENTS = Resources/MacRay.entitlements;")
     lines.append("\t\t\t\tCODE_SIGN_IDENTITY = \"-\";")
     lines.append("\t\t\t\tCOMBINE_HIDPI_IMAGES = YES;")
-    lines.append("\t\t\t\tCURRENT_PROJECT_VERSION = 14;")
+    lines.append("\t\t\t\tCURRENT_PROJECT_VERSION = 15;")
     lines.append("\t\t\t\tINFOPLIST_FILE = Resources/Info.plist;")
     lines.append("\t\t\t\tLD_RUNPATH_SEARCH_PATHS = (\"$(inherited)\", \"@executable_path/../Frameworks\");")
-    lines.append("\t\t\t\tMARKETING_VERSION = 1.3.1;")
+    lines.append("\t\t\t\tMARKETING_VERSION = 1.4.0;")
     lines.append("\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.kingkemal.macray;")
     lines.append("\t\t\t\tPRODUCT_NAME = MacRay;")
     lines.append("\t\t\t\tSTRING_CATALOG_GENERATE_SYMBOLS = NO;")

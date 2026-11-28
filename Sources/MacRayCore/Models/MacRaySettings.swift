@@ -179,6 +179,8 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
     public var translationSourceLanguage: String
     public var translationTargetLanguage: String
     public var translatorAutoGrabSelection: Bool
+    public var translatorSpellCheckEnabled: Bool
+    public var translatorAutoCorrectEnabled: Bool
     public var translationHistoryEnabled: Bool
     public var translationRoutingMode: TranslationRoutingMode
     public var openAIPreset: OpenAICompatiblePreset
@@ -215,6 +217,8 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.translationSourceLanguage = "auto"
         self.translationTargetLanguage = "th"
         self.translatorAutoGrabSelection = true
+        self.translatorSpellCheckEnabled = true
+        self.translatorAutoCorrectEnabled = true
         self.translationHistoryEnabled = false
         self.translationRoutingMode = .auto
         self.openAIPreset = .groq
@@ -254,6 +258,8 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.translationSourceLanguage = try c.decodeIfPresent(String.self, forKey: .translationSourceLanguage) ?? defaults.translationSourceLanguage
         self.translationTargetLanguage = try c.decodeIfPresent(String.self, forKey: .translationTargetLanguage) ?? defaults.translationTargetLanguage
         self.translatorAutoGrabSelection = try c.decodeIfPresent(Bool.self, forKey: .translatorAutoGrabSelection) ?? defaults.translatorAutoGrabSelection
+        self.translatorSpellCheckEnabled = try c.decodeIfPresent(Bool.self, forKey: .translatorSpellCheckEnabled) ?? defaults.translatorSpellCheckEnabled
+        self.translatorAutoCorrectEnabled = try c.decodeIfPresent(Bool.self, forKey: .translatorAutoCorrectEnabled) ?? defaults.translatorAutoCorrectEnabled
         self.translationHistoryEnabled = try c.decodeIfPresent(Bool.self, forKey: .translationHistoryEnabled) ?? defaults.translationHistoryEnabled
         self.translationRoutingMode = try c.decodeIfPresent(TranslationRoutingMode.self, forKey: .translationRoutingMode) ?? defaults.translationRoutingMode
         let decodedPreset = try c.decodeIfPresent(OpenAICompatiblePreset.self, forKey: .openAIPreset) ?? defaults.openAIPreset

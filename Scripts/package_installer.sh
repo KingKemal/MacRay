@@ -34,7 +34,7 @@ cp -R "$INSTALLER_DIR/MacRay.app" "$DMG_STAGE/MacRay.app"
 ln -s /Applications "$DMG_STAGE/Applications"
 
 hdiutil create \
-    -volname "MacRay 1.3.1 Installer" \
+    -volname "MacRay 1.4.0 Installer" \
     -srcfolder "$DMG_STAGE" \
     -ov \
     -format UDZO \
@@ -43,7 +43,7 @@ hdiutil create \
 xattr -cr "$INSTALLER_DIR/MacRay.dmg"
 
 cat <<'EOF' > "$INSTALLER_DIR/Установка_MacRay.txt"
-MacRay v1.3.1 — Установка и первый запуск (Apple Silicon, macOS 26/27+)
+MacRay v1.4.0 — Установка и первый запуск (Apple Silicon, macOS 26/27+)
 =======================================================================
 
 1. УСТАНОВКА
@@ -52,7 +52,7 @@ MacRay v1.3.1 — Установка и первый запуск (Apple Silicon
    - Запустите MacRay из папки «Программы» — иконка появится в строке меню (Menu Bar).
 
 2. ЕДИНСТВЕННОЕ РАЗРЕШЕНИЕ (выдаётся один раз)
-   MacRay v1.3.1 не использует микрофон и камеру — требуется ТОЛЬКО «Универсальный доступ»:
+   MacRay v1.4.0 не использует микрофон и камеру — требуется ТОЛЬКО «Универсальный доступ»:
    - Системные настройки → Конфиденциальность и безопасность → Универсальный доступ → включите MacRay.
    - Если ранее в списке была старая версия MacRay — удалите её кнопкой «−» и добавьте новый MacRay.app.
 
@@ -61,7 +61,9 @@ MacRay v1.3.1 — Установка и первый запуск (Apple Silicon
    - ⌥ + Space (Option + Пробел): исправить последнее слово или выделение (повторное нажатие отменяет).
    - ⌥ + T (Option + T): открыть двухколоночный переводчик под иконкой в строке меню.
 
-4. ПЕРЕВОДЧИК, AI-ПРОВАЙДЕРЫ, ОБНОВЛЕНИЯ И ДИАГНОСТИКА
+4. ПЕРЕВОДЧИК, ОФЛАЙН-ОРФОГРАФИЯ, AI-ПРОВАЙДЕРЫ И ДИАГНОСТИКА
+   - Встроенная 100% бесплатная офлайн-проверка орфографии macOS в поле ввода переводчика:
+     подчёркивает ошибки, исправляет опечатки и показывает всплывающие варианты замены прямо над словом по левому клику (плюс «Запомнить» и «Пропустить»).
    - По умолчанию работает 100% бесплатный офлайн Apple Translation (`Apple Offline`).
    - В Настройках (⚙ в правом нижнем углу переводчика) → «Переводчик» можно опционально подключить:
      * Бесплатные OpenAI-совместимые провайдеры без банковской карты: Groq (`openai/gpt-oss-120b`), OpenRouter (`openrouter/free`), Local Ollama (`http://localhost:11434/v1`, `gemma3`) или Custom endpoint;
@@ -74,7 +76,7 @@ MacRay v1.3.1 — Установка и первый запуск (Apple Silicon
    - Обратная связь: kulievelnur1986@gmail.com.
 EOF
 
-echo "=== Installer Summary (v1.3.1) ==="
+echo "=== Installer Summary (v1.4.0) ==="
 echo "Signing Identity: $SIGN_IDENTITY"
 ls -lh "$INSTALLER_DIR"
 du -sh "$INSTALLER_DIR/MacRay.app" "$INSTALLER_DIR/MacRay.dmg"

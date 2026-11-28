@@ -509,6 +509,24 @@ struct TranslatorAndAISection: View {
             Divider()
 
             DescribedToggle(
+                title: state.t("setting.translatorSpellCheck.title"),
+                description: state.t("setting.translatorSpellCheck.desc"),
+                isOn: $state.settings.translatorSpellCheckEnabled
+            )
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.translatorAutoCorrect.title"),
+                description: state.t("setting.translatorAutoCorrect.desc"),
+                isOn: $state.settings.translatorAutoCorrectEnabled
+            )
+            .disabled(!state.settings.translatorSpellCheckEnabled)
+            .opacity(state.settings.translatorSpellCheckEnabled ? 1.0 : 0.55)
+
+            Divider()
+
+            DescribedToggle(
                 title: state.t("setting.historyEnabled.title"),
                 description: state.t("setting.historyEnabled.desc"),
                 isOn: $state.settings.translationHistoryEnabled

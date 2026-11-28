@@ -436,15 +436,20 @@ public struct MenuBarPopoverView: View {
     private var leftInputTextArea: some View {
         ZStack(alignment: .topTrailing) {
             ZStack(alignment: .topLeading) {
-                TextEditor(text: $state.translatorSourceText)
-                    .font(.system(size: 15.5))
-                    .lineSpacing(4)
-                    .scrollContentBackground(.hidden)
-                    .padding(.top, 14)
-                    .padding(.leading, 14)
-                    .padding(.trailing, 42)
-                    .padding(.bottom, 10)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                SpellCheckingTextView(
+                    text: $state.translatorSourceText,
+                    spellCheckEnabled: state.settings.translatorSpellCheckEnabled,
+                    autoCorrectEnabled: state.settings.translatorAutoCorrectEnabled,
+                    languageCode: state.localizer.languageCode,
+                    onSubmit: {
+                        state.triggerPopoverTranslation()
+                    },
+                    onSuggestionApplied: {
+                        state.triggerPopoverTranslation()
+                    }
+                )
+                .padding(.trailing, 30)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if state.translatorSourceText.isEmpty {
                     Text(state.t("translator.placeholder"))
@@ -452,7 +457,7 @@ public struct MenuBarPopoverView: View {
                         .foregroundStyle(.tertiary)
                         .padding(.top, 14)
                         .padding(.leading, 19)
-                        .padding(.trailing, 42)
+                        .padding(.trailing, 44)
                         .allowsHitTesting(false)
                 }
             }

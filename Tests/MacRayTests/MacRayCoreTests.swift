@@ -1,3 +1,4 @@
+import AppKit
 import Carbon
 import Foundation
 import MacRayCore
@@ -451,15 +452,71 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v1.3.1, 1.4, 1.10, and v1.3.0 accurately")
+    @Test("SemanticVersion compares v1.4.0, 1.5, 1.10, and v1.3.1 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "1.3.1")
-        #expect(AppUpdateConfig.currentBuild == "14")
-        #expect(SemanticVersion("1.3.1") < SemanticVersion("1.4"))
-        #expect(SemanticVersion("1.3.1") < SemanticVersion("1.10"))
-        #expect(SemanticVersion("v1.3") == SemanticVersion("1.3.0"))
-        #expect(!(SemanticVersion("1.3") < SemanticVersion("v1.3.0")))
+        #expect(AppUpdateConfig.currentVersion == "1.4.0")
+        #expect(AppUpdateConfig.currentBuild == "15")
+        #expect(SemanticVersion("1.3.1") < SemanticVersion("1.4.0"))
+        #expect(SemanticVersion("1.4.0") < SemanticVersion("1.5"))
+        #expect(SemanticVersion("1.4.0") < SemanticVersion("1.10"))
+        #expect(SemanticVersion("v1.4") == SemanticVersion("1.4.0"))
+        #expect(!(SemanticVersion("1.4") < SemanticVersion("v1.4.0")))
         #expect(SemanticVersion("1.3.0") < SemanticVersion("1.3.1"))
+    }
+
+    @Test("TranslatorSpellHelper finds word ranges, applies UTF-16 replacements, checks macOS NSSpellChecker, and persists settings")
+    @MainActor
+    func translatorNativeSpellCheckAndPersistence() throws {
+        // 1. Word range boundary detection (Cyrillic, Latin, end-of-word edge, spaces)
+        let sample = "Привет helo мир"
+        let r1 = TranslatorSpellHelper.wordRange(at: 8, in: sample)
+        #expect(r1 == NSRange(location: 7, length: 4))
+        // Clicking right at the trailing edge of "helo" still resolves "helo"
+        let rEdge = TranslatorSpellHelper.wordRange(at: 11, in: sample)
+        #expect(rEdge == NSRange(location: 7, length: 4))
+        let rRu = TranslatorSpellHelper.wordRange(at: 2, in: sample)
+        #expect(rRu == NSRange(location: 0, length: 6))
+
+        // 2. Exact UTF-16 replacement calculation + bounds safety
+        if let r1 {
+            #expect(TranslatorSpellHelper.applyReplacement("hello", in: sample, range: r1) == "Привет hello мир")
+        }
+        #expect(TranslatorSpellHelper.applyReplacement("x", in: sample, range: NSRange(location: 99, length: 2)) == nil)
+
+        // 3. Live offline macOS NSSpellChecker detection & suggestions
+        let tag = NSSpellChecker.uniqueSpellDocumentTag()
+        defer { NSSpellChecker.shared.closeSpellDocument(withTag: tag) }
+        let misspelledSentence = "This is a definitley broken word"
+        let typoOffset = (misspelledSentence as NSString).range(of: "definitley").location + 3
+        let match = TranslatorSpellHelper.inspectMisspelledWord(at: typoOffset, in: misspelledSentence, spellDocumentTag: tag, maxSuggestions: 5)
+        #expect(match != nil)
+        #expect(match?.word == "definitley")
+        #expect(match?.guesses.isEmpty == false)
+        #expect((match?.guesses.count ?? 0) <= 5)
+        if let match {
+            #expect(TranslatorSpellHelper.applyReplacement("definitely", in: misspelledSentence, range: match.range) == "This is a definitely broken word")
+        }
+
+        let cleanMatch = TranslatorSpellHelper.inspectMisspelledWord(at: 2, in: "Hello world", spellDocumentTag: tag)
+        #expect(cleanMatch == nil)
+
+        // 4. Settings defaults & persistence round-trip for spellcheck & autocorrect toggles
+        let defaults = MacRaySettings()
+        #expect(defaults.translatorSpellCheckEnabled == true)
+        #expect(defaults.translatorAutoCorrectEnabled == true)
+
+        var custom = MacRaySettings()
+        custom.translatorSpellCheckEnabled = false
+        custom.translatorAutoCorrectEnabled = false
+        let encoded = try JSONEncoder().encode(custom)
+        let decoded = try JSONDecoder().decode(MacRaySettings.self, from: encoded)
+        #expect(decoded.translatorSpellCheckEnabled == false)
+        #expect(decoded.translatorAutoCorrectEnabled == false)
+
+        // Backward-compatibility: legacy settings JSON without the new keys defaults both to true
+        let legacyDecoded = try JSONDecoder().decode(MacRaySettings.self, from: Data("{}".utf8))
+        #expect(legacyDecoded.translatorSpellCheckEnabled == true)
+        #expect(legacyDecoded.translatorAutoCorrectEnabled == true)
     }
 
     @Test("UpdateService parses GitHub Release JSON, handles newer versions, and handles empty release payloads safely")

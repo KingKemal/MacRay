@@ -4351,97 +4351,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добро пожаловать в MacRay v1.3.1"
+            "value": "Добро пожаловать в MacRay v1.4.0"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ยินดีต้อนรับสู่ MacRay v1.3.1"
+            "value": "ยินดีต้อนรับสู่ MacRay v1.4.0"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3.1"
+            "value": "Welcome to MacRay v1.4.0"
           }
         }
       }
@@ -10910,6 +10910,208 @@
         }
       }
     },
+    "setting.translatorAutoCorrect.desc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматически исправляет явные опечатки во время ввода в переводчике с помощью бесплатных встроенных офлайн-словарей macOS (не затрагивает другие приложения)."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แก้ไขคำพิมพ์ผิดที่ชัดเจนโดยอัตโนมัติขณะพิมพ์ในตัวแปลภาษาด้วยพจนานุกรมออฟไลน์ฟรีของ macOS"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatically corrects obvious typos as you type inside the translator using free built-in macOS offline dictionaries (never affects other apps)."
+          }
+        }
+      }
+    },
+    "setting.translatorAutoCorrect.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоисправление опечаток"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แก้คำผิดอัตโนมัติ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Auto-Correct Typos"
+          }
+        }
+      }
+    },
     "setting.translatorAutoGrab.desc": {
       "extractionState": "manual",
       "localizations": {
@@ -11108,6 +11310,208 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Auto-Grab Selected Text on Option + T"
+          }
+        }
+      }
+    },
+    "setting.translatorSpellCheck.desc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подчёркивает опечатки и грамматику в поле ввода переводчика и показывает всплывающие варианты замены над словом по клику. Работает на 100% локально и бесплатно через встроенные словари macOS."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ขีดเส้นใต้คำสะกดผิดในช่องพิมพ์และแสดงคำแนะนำเมื่อคลิก ทำงานแบบออฟไลน์และฟรี 100% ผ่านพจนานุกรมในตัวของ macOS"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Highlights spelling and grammar errors in the translator input and opens clickable suggestions above any clicked word. Runs 100% locally and free via built-in macOS dictionaries."
+          }
+        }
+      }
+    },
+    "setting.translatorSpellCheck.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подчёркивать ошибки и предлагать замены"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ขีดเส้นใต้คำผิดและแนะนำคำแก้ไข"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Underline Misspellings & Suggest Fixes"
           }
         }
       }

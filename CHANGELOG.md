@@ -2,6 +2,15 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [1.4.0] — 2026-11-28
+
+### Added
+- **Native Offline Spellcheck & Click-to-Suggest Popover in Translator (100% Free Apple `NSSpellChecker`)**:
+  - Replaced SwiftUI `TextEditor` in the translator input pane with a native AppKit `NSTextView` (`SpellCheckingTextView.swift`) featuring continuous spellchecking, grammar checking, optional auto-correction, `NSSpellChecker.shared.automaticallyIdentifiesLanguages = true` (seamlessly supporting Russian, English, etc.), smart-quote/dash suppression for clean translations, `⌘↩` submit shortcut, and full right-click spelling context menu.
+  - Added an interactive floating **Suggestions Bubble** (`SpellSuggestionBubbleController`) that appears directly above any left-clicked misspelled word (`textView.firstRect(forCharacterRange:)`), showing up to 5 clickable replacement pills plus **Learn Word** (`NSSpellChecker.shared.learnWord`) and **Ignore Word** (`NSSpellChecker.shared.ignoreWord`) actions with full macOS Undo support and immediate translation refresh.
+  - Added two toggles in **Настройки → Переводчик** (both enabled by default): **«Подчёркивать ошибки и предлагать замены»** (`translatorSpellCheckEnabled`) and **«Автоисправление опечаток»** (`translatorAutoCorrectEnabled`).
+  - Added `TranslatorSpellHelper` and comprehensive unit tests in `MacRayTests` covering word-range detection, UTF-16 replacement bounds, live `NSSpellChecker` suggestions, and settings persistence.
+
 ## [1.3.1] — 2026-11-28
 
 ### Changed
