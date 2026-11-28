@@ -2,6 +2,22 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [1.3.1] — 2026-11-28
+
+### Fixed
+- **Gemini API `-1011` (`NSURLErrorBadServerResponse`) & `AQ.` Keys Support**:
+  - Added full support for both classic Google AI Studio keys (`AIza…`) via `generativelanguage.googleapis.com` (`x-goog-api-key` header) AND new Google AI Studio / Vertex AI Express keys (`AQ.…`) via `aiplatform.googleapis.com/v1/publishers/google/models/<model>:generateContent` with explicit `"role": "user"` payload compliance and automatic cross-endpoint fallback on `400/401/403`.
+  - Added automatic Gemini model fallback chain (`gemini-2.5-flash` → `gemini-2.5-flash-lite` → `gemini-2.0-flash`) on `404` / `429`.
+  - Replaced opaque `-1011` errors with structured `TranslationProviderError` parsing exact `HTTP <code>: <server message>` (with strict redaction for `AIza…`, `AQ.…`, `gsk_…`, `sk-…`, and `Bearer` tokens) and logging cleanly to `~/Library/Logs/MacRay/macray.log`.
+  - Automatically trims whitespace, newlines, and zero-width characters from saved/loaded API keys.
+- **UI Refinements**:
+  - Moved the circular **`⇄`** swap button (`32×32`) out of the top header and vertically centered it directly on the vertical divider between the source and output text areas, with generous inner padding so text never overlaps it.
+  - Fixed bottom-right button truncation (`Копир…`, `Встав…`): full labels **`Копировать`** and **`Вставить`** now render completely on a single line even at minimum window width (`700pt`).
+
+### Added
+- **Live "Проверить ключ" (`Test Key`) Buttons**: Inline test probe (`"Hello"` → `"Привет"`) in Settings for both Gemini and OpenAI-compatible providers showing green `✓ Ключ работает (<model>)` or exact red HTTP diagnostic hints (`401`, `403`, `404`, `429`).
+- **Clear Fallback Hint on Output Badge**: When an AI provider falls back to Apple Offline, the output badge shows a compact hint (e.g., `Apple Offline · Gemini HTTP 403`) with tooltip details.
+
 ## [1.3.0] — 2026-11-28
 
 ### Added

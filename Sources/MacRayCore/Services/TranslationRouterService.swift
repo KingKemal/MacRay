@@ -40,25 +40,23 @@ public struct TranslationRequestConfig: Equatable, Sendable {
         openAIAPIKey: String? = nil
     ) {
         self.routingMode = routingMode
-        self.geminiAPIKey = geminiAPIKey
+        self.geminiAPIKey = geminiAPIKey.map(KeychainStore.sanitizeKey)
         self.openAIPreset = openAIPreset
-        self.openAIBaseURL = openAIBaseURL
-        self.openAIModel = openAIModel
-        self.openAIAPIKey = openAIAPIKey
+        self.openAIBaseURL = openAIBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.openAIModel = openAIModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.openAIAPIKey = openAIAPIKey.map(KeychainStore.sanitizeKey)
     }
 
     public var hasGeminiKey: Bool {
-        !(geminiAPIKey?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        !(geminiAPIKey?.isEmpty ?? true)
     }
 
     public var hasOpenAIKey: Bool {
-        !(openAIAPIKey?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        !(openAIAPIKey?.isEmpty ?? true)
     }
 
     public var canAttemptOpenAIProvider: Bool {
-        let baseOK = !openAIBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let modelOK = !openAIModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        guard baseOK && modelOK else { return false }
+        guard !openAIBaseURL.isEmpty && !openAIModel.isEmpty else { return false }
         return openAIPreset.requiresAPIKey ? hasOpenAIKey : true
     }
 }
@@ -70,6 +68,7 @@ public struct TranslationRouteResult: Equatable, Sendable {
     public let source: TranslationEngineSource
     public let fellBackToAppleOffline: Bool
     public let fallbackReason: String?
+    public let fallbackShortHint: String?
     public let statusMessage: String?
 
     public init(
@@ -79,6 +78,7 @@ public struct TranslationRouteResult: Equatable, Sendable {
         source: TranslationEngineSource,
         fellBackToAppleOffline: Bool = false,
         fallbackReason: String? = nil,
+        fallbackShortHint: String? = nil,
         statusMessage: String? = nil
     ) {
         self.translatedText = translatedText
@@ -87,6 +87,7 @@ public struct TranslationRouteResult: Equatable, Sendable {
         self.source = source
         self.fellBackToAppleOffline = fellBackToAppleOffline
         self.fallbackReason = fallbackReason
+        self.fallbackShortHint = fallbackShortHint
         self.statusMessage = statusMessage
     }
 }
@@ -134,9 +135,9 @@ public struct SystemNativeTranslationBackend: NativeTranslationBackend {
 
 /// Unified multi-provider translation router supporting:
 /// - Apple Offline Translation (default, 100% free & local)
-/// - Google Gemini API (`gemini-2.5-flash`)
+/// - Google Gemini API (`AIza...` Developer API & `AQ....` Vertex AI Express + model fallback chain)
 /// - OpenAI-compatible AI providers (Groq, OpenRouter, Local Ollama, Custom)
-/// with automatic silent fallback to Apple Offline whenever an AI provider is unavailable.
+/// with automatic silent fallback to Apple Offline and structured HTTP error hints.
 public actor TranslationRouterService {
     private let nativeBackend: any NativeTranslationBackend
     private let geminiClient: any GeminiHTTPClient
@@ -180,6 +181,48 @@ public actor TranslationRouterService {
         return await nativeBackend.languagePairStatus(sourceCode: resolvedSource, targetCode: targetCode)
     }
 
+    /// Live probe for the "Test Key" button in Settings (Gemini).
+    public func testGeminiKey(_ rawKey: String) async -> Result<GeminiTranslationResponse, TranslationProviderError> {
+        let cleanKey = KeychainStore.sanitizeKey(rawKey)
+        do {
+            let response = try await geminiClient.translateDetailed(
+                text: "Hello",
+                sourceLanguage: "en",
+                targetLanguage: "ru",
+                apiKey: cleanKey
+            )
+            return .success(response)
+        } catch let providerErr as TranslationProviderError {
+            return .failure(providerErr)
+        } catch {
+            return .failure(TranslationProviderError(providerName: "Gemini", serverMessage: error.localizedDescription))
+        }
+    }
+
+    /// Live probe for the "Test Key" button in Settings (OpenAI-compatible providers).
+    public func testOpenAIProvider(
+        preset: OpenAICompatiblePreset,
+        baseURL: String,
+        model: String,
+        apiKey: String?
+    ) async -> Result<String, TranslationProviderError> {
+        do {
+            let output = try await openAIClient.translate(
+                text: "Hello",
+                sourceLanguage: "en",
+                targetLanguage: "ru",
+                baseURL: baseURL,
+                model: model,
+                apiKey: apiKey.map(KeychainStore.sanitizeKey)
+            )
+            return .success(output)
+        } catch let providerErr as TranslationProviderError {
+            return .failure(providerErr)
+        } catch {
+            return .failure(TranslationProviderError(providerName: preset.displayName, serverMessage: error.localizedDescription, modelName: model))
+        }
+    }
+
     /// Attempts configured AI providers according to `config.routingMode`.
     /// Returns `nil` when Apple Offline should be used (either by choice or after fallback).
     public func tryAIProviders(
@@ -187,17 +230,17 @@ public actor TranslationRouterService {
         sourceCode: String,
         targetCode: String,
         config: TranslationRequestConfig
-    ) async -> (result: TranslationRouteResult?, fallbackReason: String?) {
+    ) async -> (result: TranslationRouteResult?, fallbackReason: String?, fallbackShortHint: String?) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return (nil, nil) }
+        guard !trimmed.isEmpty else { return (nil, nil, nil) }
 
         switch config.routingMode {
         case .appleOfflineOnly:
-            return (nil, nil)
+            return (nil, nil, nil)
 
         case .geminiAPI:
             guard config.hasGeminiKey, let key = config.geminiAPIKey else {
-                return (nil, "Gemini API key not configured")
+                return (nil, "Gemini API key not configured", "Gemini no key")
             }
             do {
                 let out = try await geminiClient.translate(
@@ -214,17 +257,20 @@ public actor TranslationRouterService {
                             targetLanguageCode: targetCode,
                             source: .geminiAI
                         ),
+                        nil,
                         nil
                     )
                 }
-                return (nil, "Gemini returned empty response")
+                return (nil, "Gemini returned empty response", "Gemini empty")
+            } catch let providerErr as TranslationProviderError {
+                return (nil, "\(providerErr.shortCodeLabel): \(providerErr.serverMessage)", providerErr.shortCodeLabel)
             } catch {
-                return (nil, "Gemini error: \(error.localizedDescription)")
+                return (nil, "Gemini error: \(ErrorLogService.redactSensitiveTokens(error.localizedDescription))", "Gemini offline")
             }
 
         case .openAICompatible:
             guard config.canAttemptOpenAIProvider else {
-                return (nil, "\(config.openAIPreset.displayName) provider not configured")
+                return (nil, "\(config.openAIPreset.displayName) provider not configured", "\(config.openAIPreset.displayName) no key")
             }
             do {
                 let out = try await openAIClient.translate(
@@ -243,16 +289,20 @@ public actor TranslationRouterService {
                             targetLanguageCode: targetCode,
                             source: .openAICompatible(config.openAIPreset)
                         ),
+                        nil,
                         nil
                     )
                 }
-                return (nil, "\(config.openAIPreset.displayName) returned empty response")
+                return (nil, "\(config.openAIPreset.displayName) returned empty response", "\(config.openAIPreset.displayName) empty")
+            } catch let providerErr as TranslationProviderError {
+                return (nil, "\(providerErr.shortCodeLabel): \(providerErr.serverMessage)", providerErr.shortCodeLabel)
             } catch {
-                return (nil, "\(config.openAIPreset.displayName) error: \(error.localizedDescription)")
+                return (nil, "\(config.openAIPreset.displayName) error: \(ErrorLogService.redactSensitiveTokens(error.localizedDescription))", "\(config.openAIPreset.displayName) offline")
             }
 
         case .auto:
             var reasons: [String] = []
+            var firstShortHint: String?
             if config.hasGeminiKey, let key = config.geminiAPIKey {
                 do {
                     let out = try await geminiClient.translate(
@@ -269,16 +319,21 @@ public actor TranslationRouterService {
                                 targetLanguageCode: targetCode,
                                 source: .geminiAI
                             ),
+                            nil,
                             nil
                         )
                     }
                     reasons.append("Gemini returned empty response")
+                    firstShortHint = firstShortHint ?? "Gemini empty"
+                } catch let providerErr as TranslationProviderError {
+                    reasons.append("\(providerErr.shortCodeLabel): \(providerErr.serverMessage)")
+                    firstShortHint = firstShortHint ?? providerErr.shortCodeLabel
                 } catch {
-                    reasons.append("Gemini unavailable: \(error.localizedDescription)")
+                    reasons.append("Gemini unavailable: \(ErrorLogService.redactSensitiveTokens(error.localizedDescription))")
+                    firstShortHint = firstShortHint ?? "Gemini offline"
                 }
             }
 
-            // In Auto mode, try OpenAI-compatible provider if user saved an API key in Keychain.
             if config.hasOpenAIKey && config.canAttemptOpenAIProvider {
                 do {
                     let out = try await openAIClient.translate(
@@ -297,16 +352,22 @@ public actor TranslationRouterService {
                                 targetLanguageCode: targetCode,
                                 source: .openAICompatible(config.openAIPreset)
                             ),
+                            nil,
                             nil
                         )
                     }
                     reasons.append("\(config.openAIPreset.displayName) returned empty response")
+                    firstShortHint = firstShortHint ?? "\(config.openAIPreset.displayName) empty"
+                } catch let providerErr as TranslationProviderError {
+                    reasons.append("\(providerErr.shortCodeLabel): \(providerErr.serverMessage)")
+                    firstShortHint = firstShortHint ?? providerErr.shortCodeLabel
                 } catch {
-                    reasons.append("\(config.openAIPreset.displayName) unavailable: \(error.localizedDescription)")
+                    reasons.append("\(config.openAIPreset.displayName) unavailable: \(ErrorLogService.redactSensitiveTokens(error.localizedDescription))")
+                    firstShortHint = firstShortHint ?? "\(config.openAIPreset.displayName) offline"
                 }
             }
 
-            return (nil, reasons.isEmpty ? nil : reasons.joined(separator: "; "))
+            return (nil, reasons.isEmpty ? nil : reasons.joined(separator: "; "), firstShortHint)
         }
     }
 
@@ -340,7 +401,7 @@ public actor TranslationRouterService {
             )
         }
 
-        let (aiResult, fallbackReason) = await tryAIProviders(
+        let (aiResult, fallbackReason, fallbackShortHint) = await tryAIProviders(
             trimmed,
             sourceCode: resolvedSource,
             targetCode: targetCode,
@@ -364,7 +425,8 @@ public actor TranslationRouterService {
                     targetLanguageCode: targetCode,
                     source: .appleOffline,
                     fellBackToAppleOffline: fallbackReason != nil,
-                    fallbackReason: fallbackReason
+                    fallbackReason: fallbackReason,
+                    fallbackShortHint: fallbackShortHint
                 )
             } catch {
                 return TranslationRouteResult(
@@ -374,6 +436,7 @@ public actor TranslationRouterService {
                     source: .appleOffline,
                     fellBackToAppleOffline: fallbackReason != nil,
                     fallbackReason: fallbackReason,
+                    fallbackShortHint: fallbackShortHint,
                     statusMessage: error.localizedDescription
                 )
             }
@@ -390,6 +453,7 @@ public actor TranslationRouterService {
             source: .appleOffline,
             fellBackToAppleOffline: fallbackReason != nil,
             fallbackReason: fallbackReason,
+            fallbackShortHint: fallbackShortHint,
             statusMessage: guidance
         )
     }

@@ -55,9 +55,21 @@ struct MockNativeTranslator: NativeTranslationBackend {
 
 struct MockGeminiClient: GeminiHTTPClient {
     let result: Result<String, Error>
+    let modelUsed: String
 
-    func translate(text: String, sourceLanguage: String, targetLanguage: String, apiKey: String) async throws -> String {
-        try result.get()
+    init(result: Result<String, Error>, modelUsed: String = "gemini-2.5-flash") {
+        self.result = result
+        self.modelUsed = modelUsed
+    }
+
+    func translateDetailed(
+        text: String,
+        sourceLanguage: String,
+        targetLanguage: String,
+        apiKey: String
+    ) async throws -> GeminiTranslationResponse {
+        let output = try result.get()
+        return GeminiTranslationResponse(text: output, modelUsed: modelUsed)
     }
 }
 
@@ -330,6 +342,75 @@ struct TranslatorRoutingTests {
         #expect(result.translatedText.isEmpty)
         #expect(result.statusMessage == "NEEDS_SYSTEM_PACK_DOWNLOAD")
     }
+
+    @Test("Sanitizes API keys, routes AIza vs AQ. Vertex Express keys, parses HTTP errors, and propagates fallback hints")
+    func geminiV131KeyRoutingErrorsAndTestProbe() async {
+        // 1. Key sanitization strips spaces, newlines, BOM, and zero-width spaces
+        #expect(KeychainStore.sanitizeKey(" \u{FEFF}AQ.Ab8RN6TestKey123\u{200B}\n ") == "AQ.Ab8RN6TestKey123")
+        #expect(KeychainStore.sanitizeKey("  AIzaSyDemo123\t\n") == "AIzaSyDemo123")
+
+        // 2. Classic AIza vs Vertex AI Express AQ. endpoint routing
+        #expect(GeminiTranslationService.isVertexExpressKey("AQ.Ab8RN6DemoKey") == true)
+        #expect(GeminiTranslationService.isVertexExpressKey("AIzaSyDemoKey") == false)
+        #expect(GeminiTranslationService.fallbackModels == ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"])
+
+        let aqEndpoints = GeminiTranslationService.buildCandidateEndpoints(forKey: "AQ.Ab8RN6DemoKey", model: "gemini-2.5-flash")
+        #expect(aqEndpoints.count == 2)
+        #expect(aqEndpoints[0].url.host == "aiplatform.googleapis.com")
+        #expect(aqEndpoints[0].url.path.contains("/publishers/google/models/gemini-2.5-flash:generateContent"))
+        #expect(aqEndpoints[1].url.host == "generativelanguage.googleapis.com")
+
+        let aizaEndpoints = GeminiTranslationService.buildCandidateEndpoints(forKey: "AIzaSyDemoKey", model: "gemini-2.5-flash")
+        #expect(aizaEndpoints.count == 2)
+        #expect(aizaEndpoints[0].url.host == "generativelanguage.googleapis.com")
+        #expect(aizaEndpoints[0].sendHeaderKey == true)
+        #expect(aizaEndpoints[1].url.host == "aiplatform.googleapis.com")
+
+        // 3. Server JSON error parsing (object + array) and secret redaction
+        let objErrJSON = #"{"error":{"code":403,"message":"API key AIzaSySecretKey1234567890abcd is restricted in this region"}}"#
+        let parsedObj = TranslationProviderError.parseServerErrorMessage(from: Data(objErrJSON.utf8), statusCode: 403)
+        #expect(!parsedObj.contains("AIzaSySecretKey1234567890abcd"))
+        #expect(parsedObj.contains("[REDACTED"))
+
+        let arrErrJSON = #"[{"error":{"code":401,"message":"Invalid token AQ.Ab8RN6SecretToken9999999999"}}]"#
+        let parsedArr = TranslationProviderError.parseServerErrorMessage(from: Data(arrErrJSON.utf8), statusCode: 401)
+        #expect(!parsedArr.contains("AQ.Ab8RN6SecretToken9999999999"))
+        #expect(parsedArr.contains("[REDACTED"))
+
+        // 4. Propagates compact fallbackShortHint (e.g. "Gemini HTTP 403") and supports live testGeminiKey probe
+        let err403 = TranslationProviderError(providerName: "Gemini", statusCode: 403, serverMessage: "Region blocked")
+        let failingRouter = TranslationRouterService(
+            nativeBackend: MockNativeTranslator(status: .installed, output: "สวัสดี"),
+            geminiClient: MockGeminiClient(result: .failure(err403)),
+            openAIClient: MockOpenAIClient(result: .failure(URLError(.badURL)))
+        )
+        let cfg = TranslationRequestConfig(routingMode: .auto, geminiAPIKey: "AQ.Ab8RN6DemoKey")
+        let fallbackRes = await failingRouter.translate("Привет", sourceCode: "ru", targetCode: "th", config: cfg)
+        #expect(fallbackRes.source == .appleOffline)
+        #expect(fallbackRes.fellBackToAppleOffline == true)
+        #expect(fallbackRes.fallbackShortHint == "Gemini HTTP 403")
+
+        let probeFailure = await failingRouter.testGeminiKey("AQ.Ab8RN6DemoKey")
+        if case let .failure(err) = probeFailure {
+            #expect(err.statusCode == 403)
+            #expect(err.localizedDiagnosticHint(languageCode: "ru").contains("403"))
+        } else {
+            Issue.record("Expected .failure from testGeminiKey")
+        }
+
+        let workingRouter = TranslationRouterService(
+            nativeBackend: MockNativeTranslator(status: .installed, output: ""),
+            geminiClient: MockGeminiClient(result: .success("Привет"), modelUsed: "gemini-2.5-flash-lite"),
+            openAIClient: MockOpenAIClient(result: .success("Привет"))
+        )
+        let probeSuccess = await workingRouter.testGeminiKey("  AQ.Ab8RN6ValidKey \n")
+        if case let .success(resp) = probeSuccess {
+            #expect(resp.text == "Привет")
+            #expect(resp.modelUsed == "gemini-2.5-flash-lite")
+        } else {
+            Issue.record("Expected .success from testGeminiKey")
+        }
+    }
 }
 
 // MARK: - 5. Auto-Update, History Toggle, Error Log, Donation & Localization
@@ -353,12 +434,12 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v1.3, 1.4, 1.10, and v1.3.0 accurately")
+    @Test("SemanticVersion compares v1.3.1, 1.4, 1.10, and v1.3.0 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "1.3")
-        #expect(AppUpdateConfig.currentBuild == "13")
-        #expect(SemanticVersion("1.3") < SemanticVersion("1.4"))
-        #expect(SemanticVersion("1.3") < SemanticVersion("1.10"))
+        #expect(AppUpdateConfig.currentVersion == "1.3.1")
+        #expect(AppUpdateConfig.currentBuild == "14")
+        #expect(SemanticVersion("1.3.1") < SemanticVersion("1.4"))
+        #expect(SemanticVersion("1.3.1") < SemanticVersion("1.10"))
         #expect(SemanticVersion("v1.3") == SemanticVersion("1.3.0"))
         #expect(!(SemanticVersion("1.3") < SemanticVersion("v1.3.0")))
         #expect(SemanticVersion("1.3.0") < SemanticVersion("1.3.1"))

@@ -27,7 +27,7 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
         let trimmedBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedBase.isEmpty, !trimmedModel.isEmpty else {
-            throw URLError(.badURL)
+            throw TranslationProviderError(providerName: "OpenAI", statusCode: 400, serverMessage: "Base URL or model is empty")
         }
 
         let endpointString: String
@@ -40,13 +40,21 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
         }
 
         guard let url = URL(string: endpointString) else {
-            throw URLError(.badURL)
+            throw TranslationProviderError(providerName: "OpenAI", statusCode: 400, serverMessage: "Invalid endpoint URL")
         }
+
+        let providerLabel: String = {
+            let host = url.host?.lowercased() ?? ""
+            if host.contains("groq.com") { return "Groq" }
+            if host.contains("openrouter.ai") { return "OpenRouter" }
+            if host == "127.0.0.1" || host == "localhost" { return "Local AI" }
+            return "Custom AI"
+        }()
 
         let sourceDesc = sourceLanguage == "auto" ? "the detected source language" : Self.languageDisplayName(sourceLanguage)
         let targetDesc = Self.languageDisplayName(targetLanguage)
 
-        let systemPrompt = "You are a precise, natural conversational translator. Return ONLY the translated text without quotes, explanations, or commentary."
+        let systemPrompt = "You are a precise, natural conversational translator. Return ONLY the plain translated text without quotes, markdown fences, explanations, or commentary."
         let userPrompt = "Translate from \(sourceDesc) into natural \(targetDesc), preserving tone and formatting:\n\n\(text)"
 
         let payload: [String: Any] = [
@@ -78,15 +86,40 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
 
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw URLError(.badServerResponse)
-        }
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw TranslationProviderError(providerName: providerLabel, serverMessage: "Invalid HTTP response", modelName: trimmedModel)
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                let msg = TranslationProviderError.parseServerErrorMessage(from: data, statusCode: http.statusCode)
+                throw TranslationProviderError(
+                    providerName: providerLabel,
+                    statusCode: http.statusCode,
+                    serverMessage: msg,
+                    modelName: trimmedModel
+                )
+            }
 
-        guard let parsed = Self.extractAssistantText(from: data), !parsed.isEmpty else {
-            throw URLError(.cannotParseResponse)
+            guard let parsed = Self.extractAssistantText(from: data), !parsed.isEmpty else {
+                throw TranslationProviderError(
+                    providerName: providerLabel,
+                    statusCode: http.statusCode,
+                    serverMessage: "Empty assistant message returned",
+                    modelName: trimmedModel
+                )
+            }
+            return parsed
+        } catch let providerErr as TranslationProviderError {
+            throw providerErr
+        } catch {
+            throw TranslationProviderError(
+                providerName: providerLabel,
+                statusCode: nil,
+                serverMessage: error.localizedDescription,
+                modelName: trimmedModel
+            )
         }
-        return parsed
     }
 
     /// Pure JSON extractor for standard OpenAI Chat Completions responses (unit-testable offline).

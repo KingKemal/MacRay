@@ -52,6 +52,12 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+public enum KeyTestStatus: Equatable, Sendable {
+    case testing
+    case success(String)
+    case failure(String)
+}
+
 @Observable
 @MainActor
 public final class MacRayAppState {
@@ -79,6 +85,8 @@ public final class MacRayAppState {
     public var translatorOutputText: String = ""
     public var translatorDetectedSourceCode: String?
     public var translatorEngineSource: TranslationEngineSource = .appleOffline
+    public var translatorFallbackShortHint: String?
+    public var translatorFallbackDetail: String?
     public var translatorStatusNote: String?
     public var isTranslatingInPopover: Bool = false
     public var isTranslatorPinned: Bool = false
@@ -89,6 +97,8 @@ public final class MacRayAppState {
     // Optional AI API Keys (stored strictly in macOS Keychain; unused unless configured)
     public var hasGeminiAPIKey: Bool = false
     public var hasOpenAIAPIKey: Bool = false
+    public var geminiKeyTestStatus: KeyTestStatus?
+    public var openAIKeyTestStatus: KeyTestStatus?
 
     // GitHub Releases Auto-Update State
     public var isCheckingUpdates: Bool = false
@@ -325,6 +335,7 @@ public final class MacRayAppState {
 
     public func saveGeminiAPIKey(_ rawKey: String) {
         let trimmed = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        geminiKeyTestStatus = nil
         if trimmed.isEmpty {
             KeychainStore.deleteSecret(account: KeychainStore.geminiAPIKeyAccount)
             hasGeminiAPIKey = false
@@ -343,15 +354,48 @@ public final class MacRayAppState {
         saveGeminiAPIKey("")
     }
 
+    public func testGeminiAPIKey(pendingInput: String) {
+        let candidate = pendingInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let keyToTest = candidate.isEmpty
+            ? (KeychainStore.loadSecret(account: KeychainStore.geminiAPIKeyAccount) ?? "")
+            : candidate
+        guard !keyToTest.isEmpty else {
+            geminiKeyTestStatus = .failure(
+                localizer.languageCode == "ru" ? "✗ Введите или сохраните ключ перед проверкой" : "✗ Enter or save an API key first"
+            )
+            return
+        }
+
+        geminiKeyTestStatus = .testing
+        let lang = localizer.languageCode
+        Task {
+            let result = await translationRouter.testGeminiKey(keyToTest)
+            switch result {
+            case .success(let resp):
+                let okMsg = lang == "ru"
+                    ? "✓ Ключ работает (\(resp.modelUsed))"
+                    : (lang == "th" ? "✓ คีย์ใช้งานได้ (\(resp.modelUsed))" : "✓ Key works (\(resp.modelUsed))")
+                geminiKeyTestStatus = .success(okMsg)
+                await errorLogService.log(.info, category: "Translator", message: "Gemini key test succeeded using model \(resp.modelUsed)")
+            case .failure(let err):
+                let hint = err.localizedDiagnosticHint(languageCode: lang)
+                geminiKeyTestStatus = .failure(hint)
+                await errorLogService.log(.warn, category: "Translator", message: "Gemini key test failed: \(err.shortCodeLabel) — \(err.serverMessage)")
+            }
+        }
+    }
+
     public func applyOpenAIPreset(_ preset: OpenAICompatiblePreset) {
         settings.openAIPreset = preset
         settings.openAIBaseURL = preset.defaultBaseURL
         settings.openAIModel = preset.defaultModel
+        openAIKeyTestStatus = nil
         persistSettings()
     }
 
     public func saveOpenAIAPIKey(_ rawKey: String) {
         let trimmed = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        openAIKeyTestStatus = nil
         if trimmed.isEmpty {
             KeychainStore.deleteSecret(account: KeychainStore.openAIAPIKeyAccount)
             hasOpenAIAPIKey = false
@@ -368,6 +412,46 @@ public final class MacRayAppState {
 
     public func clearOpenAIAPIKey() {
         saveOpenAIAPIKey("")
+    }
+
+    public func testOpenAIProvider(pendingInput: String) {
+        let candidate = pendingInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let keyToTest: String? = candidate.isEmpty
+            ? KeychainStore.loadSecret(account: KeychainStore.openAIAPIKeyAccount)
+            : candidate
+        let preset = settings.openAIPreset
+        let baseURL = settings.openAIBaseURL
+        let model = settings.openAIModel
+
+        if preset.requiresAPIKey && (keyToTest?.isEmpty ?? true) {
+            openAIKeyTestStatus = .failure(
+                localizer.languageCode == "ru" ? "✗ Введите или сохраните API-ключ для \(preset.displayName)" : "✗ Enter or save an API key for \(preset.displayName)"
+            )
+            return
+        }
+
+        openAIKeyTestStatus = .testing
+        let lang = localizer.languageCode
+        Task {
+            let result = await translationRouter.testOpenAIProvider(
+                preset: preset,
+                baseURL: baseURL,
+                model: model,
+                apiKey: keyToTest
+            )
+            switch result {
+            case .success:
+                let okMsg = lang == "ru"
+                    ? "✓ Ключ работает (\(model))"
+                    : (lang == "th" ? "✓ ใช้งานได้ (\(model))" : "✓ Key works (\(model))")
+                openAIKeyTestStatus = .success(okMsg)
+                await errorLogService.log(.info, category: "Translator", message: "\(preset.displayName) key test succeeded using model \(model)")
+            case .failure(let err):
+                let hint = err.localizedDiagnosticHint(languageCode: lang)
+                openAIKeyTestStatus = .failure(hint)
+                await errorLogService.log(.warn, category: "Translator", message: "\(preset.displayName) key test failed: \(err.shortCodeLabel) — \(err.serverMessage)")
+            }
+        }
     }
 
     // MARK: - Auto-Update via GitHub Releases
@@ -628,6 +712,8 @@ public final class MacRayAppState {
         translatorSourceText = ""
         translatorOutputText = ""
         translatorDetectedSourceCode = nil
+        translatorFallbackShortHint = nil
+        translatorFallbackDetail = nil
         translatorStatusNote = nil
         isTranslatingInPopover = false
     }
@@ -678,6 +764,8 @@ public final class MacRayAppState {
 
         isTranslatingInPopover = true
         translatorStatusNote = nil
+        translatorFallbackShortHint = nil
+        translatorFallbackDetail = nil
 
         let routeConfig = buildCurrentTranslationConfig()
         let shouldAttemptAI: Bool = {
@@ -693,7 +781,7 @@ public final class MacRayAppState {
             let target = settings.translationTargetLanguage
             activeTranslationTask = Task { [weak self] in
                 guard let self else { return }
-                let (aiResult, fallbackReason) = await self.translationRouter.tryAIProviders(
+                let (aiResult, fallbackReason, shortHint) = await self.translationRouter.tryAIProviders(
                     trimmed,
                     sourceCode: resolvedSource,
                     targetCode: target,
@@ -706,9 +794,13 @@ public final class MacRayAppState {
                         translatedText: aiResult.translatedText,
                         resolvedSource: resolvedSource,
                         source: aiResult.source,
+                        fallbackShortHint: nil,
+                        fallbackDetail: nil,
                         generation: requestGeneration
                     )
                 } else {
+                    self.translatorFallbackShortHint = shortHint
+                    self.translatorFallbackDetail = fallbackReason
                     if let fallbackReason {
                         await self.errorLogService.log(
                             .warn,
@@ -743,12 +835,21 @@ public final class MacRayAppState {
         translatedText: String,
         resolvedSource: String? = nil,
         source: TranslationEngineSource = .appleOffline,
+        fallbackShortHint: String? = nil,
+        fallbackDetail: String? = nil,
         generation: UInt64? = nil
     ) async {
         if let generation, generation != translationGeneration { return }
         let src = resolvedSource ?? translatorDetectedSourceCode ?? settings.translationSourceLanguage
         translatorOutputText = translatedText
         translatorEngineSource = source
+        if source.isAIProvider {
+            translatorFallbackShortHint = nil
+            translatorFallbackDetail = nil
+        } else if let fallbackShortHint {
+            translatorFallbackShortHint = fallbackShortHint
+            translatorFallbackDetail = fallbackDetail
+        }
         translatorStatusNote = nil
         isTranslatingInPopover = false
         if settings.translationHistoryEnabled {

@@ -7,8 +7,15 @@ public enum KeychainStore {
     public static let geminiAPIKeyAccount = "gemini_api_key"
     public static let openAIAPIKeyAccount = "openai_compatible_api_key"
 
+    public static func sanitizeKey(_ raw: String) -> String {
+        raw
+            .replacingOccurrences(of: "\u{200B}", with: "")
+            .replacingOccurrences(of: "\u{FEFF}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     public static func saveSecret(_ value: String, account: String) -> Bool {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = sanitizeKey(value)
         guard !trimmed.isEmpty else {
             return deleteSecret(account: account)
         }
@@ -45,11 +52,11 @@ public enum KeychainStore {
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         guard status == errSecSuccess,
               let data = result as? Data,
-              let value = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !value.isEmpty else {
+              let raw = String(data: data, encoding: .utf8) else {
             return nil
         }
-        return value
+        let value = sanitizeKey(raw)
+        return value.isEmpty ? nil : value
     }
 
     @discardableResult

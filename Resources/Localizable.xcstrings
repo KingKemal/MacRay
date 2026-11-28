@@ -1012,6 +1012,107 @@
         }
       }
     },
+    "donation.copiedShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คัดลอกแล้ว"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copied"
+          }
+        }
+      }
+    },
     "donation.copy": {
       "extractionState": "manual",
       "localizations": {
@@ -4250,97 +4351,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добро пожаловать в MacRay v1.3"
+            "value": "Добро пожаловать в MacRay v1.3.1"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ยินดีต้อนรับสู่ MacRay v1.3"
+            "value": "ยินดีต้อนรับสู่ MacRay v1.3.1"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.3"
+            "value": "Welcome to MacRay v1.3.1"
           }
         }
       }
@@ -5664,97 +5765,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вставьте ключ AIza… (необязательно)"
+            "value": "Вставьте ключ AIza… или AQ.… (необязательно)"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "วางคีย์ AIza… (ไม่บังคับ)"
+            "value": "วางคีย์ AIza… หรือ AQ.… (ไม่บังคับ)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Paste AIza… API key (optional)"
+            "value": "Paste AIza… or AQ.… API key (optional)"
           }
         }
       }
@@ -10300,6 +10401,107 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Layout Switching Mode"
+          }
+        }
+      }
+    },
+    "setting.testKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test Key"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить ключ"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ทดสอบคีย์"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Test Key"
           }
         }
       }

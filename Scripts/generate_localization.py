@@ -278,8 +278,9 @@ STRINGS = {
     "setting.geminiKey.sectionTitle": {"en": "Optional Google Gemini API Key", "ru": "Опциональный Google Gemini API Key", "th": "Google Gemini API Key (ไม่บังคับ)"},
     "setting.geminiKey.statusActive": {"en": "Gemini 2.5 Flash active (Key stored in macOS Keychain)", "ru": "Gemini 2.5 Flash активен (ключ в macOS Keychain)", "th": "เปิดใช้งาน Gemini 2.5 Flash แล้ว (เก็บใน Keychain)"},
     "setting.geminiKey.statusInactive": {"en": "Not configured — using 100% free Apple Offline Translation", "ru": "Не задан — используется бесплатный офлайн Apple Translation", "th": "ยังไม่ได้ตั้งค่า — ใช้ Apple Translation ออฟไลน์ฟรี 100%"},
-    "setting.geminiKey.placeholder": {"en": "Paste AIza… API key (optional)", "ru": "Вставьте ключ AIza… (необязательно)", "th": "วางคีย์ AIza… (ไม่บังคับ)"},
+    "setting.geminiKey.placeholder": {"en": "Paste AIza… or AQ.… API key (optional)", "ru": "Вставьте ключ AIza… или AQ.… (необязательно)", "th": "วางคีย์ AIza… หรือ AQ.… (ไม่บังคับ)"},
     "setting.geminiKey.save": {"en": "Save to Keychain", "ru": "Сохранить в Keychain", "th": "บันทึกใน Keychain"},
+    "setting.testKey": {"en": "Test Key", "ru": "Проверить ключ", "th": "ทดสอบคีย์"},
     "setting.geminiKey.desc": {
         "en": "Completely optional and unused unless you enter a key. Uses gemini-2.5-flash for natural conversational chat translation (great for Thai/English) and falls back to Apple Offline if offline.",
         "ru": "Полностью опционально и не используется, пока ключ не введён. Использует gemini-2.5-flash для живого разговорного перевода (особенно полезно для тайского и английского) с автоматическим фоллбеком на Apple Offline.",
@@ -294,7 +295,7 @@ STRINGS = {
     },
 
     # Onboarding (2 Steps — Accessibility Only)
-    "onboarding.step1.title": {"en": "Welcome to MacRay v1.3", "ru": "Добро пожаловать в MacRay v1.3", "th": "ยินดีต้อนรับสู่ MacRay v1.3"},
+    "onboarding.step1.title": {"en": "Welcome to MacRay v1.3.1", "ru": "Добро пожаловать в MacRay v1.3.1", "th": "ยินดีต้อนรับสู่ MacRay v1.3.1"},
     "onboarding.step1.subtitle": {
         "en": "100% free, open-source keyboard layout switcher and native Menu Bar two-column translator for Apple Silicon.",
         "ru": "Бесплатный переключатель раскладки и нативный двухколоночный переводчик в строке меню для Apple Silicon без телеметрии.",
@@ -328,6 +329,7 @@ STRINGS = {
     "donation.writeEmail": {"en": "Email Developer / Send Log", "ru": "Написать разработчику / Отправить лог", "th": "ส่งอีเมลถึงผู้พัฒนา / ส่งบันทึก"},
     "donation.copy": {"en": "Copy", "ru": "Копировать", "th": "คัดลอก"},
     "donation.copied": {"en": "Copied ✓", "ru": "Скопировано ✓", "th": "คัดลอกแล้ว ✓"},
+    "donation.copiedShort": {"en": "Copied", "ru": "Готово", "th": "คัดลอกแล้ว"},
 
     # Common
     "common.add": {"en": "Add", "ru": "Добавить", "th": "เพิ่ม"},
@@ -403,4 +405,4 @@ os.makedirs(f"{ROOT}/Sources/MacRayCore/Localization", exist_ok=True)
 with open(f"{ROOT}/Sources/MacRayCore/Localization/LocalizedStringCatalog.swift", "w", encoding="utf-8") as f:
     f.write("\n".join(lines))
 
-print(f"Generated {len(STRINGS)} clean v1.3 localization keys across {len(ALL_LANGS)} languages (100% EN/RU/TH).")
+print(f"Generated {len(STRINGS)} clean v1.3.1 localization keys across {len(ALL_LANGS)} languages (100% EN/RU/TH).")

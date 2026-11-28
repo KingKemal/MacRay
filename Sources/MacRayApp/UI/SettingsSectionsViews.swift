@@ -585,6 +585,20 @@ struct TranslatorAndAISection: View {
                     .buttonStyle(PrimaryPillButtonStyle())
                     .disabled(geminiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
+                    Button {
+                        state.testGeminiAPIKey(pendingInput: geminiKeyInput)
+                    } label: {
+                        HStack(spacing: 6) {
+                            if state.geminiKeyTestStatus == .testing {
+                                ProgressView().controlSize(.small)
+                            }
+                            Text(state.t("setting.testKey"))
+                                .lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(CleanBorderedButtonStyle())
+                    .disabled(state.geminiKeyTestStatus == .testing || (!state.hasGeminiAPIKey && geminiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+
                     if state.hasGeminiAPIKey {
                         Button(role: .destructive) {
                             state.clearGeminiAPIKey()
@@ -595,6 +609,10 @@ struct TranslatorAndAISection: View {
                         }
                         .buttonStyle(CleanBorderedButtonStyle(tint: .red))
                     }
+                }
+
+                if let testStatus = state.geminiKeyTestStatus {
+                    keyTestStatusView(testStatus)
                 }
 
                 Text(state.t("setting.geminiKey.desc"))
@@ -652,6 +670,20 @@ struct TranslatorAndAISection: View {
                     .buttonStyle(PrimaryPillButtonStyle())
                     .disabled(openAIKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
+                    Button {
+                        state.testOpenAIProvider(pendingInput: openAIKeyInput)
+                    } label: {
+                        HStack(spacing: 6) {
+                            if state.openAIKeyTestStatus == .testing {
+                                ProgressView().controlSize(.small)
+                            }
+                            Text(state.t("setting.testKey"))
+                                .lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(CleanBorderedButtonStyle())
+                    .disabled(state.openAIKeyTestStatus == .testing || (state.settings.openAIPreset.requiresAPIKey && !state.hasOpenAIAPIKey && openAIKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+
                     if state.hasOpenAIAPIKey {
                         Button(role: .destructive) {
                             state.clearOpenAIAPIKey()
@@ -662,6 +694,10 @@ struct TranslatorAndAISection: View {
                         }
                         .buttonStyle(CleanBorderedButtonStyle(tint: .red))
                     }
+                }
+
+                if let testStatus = state.openAIKeyTestStatus {
+                    keyTestStatusView(testStatus)
                 }
 
                 HStack(spacing: 8) {
@@ -718,6 +754,29 @@ struct TranslatorAndAISection: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func keyTestStatusView(_ status: KeyTestStatus) -> some View {
+        switch status {
+        case .testing:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(state.localizer.languageCode == "ru" ? "Проверяю ключ…" : "Testing API key…")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+            }
+        case .success(let message):
+            Text(message)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.green)
+                .fixedSize(horizontal: false, vertical: true)
+        case .failure(let message):
+            Text(message)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

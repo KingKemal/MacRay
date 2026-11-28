@@ -34,7 +34,7 @@ cp -R "$INSTALLER_DIR/MacRay.app" "$DMG_STAGE/MacRay.app"
 ln -s /Applications "$DMG_STAGE/Applications"
 
 hdiutil create \
-    -volname "MacRay 1.3 Installer" \
+    -volname "MacRay 1.3.1 Installer" \
     -srcfolder "$DMG_STAGE" \
     -ov \
     -format UDZO \
@@ -43,8 +43,8 @@ hdiutil create \
 xattr -cr "$INSTALLER_DIR/MacRay.dmg"
 
 cat <<'EOF' > "$INSTALLER_DIR/Установка_MacRay.txt"
-MacRay v1.3 — Установка и первый запуск (Apple Silicon, macOS 26/27+)
-======================================================================
+MacRay v1.3.1 — Установка и первый запуск (Apple Silicon, macOS 26/27+)
+=======================================================================
 
 1. УСТАНОВКА
    - Откройте MacRay.dmg и перетащите MacRay.app в папку «Программы» (Applications),
@@ -52,7 +52,7 @@ MacRay v1.3 — Установка и первый запуск (Apple Silicon, 
    - Запустите MacRay из папки «Программы» — иконка появится в строке меню (Menu Bar).
 
 2. ЕДИНСТВЕННОЕ РАЗРЕШЕНИЕ (выдаётся один раз)
-   MacRay v1.3 не использует микрофон и камеру — требуется ТОЛЬКО «Универсальный доступ»:
+   MacRay v1.3.1 не использует микрофон и камеру — требуется ТОЛЬКО «Универсальный доступ»:
    - Системные настройки → Конфиденциальность и безопасность → Универсальный доступ → включите MacRay.
    - Если ранее в списке была старая версия MacRay — удалите её кнопкой «−» и добавьте новый MacRay.app.
 
@@ -64,16 +64,16 @@ MacRay v1.3 — Установка и первый запуск (Apple Silicon, 
 4. ПЕРЕВОДЧИК, AI-ПРОВАЙДЕРЫ, ОБНОВЛЕНИЯ И ДИАГНОСТИКА
    - По умолчанию работает 100% бесплатный офлайн Apple Translation (`Apple Offline`).
    - В Настройках (⚙ в правом нижнем углу переводчика) → «Переводчик» можно опционально подключить:
-     * Google Gemini API (`gemini-2.5-flash`, ключ в macOS Keychain);
-     * OpenAI-совместимый провайдер: Groq, OpenRouter, Local Ollama или Custom endpoint.
-     При отсутствии сети или лимите API MacRay автоматически переключится на Apple Offline.
+     * Google Gemini API (ключи `AIza…` и Vertex AI Express `AQ.…`, автоматический fallback моделей `gemini-2.5-flash` → `gemini-2.5-flash-lite` → `gemini-2.0-flash`, кнопка «Проверить ключ»);
+     * OpenAI-совместимый провайдер: Groq, OpenRouter, Local Ollama или Custom endpoint (также с кнопкой «Проверить ключ»).
+     При отсутствии сети или ошибке API MacRay автоматически переключится на Apple Offline и покажет краткую причину.
    - История переводов выключена по умолчанию ради минимализма и включается тумблером в настройках.
    - В Настройках → «Основные» доступны проверка обновлений GitHub Releases, а также кнопки
      «Открыть лог ошибок» (~/Library/Logs/MacRay/macray.log) и «Скопировать отчёт об ошибке».
    - Обратная связь: kulievelnur1986@gmail.com.
 EOF
 
-echo "=== Installer Summary (v1.3) ==="
+echo "=== Installer Summary (v1.3.1) ==="
 echo "Signing Identity: $SIGN_IDENTITY"
 ls -lh "$INSTALLER_DIR"
 du -sh "$INSTALLER_DIR/MacRay.app" "$INSTALLER_DIR/MacRay.dmg"

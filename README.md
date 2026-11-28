@@ -1,4 +1,4 @@
-# MacRay v1.3
+# MacRay v1.3.1
 
 ![Platform: macOS Apple Silicon (arm64)](https://img.shields.io/badge/macOS-Apple%20Silicon%20(arm64)-000000?logo=apple)
 ![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)

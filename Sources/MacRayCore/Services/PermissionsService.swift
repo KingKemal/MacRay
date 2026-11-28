@@ -10,7 +10,7 @@ public struct SystemPermissionsStatus: Equatable, Sendable {
     }
 }
 
-/// MacRay v1.3 requires ONLY Accessibility permission (zero microphone or speech permissions).
+/// MacRay v1.3.1 requires ONLY Accessibility permission (zero microphone or speech permissions).
 public enum PermissionsService {
     public static func currentStatus() -> SystemPermissionsStatus {
         SystemPermissionsStatus(accessibilityGranted: AXIsProcessTrusted())

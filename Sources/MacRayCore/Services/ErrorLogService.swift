@@ -39,7 +39,11 @@ public actor ErrorLogService {
 
         let patterns: [(String, String)] = [
             (#"AIza[0-9A-Za-z\-_]{10,}"#, "[REDACTED_API_KEY]"),
+            (#"AQ\.[0-9A-Za-z\-_.]{10,}"#, "[REDACTED_API_KEY]"),
+            (#"gsk_[0-9A-Za-z\-_]{10,}"#, "[REDACTED_API_KEY]"),
+            (#"sk-[0-9A-Za-z\-_]{10,}"#, "[REDACTED_API_KEY]"),
             (#"([?&]key=)[^&\s]+"#, "$1[REDACTED]"),
+            (#"(x-goog-api-key\s*[:=]\s*)[^\s,;\"']+"#, "$1[REDACTED]"),
             (#"(Bearer\s+)[A-Za-z0-9\-._~+/]+=*"#, "$1[REDACTED_TOKEN]"),
             (#"(api[_-]?key\s*[:=]\s*)[^\s,;\"']+"#, "$1[REDACTED]"),
         ]

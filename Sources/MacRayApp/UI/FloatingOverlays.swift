@@ -8,9 +8,9 @@ import SwiftUI
 public final class StatusBarPopoverController: NSObject, NSPopoverDelegate {
     public static let shared = StatusBarPopoverController()
 
-    public static let minSize = NSSize(width: 560, height: 300)
-    public static let defaultTranslatorSize = NSSize(width: 680, height: 360)
-    public static let maxSize = NSSize(width: 960, height: 720)
+    public static let minSize = NSSize(width: 700, height: 320)
+    public static let defaultTranslatorSize = NSSize(width: 760, height: 370)
+    public static let maxSize = NSSize(width: 1080, height: 760)
 
     private var statusItem: NSStatusItem?
     private let popover: NSPopover

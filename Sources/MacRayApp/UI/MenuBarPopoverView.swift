@@ -234,7 +234,7 @@ public struct MenuBarPopoverView: View {
             .help(state.localizer.languageCode == "ru" ? "Потяните, чтобы изменить размер" : "Drag to resize")
     }
 
-    // MARK: - 1. Animated Symmetrical Top Language Bar with Circular Center Swap
+    // MARK: - 1. Clean Symmetrical Top Language Bar (No Swap Button Here)
 
     private var topLanguageBar: some View {
         HStack(alignment: .center, spacing: 0) {
@@ -268,17 +268,12 @@ public struct MenuBarPopoverView: View {
                 .padding(.vertical, 2)
             }
             .padding(.leading, 14)
-            .padding(.trailing, 8)
+            .padding(.trailing, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Center circular swap button ⇄ with spring 180° rotation
-            CircularSwapButton(rotation: swapRotation) {
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
-                    swapRotation += 180
-                    state.swapTranslatorLanguages()
-                }
-            }
-            .help(state.t("translator.swap"))
+            Divider()
+                .frame(height: 22)
+                .opacity(0.6)
 
             // Right header: ไทย · Русский · English · •••
             ScrollView(.horizontal, showsIndicators: false) {
@@ -303,7 +298,7 @@ public struct MenuBarPopoverView: View {
                 }
                 .padding(.vertical, 2)
             }
-            .padding(.leading, 8)
+            .padding(.leading, 14)
             .padding(.trailing, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -403,261 +398,296 @@ public struct MenuBarPopoverView: View {
         .contentShape(RoundedRectangle(cornerRadius: MacRayLayoutMetrics.languageTabCornerRadius, style: .continuous))
     }
 
-    // MARK: - 2. Clean Two-Column Input & Output Panes
+    // MARK: - 2. Clean Two-Column Input & Output Panes with Centered ⇄ Swap Button
 
     private var twoColumnSplitBody: some View {
-        HStack(spacing: 0) {
-            leftInputPane
-            Divider()
-            rightOutputPane
+        VStack(spacing: 0) {
+            ZStack(alignment: .center) {
+                HStack(spacing: 0) {
+                    leftInputTextArea
+                    Divider()
+                    rightOutputTextArea
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                // Circular Swap button ⇄ vertically centered directly on the vertical divider between text areas
+                CircularSwapButton(rotation: swapRotation) {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
+                        swapRotation += 180
+                        state.swapTranslatorLanguages()
+                    }
+                }
+                .help(state.t("translator.swap"))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            Divider().opacity(0.6)
+
+            HStack(spacing: 0) {
+                leftBottomToolbar
+                Divider()
+                rightBottomToolbar
+            }
+            .frame(height: MacRayLayoutMetrics.bottomToolbarHeight)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var leftInputPane: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .topTrailing) {
-                ZStack(alignment: .topLeading) {
-                    TextEditor(text: $state.translatorSourceText)
+    private var leftInputTextArea: some View {
+        ZStack(alignment: .topTrailing) {
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $state.translatorSourceText)
+                    .font(.system(size: 15.5))
+                    .lineSpacing(4)
+                    .scrollContentBackground(.hidden)
+                    .padding(.top, 14)
+                    .padding(.leading, 14)
+                    .padding(.trailing, 42)
+                    .padding(.bottom, 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                if state.translatorSourceText.isEmpty {
+                    Text(state.t("translator.placeholder"))
                         .font(.system(size: 15.5))
-                        .lineSpacing(4)
-                        .scrollContentBackground(.hidden)
+                        .foregroundStyle(.tertiary)
                         .padding(.top, 14)
-                        .padding(.leading, 14)
-                        .padding(.trailing, 38)
-                        .padding(.bottom, 8)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                    if state.translatorSourceText.isEmpty {
-                        Text(state.t("translator.placeholder"))
-                            .font(.system(size: 15.5))
-                            .foregroundStyle(.tertiary)
-                            .padding(.top, 14)
-                            .padding(.leading, 19)
-                            .allowsHitTesting(false)
-                    }
-                }
-
-                if !state.translatorSourceText.isEmpty {
-                    Button {
-                        withAnimation(.easeOut(duration: 0.16)) {
-                            state.clearTranslator()
-                        }
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(clearButtonHovered ? Color.primary : Color.secondary)
-                            .frame(width: 26, height: 26)
-                            .background(
-                                Circle()
-                                    .fill(Color(nsColor: .controlBackgroundColor))
-                                    .overlay(
-                                        Circle()
-                                            .strokeBorder(Color(nsColor: .separatorColor).opacity(clearButtonHovered ? 0.9 : 0.55), lineWidth: 1)
-                                    )
-                            )
-                            .scaleEffect(clearButtonHovered ? 1.06 : 1.0)
-                    }
-                    .buttonStyle(.plain)
-                    .onHover { clearButtonHovered = $0 }
-                    .animation(.easeOut(duration: 0.14), value: clearButtonHovered)
-                    .padding(.top, 12)
-                    .padding(.trailing, 12)
-                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
-                    .help(state.t("translator.clear"))
+                        .padding(.leading, 19)
+                        .padding(.trailing, 42)
+                        .allowsHitTesting(false)
                 }
             }
-            .animation(.easeOut(duration: 0.16), value: state.translatorSourceText.isEmpty)
 
-            Divider().opacity(0.6)
-
-            // Bottom Left Bar: Paste, Clear (+ optional History clock if enabled) + primary "Translate" pill
-            HStack(alignment: .center, spacing: 8) {
-                paneIconButton(systemName: "doc.on.clipboard", tooltip: state.t("translator.pasteClipboard")) {
-                    state.pasteClipboardIntoTranslator()
-                }
-
-                paneIconButton(
-                    systemName: "trash",
-                    tooltip: state.t("translator.clear"),
-                    isDisabled: state.translatorSourceText.isEmpty && state.translatorOutputText.isEmpty
-                ) {
+            if !state.translatorSourceText.isEmpty {
+                Button {
                     withAnimation(.easeOut(duration: 0.16)) {
                         state.clearTranslator()
                     }
-                }
-
-                if state.settings.translationHistoryEnabled {
-                    Button {
-                        isHistoryPopoverPresented.toggle()
-                    } label: {
-                        Image(systemName: "clock.arrow.circlepath")
-                    }
-                    .buttonStyle(CleanIconButtonStyle(tint: isHistoryPopoverPresented ? .accentColor : nil))
-                    .help(state.t("translator.history"))
-                    .popover(isPresented: $isHistoryPopoverPresented, arrowEdge: .bottom) {
-                        historyPopoverContent
-                    }
-                }
-
-                Spacer(minLength: 8)
-
-                Button {
-                    state.triggerPopoverTranslation()
                 } label: {
-                    HStack(spacing: 6) {
-                        if state.isTranslatingInPopover {
-                            ProgressView()
-                                .controlSize(.small)
-                                .tint(.white)
-                        }
-                        Text(state.t("translator.translateNow"))
-                            .lineLimit(1)
-                    }
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(clearButtonHovered ? Color.primary : Color.secondary)
+                        .frame(width: 26, height: 26)
+                        .background(
+                            Circle()
+                                .fill(Color(nsColor: .controlBackgroundColor))
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(Color(nsColor: .separatorColor).opacity(clearButtonHovered ? 0.9 : 0.55), lineWidth: 1)
+                                )
+                        )
+                        .scaleEffect(clearButtonHovered ? 1.06 : 1.0)
                 }
-                .buttonStyle(PrimaryPillButtonStyle(minWidth: 108))
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .buttonStyle(.plain)
+                .onHover { clearButtonHovered = $0 }
+                .animation(.easeOut(duration: 0.14), value: clearButtonHovered)
+                .padding(.top, 12)
+                .padding(.trailing, 14)
+                .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                .help(state.t("translator.clear"))
             }
-            .padding(.horizontal, 14)
-            .frame(height: MacRayLayoutMetrics.bottomToolbarHeight)
         }
+        .animation(.easeOut(duration: 0.16), value: state.translatorSourceText.isEmpty)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .textBackgroundColor))
     }
 
-    private var rightOutputPane: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                ScrollView {
-                    Text(state.translatorOutputText.isEmpty ? state.t("translator.outputPlaceholder") : state.translatorOutputText)
-                        .font(.system(size: state.settings.translationTargetLanguage == "th" ? 18 : 17))
-                        .lineSpacing(5)
-                        .foregroundStyle(state.translatorOutputText.isEmpty ? .tertiary : .primary)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .animation(.easeInOut(duration: 0.18), value: state.translatorOutputText)
-                }
-
-                if let note = state.translatorStatusNote {
-                    HStack(alignment: .center, spacing: 8) {
-                        Text(note)
-                            .font(.system(size: 13))
-                            .foregroundStyle(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 4)
-                        Button(state.t("onboarding.perm.openSettings")) {
-                            PermissionsService.openTranslationLanguageSettings()
-                        }
-                        .buttonStyle(CleanBorderedButtonStyle())
-                    }
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-                }
-
-                if !state.translatorOutputText.isEmpty {
-                    HStack {
-                        translationSourceBadge
-                        Spacer(minLength: 0)
-                    }
-                    .transition(.opacity)
-                }
+    private var rightOutputTextArea: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView {
+                Text(state.translatorOutputText.isEmpty ? state.t("translator.outputPlaceholder") : state.translatorOutputText)
+                    .font(.system(size: state.settings.translationTargetLanguage == "th" ? 18 : 17))
+                    .lineSpacing(5)
+                    .foregroundStyle(state.translatorOutputText.isEmpty ? .tertiary : .primary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .animation(.easeInOut(duration: 0.18), value: state.translatorOutputText)
             }
-            .padding(.top, 14)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-            Divider().opacity(0.6)
-
-            // Bottom Right Bar: Copy + Insert + Pin + Settings (all exact height: 34, radius: 10)
-            HStack(alignment: .center, spacing: 8) {
-                Button {
-                    state.copyToClipboard(state.translatorOutputText)
-                    withAnimation(.snappy(duration: 0.20)) {
-                        copiedFeedback = true
+            if let note = state.translatorStatusNote {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(note)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button(state.t("onboarding.perm.openSettings")) {
+                        PermissionsService.openTranslationLanguageSettings()
                     }
-                    Task {
-                        try? await Task.sleep(nanoseconds: 1_500_000_000)
-                        withAnimation(.easeOut(duration: 0.18)) {
-                            copiedFeedback = false
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
-                            .font(.system(size: 13, weight: .medium))
-                        Text(copiedFeedback ? state.t("donation.copied") : state.t("donation.copy"))
-                            .lineLimit(1)
-                    }
+                    .buttonStyle(CleanBorderedButtonStyle())
                 }
-                .buttonStyle(CleanBorderedButtonStyle(tint: copiedFeedback ? .green : nil, fullWidth: true))
-                .disabled(state.translatorOutputText.isEmpty)
-
-                Button {
-                    state.pasteTranslationIntoActiveApp()
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "arrow.up.forward.app")
-                            .font(.system(size: 13, weight: .semibold))
-                        Text(state.t("translator.pasteIntoApp"))
-                            .lineLimit(1)
-                    }
-                }
-                .buttonStyle(PrimaryPillButtonStyle(fullWidth: true))
-                .disabled(state.translatorOutputText.isEmpty)
-
-                Button {
-                    withAnimation(.snappy(duration: 0.20)) {
-                        state.toggleTranslatorPin()
-                    }
-                } label: {
-                    Image(systemName: state.isTranslatorPinned ? "pin.fill" : "pin")
-                }
-                .buttonStyle(CleanIconButtonStyle(tint: state.isTranslatorPinned ? .accentColor : nil))
-                .help(state.t("translator.pin"))
-
-                Button {
-                    withAnimation(.snappy(duration: 0.24)) {
-                        state.isShowingSettingsInWindow = true
-                    }
-                } label: {
-                    Image(systemName: "gearshape")
-                }
-                .buttonStyle(CleanIconButtonStyle())
-                .keyboardShortcut(",", modifiers: .command)
-                .help(state.t("menubar.action.openSettingsShort"))
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
-            .padding(.horizontal, 14)
-            .frame(height: MacRayLayoutMetrics.bottomToolbarHeight)
+
+            if !state.translatorOutputText.isEmpty {
+                HStack {
+                    translationSourceBadge
+                    Spacer(minLength: 0)
+                }
+                .transition(.opacity)
+            }
         }
+        .padding(.top, 14)
+        .padding(.leading, 26)
+        .padding(.trailing, 16)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.45))
+    }
+
+    private var leftBottomToolbar: some View {
+        HStack(alignment: .center, spacing: 8) {
+            paneIconButton(systemName: "doc.on.clipboard", tooltip: state.t("translator.pasteClipboard")) {
+                state.pasteClipboardIntoTranslator()
+            }
+
+            paneIconButton(
+                systemName: "trash",
+                tooltip: state.t("translator.clear"),
+                isDisabled: state.translatorSourceText.isEmpty && state.translatorOutputText.isEmpty
+            ) {
+                withAnimation(.easeOut(duration: 0.16)) {
+                    state.clearTranslator()
+                }
+            }
+
+            if state.settings.translationHistoryEnabled {
+                Button {
+                    isHistoryPopoverPresented.toggle()
+                } label: {
+                    Image(systemName: "clock.arrow.circlepath")
+                }
+                .buttonStyle(CleanIconButtonStyle(tint: isHistoryPopoverPresented ? .accentColor : nil))
+                .help(state.t("translator.history"))
+                .popover(isPresented: $isHistoryPopoverPresented, arrowEdge: .bottom) {
+                    historyPopoverContent
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            Button {
+                state.triggerPopoverTranslation()
+            } label: {
+                HStack(spacing: 6) {
+                    if state.isTranslatingInPopover {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(.white)
+                    }
+                    Text(state.t("translator.translateNow"))
+                        .lineLimit(1)
+                }
+            }
+            .buttonStyle(PrimaryPillButtonStyle(minWidth: 112))
+            .keyboardShortcut(.return, modifiers: .command)
+            .disabled(state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .textBackgroundColor))
+    }
+
+    private var rightBottomToolbar: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Button {
+                state.copyToClipboard(state.translatorOutputText)
+                withAnimation(.snappy(duration: 0.20)) {
+                    copiedFeedback = true
+                }
+                Task {
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        copiedFeedback = false
+                    }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 13, weight: .medium))
+                    Text(copiedFeedback ? state.t("donation.copiedShort") : state.t("donation.copy"))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: true)
+                }
+            }
+            .buttonStyle(CleanBorderedButtonStyle(tint: copiedFeedback ? .green : nil, fullWidth: true))
+            .disabled(state.translatorOutputText.isEmpty)
+
+            Button {
+                state.pasteTranslationIntoActiveApp()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.up.forward.app")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(state.t("translator.pasteIntoApp"))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: true)
+                }
+            }
+            .buttonStyle(PrimaryPillButtonStyle(fullWidth: true))
+            .disabled(state.translatorOutputText.isEmpty)
+
+            Button {
+                withAnimation(.snappy(duration: 0.20)) {
+                    state.toggleTranslatorPin()
+                }
+            } label: {
+                Image(systemName: state.isTranslatorPinned ? "pin.fill" : "pin")
+            }
+            .buttonStyle(CleanIconButtonStyle(tint: state.isTranslatorPinned ? .accentColor : nil))
+            .help(state.t("translator.pin"))
+
+            Button {
+                withAnimation(.snappy(duration: 0.24)) {
+                    state.isShowingSettingsInWindow = true
+                }
+            } label: {
+                Image(systemName: "gearshape")
+            }
+            .buttonStyle(CleanIconButtonStyle())
+            .keyboardShortcut(",", modifiers: .command)
+            .help(state.t("menubar.action.openSettingsShort"))
+        }
+        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.45))
     }
 
     private var translationSourceBadge: some View {
         let source = state.translatorEngineSource
+        let fallbackHint = (!source.isAIProvider) ? state.translatorFallbackShortHint : nil
+        let badgeText = fallbackHint.map { "\(source.badgeTitle) · \($0)" } ?? source.badgeTitle
+        let dotColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : Color.secondary.opacity(0.65))
+        let textColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : .secondary)
+
         return HStack(spacing: 5) {
             Circle()
-                .fill(source.isAIProvider ? Color.accentColor : Color.secondary.opacity(0.65))
+                .fill(dotColor)
                 .frame(width: 6, height: 6)
-            Text(source.badgeTitle)
+            Text(badgeText)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(source.isAIProvider ? Color.accentColor : Color.secondary)
+                .foregroundStyle(textColor)
                 .lineLimit(1)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(
             Capsule()
-                .fill(source.isAIProvider ? Color.accentColor.opacity(0.10) : Color(nsColor: .controlBackgroundColor))
+                .fill(
+                    fallbackHint != nil
+                        ? Color.orange.opacity(0.10)
+                        : (source.isAIProvider ? Color.accentColor.opacity(0.10) : Color(nsColor: .controlBackgroundColor))
+                )
                 .overlay(
                     Capsule()
                         .strokeBorder(
-                            source.isAIProvider ? Color.accentColor.opacity(0.28) : Color(nsColor: .separatorColor).opacity(0.55),
+                            fallbackHint != nil
+                                ? Color.orange.opacity(0.32)
+                                : (source.isAIProvider ? Color.accentColor.opacity(0.28) : Color(nsColor: .separatorColor).opacity(0.55)),
                             lineWidth: 1
                         )
                 )
         )
+        .help(state.translatorFallbackDetail ?? badgeText)
     }
 
     private var historyPopoverContent: some View {
@@ -746,22 +776,23 @@ private struct CircularSwapButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "arrow.left.arrow.right")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 13.5, weight: .semibold))
                 .foregroundStyle(isHovered ? Color.accentColor : Color.secondary)
                 .rotationEffect(.degrees(rotation))
-                .frame(width: 30, height: 30, alignment: .center)
+                .frame(width: 32, height: 32, alignment: .center)
                 .background(
                     Circle()
-                        .fill(isHovered ? Color.accentColor.opacity(0.12) : Color(nsColor: .windowBackgroundColor))
+                        .fill(Color(nsColor: .windowBackgroundColor))
+                        .shadow(color: Color.black.opacity(0.10), radius: 4, x: 0, y: 1)
                         .overlay(
                             Circle()
                                 .strokeBorder(
-                                    isHovered ? Color.accentColor.opacity(0.45) : Color(nsColor: .separatorColor).opacity(0.75),
+                                    isHovered ? Color.accentColor.opacity(0.55) : Color(nsColor: .separatorColor).opacity(0.85),
                                     lineWidth: 1
                                 )
                         )
                 )
-                .scaleEffect(isPressed ? 0.92 : (isHovered ? 1.05 : 1.0))
+                .scaleEffect(isPressed ? 0.92 : (isHovered ? 1.06 : 1.0))
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
