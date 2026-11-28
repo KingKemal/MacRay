@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MacRay — Автопереключение раскладки и переводчик для macOS</title>
+  <meta name="description" content="MacRay — бесплатная open-source вайбкодинг-утилита для macOS (Apple Silicon): умное автопереключение раскладки RU ↔ EN, двухколоночный переводчик (Apple Offline, Groq, OpenRouter, Gemini), офлайн-орфография и интерфейс Liquid Glass.">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:title" content="MacRay — Автопереключение раскладки и переводчик для macOS">
+  <meta property="og:description" content="Вайбкодинг-утилита для macOS, выросшая из личных экспериментов и ежедневной практики. 100% бесплатно, open-source, без телеметрии.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://kingkemal.github.io/MacRay/">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23007AFF'/%3E%3Cstop offset='100%25' stop-color='%230052CC'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 44V20h6.4l9.6 14.5L41.6 20H48v24h-5.8V29.4L33.6 42h-3.2l-8.6-12.6V44H16z' fill='%23fff'/%3E%3C/svg%3E">
+
+  <!-- Prevent theme flash before first paint -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('macray-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <style>
+    /* =====================================================================
+       Design Tokens: Crisp High-Contrast Light Mode & Balanced Dark Mode
+       Inspired by MacRay v2.2.0 Liquid Glass (macOS 26/27 HIG)
+       ===================================================================== */
+    :root {
+      --bg-base: #eef2f8;
+      --bg-orb-1: rgba(0, 122, 255, 0.16);
+      --bg-orb-2: rgba(52, 199, 89, 0.12);
+      --bg-orb-3: rgba(175, 82, 222, 0.12);
+
+      --glass-surface: rgba(255, 255, 255, 0.80);
+      --glass-card: rgba(255, 255, 255, 0.84);
+      --glass-card-hover: rgba(255, 255, 255, 0.94);
+      --glass-pill: rgba(255, 255, 255, 0.88);
+      --glass-inset: rgba(255, 255, 255, 0.68);
+      --glass-nav: rgba(246, 248, 252, 0.82);
+
+      --border-hairline: rgba(0, 0, 0, 0.095);
+      --border-strong: rgba(0, 0, 0, 0.13);
+      --specular-top: rgba(255, 255, 255, 0.96);
+
+      --text-primary: #171a21;
+      --text-secondary: #474f5e;
+      --text-muted: #667085;
+
+      --accent-start: #007aff;
+      --accent-end: #0062e6;
+      --accent-solid: #007aff;
+      --accent-soft: rgba(0, 122, 255, 0.11);
+      --accent-glow: rgba(0, 122, 255, 0.25);
+
+      --green: #16a34a;
+      --green-soft: rgba(22, 163, 74, 0.12);
+      --orange: #d97706;
+      --orange-soft: rgba(217, 119, 6, 0.12);
+      --purple: #7c3aed;
+      --purple-soft: rgba(124, 58, 237, 0.11);
+
+      --shadow-card: 0 4px 18px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-elevated: 0 16px 40px rgba(15, 23, 42, 0.09), 0 2px 8px rgba(15, 23, 42, 0.06);
+      --shadow-btn: 0 2px 6px rgba(15, 23, 42, 0.07);
+      --code-bg: rgba(23, 26, 33, 0.065);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-base: #0b0e14;
+        --bg-orb-1: rgba(10, 132, 255, 0.22);
+        --bg-orb-2: rgba(48, 209, 88, 0.13);
+        --bg-orb-3: rgba(191, 90, 242, 0.15);
+
+        --glass-surface: rgba(24, 28, 38, 0.68);
+        --glass-card: rgba(255, 255, 255, 0.06);
+        --glass-card-hover: rgba(255, 255, 255, 0.095);
+        --glass-pill: rgba(255, 255, 255, 0.085);
+        --glass-inset: rgba(0, 0, 0, 0.24);
+        --glass-nav: rgba(14, 18, 26, 0.78);
+
+        --border-hairline: rgba(255, 255, 255, 0.11);
+        --border-strong: rgba(255, 255, 255, 0.18);
+        --specular-top: rgba(255, 255, 255, 0.26);
+
+        --text-primary: #f3f6fc;
+        --text-secondary: #a8b2c5;
+        --text-muted: #7c879b;
+
+        --accent-start: #0a84ff;
+        --accent-end: #006de6;
+        --accent-solid: #0a84ff;
+        --accent-soft: rgba(10, 132, 255, 0.18);
+        --accent-glow: rgba(10, 132, 255, 0.36);
+
+        --green: #30d158;
+        --green-soft: rgba(48, 209, 88, 0.16);
+        --orange: #ff9f0a;
+        --orange-soft: rgba(255, 159, 10, 0.16);
+        --purple: #bf5af2;
+        --purple-soft: rgba(191, 90, 242, 0.16);
+
+        --shadow-card: 0 8px 26px rgba(0, 0, 0, 0.34);
+        --shadow-elevated: 0 24px 56px rgba(0, 0, 0, 0.52);
+        --shadow-btn: 0 3px 10px rgba(0, 0, 0, 0.30);
+        --code-bg: rgba(255, 255, 255, 0.09);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-base: #0b0e14;
+      --bg-orb-1: rgba(10, 132, 255, 0.22);
+      --bg-orb-2: rgba(48, 209, 88, 0.13);
+      --bg-orb-3: rgba(191, 90, 242, 0.15);
+
+      --glass-surface: rgba(24, 28, 38, 0.68);
+      --glass-card: rgba(255, 255, 255, 0.06);
+      --glass-card-hover: rgba(255, 255, 255, 0.095);
+      --glass-pill: rgba(255, 255, 255, 0.085);
+      --glass-inset: rgba(0, 0, 0, 0.24);
+      --glass-nav: rgba(14, 18, 26, 0.78);
+
+      --border-hairline: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --specular-top: rgba(255, 255, 255, 0.26);
+
+      --text-primary: #f3f6fc;
+      --text-secondary: #a8b2c5;
+      --text-muted: #7c879b;
+
+      --accent-start: #0a84ff;
+      --accent-end: #006de6;
+      --accent-solid: #0a84ff;
+      --accent-soft: rgba(10, 132, 255, 0.18);
+      --accent-glow: rgba(10, 132, 255, 0.36);
+
+      --green: #30d158;
+      --green-soft: rgba(48, 209, 88, 0.16);
+      --orange: #ff9f0a;
+      --orange-soft: rgba(255, 159, 10, 0.16);
+      --purple: #bf5af2;
+      --purple-soft: rgba(191, 90, 242, 0.16);
+
+      --shadow-card: 0 8px 26px rgba(0, 0, 0, 0.34);
+      --shadow-elevated: 0 24px 56px rgba(0, 0, 0, 0.52);
+      --shadow-btn: 0 3px 10px rgba(0, 0, 0, 0.30);
+      --code-bg: rgba(255, 255, 255, 0.09);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.6;
+      overflow-x: hidden;
+      min-height: 100vh;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Ambient luminous macOS wallpaper backdrop */
+    .ambient-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(88px);
+      opacity: 0.9;
+    }
+
+    .orb-1 {
+      width: 560px;
+      height: 560px;
+      top: -180px;
+      left: -120px;
+      background: var(--bg-orb-1);
+    }
+
+    .orb-2 {
+      width: 480px;
+      height: 480px;
+      top: 120px;
+      right: -140px;
+      background: var(--bg-orb-3);
+    }
+
+    .orb-3 {
+      width: 520px;
+      height: 520px;
+      bottom: -200px;
+      left: 30%;
+      background: var(--bg-orb-2);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    code {
+      font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--text-primary);
+    }
+
+    /* =====================================================================
+       Sticky Liquid Glass Navigation Bar
+       ===================================================================== */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      background: var(--glass-nav);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .nav-inner {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(145deg, var(--accent-start), var(--accent-end));
+      display: grid;
+      place-items: center;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 4px 12px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--glass-pill);
+      border: 1px solid var(--border-hairline);
+      box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 6px 13px;
+      border-radius: 999px;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--text-primary);
+      background: var(--code-bg);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .theme-toggle {
+      appearance: none;
+      border: 1px solid var(--border-hairline);
+      background: var(--glass-pill);
+      color: var(--text-primary);
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
+      transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .theme-toggle:hover {
+      background: var(--glass-card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .theme-toggle:active {
+      transform: scale(0.96);
+    }
+
+    /* =====================================================================
+       Buttons (Apple Blue Primary Pill + Frosted Glass Secondary Pill)
+       ===================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 15px;
+      padding: 12px 22px;
+      border-radius: 999px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease, box-shadow 0.18s ease, filter 0.18s ease, background 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      color: #ffffff;
+      background: linear-gradient(180deg, var(--accent-start) 0%, var(--accent-end) 100%);
+      border-color: rgba(255, 255, 255, 0.24);
+      box-shadow: 0 8px 22px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .btn-glass {
+      color: var(--text-primary);
+      background: var(--glass-pill);
+      border-color: var(--border-strong);
+      box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .btn-glass:hover {
+      background: var(--glass-card-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-sm {
+      font-size: 13px;
+      padding: 7px 14px;
+    }
+
+    /* =====================================================================
+       Hero Section + Live Liquid Glass Popover Mockup
+       ===================================================================== */
+    .hero {
+      padding: 64px 0 42px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 36px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--glass-pill);
+      border: 1px solid var(--border-hairline);
+      box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 3px var(--green-soft);
+    }
+
+    .hero h1 {
+      font-size: clamp(34px, 5vw, 50px);
+      line-height: 1.08;
+      letter-spacing: -0.032em;
+      font-weight: 800;
+      margin-bottom: 16px;
+    }
+
+    .hero-accent {
+      background: linear-gradient(135deg, var(--accent-start), #5856d6);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-lead {
+      font-size: 17.5px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      margin-bottom: 26px;
+      max-width: 52ch;
+    }
+
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .hero-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* macOS Liquid Glass Interactive Preview Window */
+    .preview-shell {
+      border-radius: 20px;
+      background: var(--glass-surface);
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-elevated), inset 0 1px 0 var(--specular-top);
+      overflow: hidden;
+    }
+
+    .preview-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .pill-track {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--glass-pill);
+      border: 1px solid var(--border-hairline);
+      box-shadow: inset 0 1px 0 var(--specular-top);
+    }
+
+    .pill-item {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: var(--text-secondary);
+    }
+
+    .pill-item.active {
+      color: #ffffff;
+      background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
+      box-shadow: 0 2px 8px var(--accent-glow);
+    }
+
+    .preview-split {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 172px;
+    }
+
+    .preview-pane {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .preview-pane.left {
+      background: var(--glass-card);
+      border-right: 1px solid var(--border-hairline);
+      padding-right: 26px;
+    }
+
+    .preview-pane.right {
+      background: var(--glass-inset);
+      padding-left: 26px;
+    }
+
+    .preview-text {
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: var(--text-primary);
+    }
+
+    .spell-error {
+      text-decoration: underline wavy #ef4444;
+      text-underline-offset: 3px;
+      position: relative;
+      cursor: help;
+    }
+
+    .preview-swap {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--glass-pill);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-card), inset 0 1px 0 var(--specular-top);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .engine-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      align-self: flex-start;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent-solid);
+      background: var(--accent-soft);
+      border: 1px solid rgba(0, 122, 255, 0.22);
+    }
+
+    .preview-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 11px 14px;
+      border-top: 1px solid var(--border-hairline);
+      background: var(--glass-card);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .switch-demo {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 11.5px;
+    }
+
+    .switch-demo .bad {
+      color: var(--orange);
+      background: var(--orange-soft);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .switch-demo .good {
+      color: var(--green);
+      background: var(--green-soft);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    /* =====================================================================
+       Sections & Glass Cards
+       ===================================================================== */
+    section {
+      padding: 40px 0;
+    }
+
+    .section-head {
+      margin-bottom: 24px;
+    }
+
+    .section-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-solid);
+      margin-bottom: 6px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(24px, 3.2vw, 32px);
+      letter-spacing: -0.025em;
+      font-weight: 750;
+      line-height: 1.18;
+      margin-bottom: 8px;
+    }
+
+    .section-head p {
+      color: var(--text-secondary);
+      font-size: 15.5px;
+      max-width: 66ch;
+    }
+
+    .glass-card {
+      border-radius: 18px;
+      background: var(--glass-card);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-card), inset 0 1px 0 var(--specular-top);
+      padding: 22px;
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .glass-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .feature-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 19px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border-hairline);
+    }
+
+    .icon-blue { background: var(--accent-soft); color: var(--accent-solid); }
+    .icon-purple { background: var(--purple-soft); color: var(--purple); }
+    .icon-green { background: var(--green-soft); color: var(--green); }
+
+    .glass-card h3 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      margin-bottom: 8px;
+    }
+
+    .glass-card p {
+      font-size: 14.5px;
+      color: var(--text-secondary);
+      line-height: 1.58;
+    }
+
+    .feature-list {
+      list-style: none;
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .feature-list li {
+      position: relative;
+      padding-left: 16px;
+    }
+
+    .feature-list li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--accent-solid);
+      font-weight: 700;
+    }
+
+    /* Vibe Coding & Research Story */
+    .story-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 16px;
+    }
+
+    .story-card p + p {
+      margin-top: 12px;
+    }
+
+    .story-pillars {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pillar {
+      padding: 15px 16px;
+      border-radius: 14px;
+      background: var(--glass-inset);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .pillar strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 3px;
+      color: var(--text-primary);
+    }
+
+    .pillar span {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* Installation Steps */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .step-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 3px 10px var(--accent-glow);
+    }
+
+    .step-card h3 {
+      font-size: 15.5px;
+      margin-bottom: 2px;
+    }
+
+    .step-card p {
+      font-size: 13.5px;
+    }
+
+    /* Support & Contact */
+    .support-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .donation-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .donation-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--glass-pill);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .donation-info {
+      min-width: 0;
+    }
+
+    .donation-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .donation-value {
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      appearance: none;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      background: var(--glass-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .copy-btn:hover {
+      background: var(--glass-card-hover);
+    }
+
+    .copy-btn:active {
+      transform: scale(0.95);
+    }
+
+    .copy-btn.copied {
+      color: var(--green);
+      border-color: var(--green);
+      background: var(--green-soft);
+    }
+
+    .contact-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    /* Footer */
+    .site-footer {
+      padding: 28px 0 46px;
+      border-top: 1px solid var(--border-hairline);
+      margin-top: 26px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .footer-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    .footer-links a:hover {
+      color: var(--accent-solid);
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(23, 26, 33, 0.92);
+      color: #ffffff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 500;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 60;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 920px) {
+      .hero-grid,
+      .story-grid,
+      .support-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .features-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .steps-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .nav-links {
+        display: none;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .hero {
+        padding-top: 40px;
+      }
+
+      .steps-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .preview-split {
+        grid-template-columns: 1fr;
+      }
+
+      .preview-pane.left {
+        border-right: none;
+        border-bottom: 1px solid var(--border-hairline);
+        padding-right: 18px;
+        padding-bottom: 24px;
+      }
+
+      .preview-pane.right {
+        padding-left: 18px;
+        padding-top: 24px;
+      }
+
+      .donation-row {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .donation-value {
+        width: 100%;
+        white-space: normal;
+        word-break: break-all;
+      }
+
+      .copy-btn {
+        align-self: flex-end;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <span class="brand-icon" aria-hidden="true">M</span>
+        <span>MacRay</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Навигация по странице">
+        <a href="#features">Возможности</a>
+        <a href="#story">Как делалось</a>
+        <a href="#install">Установка</a>
+        <a href="#support">Поддержка</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Переключить светлую или тёмную тему">
+          <span id="themeIcon" aria-hidden="true">◐</span>
+          <span id="themeLabel">Тема</span>
+        </button>
+        <a class="btn btn-primary btn-sm" href="https://github.com/KingKemal/MacRay/releases/latest">Скачать</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- 1. Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="releaseBadge">v2.2.0 · Apple Silicon (arm64) · 100% Open Source</span>
+          </div>
+
+          <h1>Умная раскладка и переводчик для <span class="hero-accent">macOS</span></h1>
+
+          <p class="hero-lead">
+            <strong>MacRay</strong> — это вайбкодинг-утилита для macOS, выросшая из личных экспериментов, исследования системных API и ежедневной практики. Автопереключение раскладки <code>RU ↔ EN</code>, двухколоночный переводчик в строке меню, офлайн-орфография и чистый интерфейс Liquid Glass — без подписок, рекламы и телеметрии.
+          </p>
+
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="https://github.com/KingKemal/MacRay/releases/latest">
+              <span>⬇</span>
+              <span>Скачать MacRay (.dmg)</span>
+            </a>
+            <a class="btn btn-glass" href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">
+              <span>GitHub репозиторий</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+
+          <div class="hero-meta">
+            <span>✓ Swift 6 · Нативный AppKit + SwiftUI</span>
+            <span>✓ Только «Универсальный доступ»</span>
+            <span>✓ Нулевая телеметрия</span>
+          </div>
+        </div>
+
+        <!-- Visual Liquid Glass Preview -->
+        <div class="preview-shell" aria-label="Превью интерфейса MacRay">
+          <div class="preview-topbar">
+            <div class="pill-track">
+              <span class="pill-item active">Auto · Русский</span>
+              <span class="pill-item">English</span>
+            </div>
+            <div class="pill-track">
+              <span class="pill-item active">ไทย</span>
+              <span class="pill-item">Русский</span>
+              <span class="pill-item">English</span>
+            </div>
+          </div>
+
+          <div class="preview-split">
+            <div class="preview-pane left">
+              <div class="preview-text">
+                Привет! Как дела? Сегодня всё работает <span class="spell-error" title="Офлайн-проверка орфографии NSSpellChecker">комфртно</span> и быстро.
+              </div>
+              <span class="engine-badge" style="color: var(--text-secondary); background: var(--glass-pill); border-color: var(--border-hairline);">
+                ⌥T · Орфография macOS
+              </span>
+            </div>
+
+            <div class="preview-swap" aria-hidden="true">⇄</div>
+
+            <div class="preview-pane right">
+              <div class="preview-text">
+                สวัสดี! สบายดีไหม วันนี้ทุกอย่างทำงานได้สะดวกและรวดเร็วมาก
+              </div>
+              <span class="engine-badge">✦ Groq / Apple Offline</span>
+            </div>
+          </div>
+
+          <div class="preview-footer">
+            <span>Автопереключение <code>CGEventTap</code></span>
+            <span class="switch-demo">
+              <span class="bad">Ye</span> → <span class="good">Ну</span>
+              &nbsp;·&nbsp;
+              <span class="bad">ghbdtn</span> → <span class="good">привет</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Features -->
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-tag">Ключевые возможности</span>
+          <h2>Всё нужное для текста — прямо в строке меню</h2>
+          <p>Собрано из задач, с которыми сталкиваешься каждый день при переписке на нескольких языках и работе в коде.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="glass-card">
+            <div class="feature-icon icon-blue" aria-hidden="true">⌨️</div>
+            <h3>Автопереключение раскладки (<code>CGEventTap</code>)</h3>
+            <p>
+              Динамический маппинг клавиш через системный <code>UCKeyTranslate</code> без костылей. Набрали слово не в той раскладке — после пробела оно аккуратно исправляется само.
+            </p>
+            <ul class="feature-list">
+              <li>Поддержка коротких русских слов (<code>Ye → Ну</code>, <code>Lf → Да</code>, <code>Yt → Не</code>, <code>Rfr → Как</code>) и букв на пунктуации (<code>,eltn → будет</code>).</li>
+              <li>Защита кода (<code>camelCase</code>, <code>snake_case</code>), URL, коротких английских слов (<code>ok</code>, <code>in</code>, <code>on</code>, <code>no</code>) и автоматический обход полей паролей.</li>
+              <li>Ручное исправление и откат по <code>⌥Space</code>, фикс «залипшего Shift» (<code>ПРивет → Привет</code>), память раскладки по приложениям.</li>
+            </ul>
+          </article>
+
+          <article class="glass-card">
+            <div class="feature-icon icon-purple" aria-hidden="true">🌐</div>
+            <h3>Переводчик + офлайн-орфография</h3>
+            <p>
+              Двухколоночный поповер под иконкой в Menu Bar (<code>⌥T</code>) с изменением размера, закреплением поверх окон и мгновенной вставкой перевода в активный чат.
+            </p>
+            <ul class="feature-list">
+              <li><strong>Apple Offline</strong> по умолчанию — 100% бесплатно и локально, без отправки данных в сеть.</li>
+              <li>Опциональные ИИ-провайдеры: <strong>Groq</strong>, <strong>OpenRouter</strong>, <strong>Local Ollama</strong> и <strong>Google Gemini</strong> (ключи хранятся только в macOS Keychain) с проверкой ключа и тихим фоллбеком на Apple Offline.</li>
+              <li>Встроенная проверка орфографии <code>NSSpellChecker</code>: подчёркивает опечатки и показывает всплывающие варианты замены прямо над словом по клику.</li>
+            </ul>
+          </article>
+
+          <article class="glass-card">
+            <div class="feature-icon icon-green" aria-hidden="true">✨</div>
+            <h3>Liquid Glass, 1-клик обновления и диагностика</h3>
+            <p>
+              Интерфейс на нативном AppKit и SwiftUI с контрастной светлой и сбалансированной тёмной темой, тактильной отдачей Force Touch и прозрачной диагностикой.
+            </p>
+            <ul class="feature-list">
+              <li>Обновление в 1 клик прямо из <em>Настройки → Основные</em> через GitHub Releases с сохранением прав «Универсальный доступ».</li>
+              <li>Уведомления о новых версиях и раскрываемый список «Что нового» внутри приложения.</li>
+              <li>Приватный технический лог (<code>~/Library/Logs/MacRay/macray.log</code>) — никогда не записывает тексты, пароли или API-ключи.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Vibe Coding & Research Story -->
+    <section id="story">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-tag">Исследование и вайбкодинг</span>
+          <h2>Как это делалось — честно и без прикрас</h2>
+          <p>MacRay не начинался с «идеальной спецификации на 100 страниц». Это живой эксперимент и исследование того, как далеко можно зайти с вайбкодингом в системной разработке под macOS.</p>
+        </div>
+
+        <div class="story-grid">
+          <div class="glass-card story-card">
+            <h3>От реальных багов и видеозаписей — к рабочему инструменту</h3>
+            <p>
+              Большинство решений в MacRay проверялось не в теории, а в живой ежедневной работе: в мессенджерах, браузере, терминале и заметках. Когда что-то шло не так — «съедалась» буква при автопереключении, подвисал буфер после <code>Backspace</code>, ИИ-провайдер отвечал лишними фразами или светлая тема становилась блёклой на тёмных обоях — проблема записывалась на видео, разбиралась и правилась «на ходу» вместе с ИИ-ассистентами.
+            </p>
+            <p>
+              Так постепенно появились строгая FIFO-очередь событий <code>CGEventTap</code>, атомарная замена текста внутри собственного <code>NSTextView</code>, защита коротких английских слов и белый список для «ну / да / не», кликабельные подсказки орфографии поверх слова, 1-клик автообновление и переработанная светлая тема Liquid Glass.
+            </p>
+            <p>
+              Проект остаётся открытым: весь исходный код на GitHub можно изучать, форкать, дорабатывать под себя или присылать замечания по багам.
+            </p>
+          </div>
+
+          <div class="story-pillars">
+            <div class="pillar">
+              <strong>🔬 Практика вместо догадок</strong>
+              <span>Каждая фича обкатывалась на реальных сценариях ввода, переписки RU/EN/TH и системных ограничениях macOS TCC.</span>
+            </div>
+            <div class="pillar">
+              <strong>⚡ Итерации «на ходу» с ИИ</strong>
+              <span>Быстрые циклы «проверил в деле → нашёл крайний случай → покрыл unit-тестом → выпустил релиз».</span>
+            </div>
+            <div class="pillar">
+              <strong>🔒 Приватность по умолчанию</strong>
+              <span>Никакой аналитики, скрытых серверов и сбора нажатий клавиш. Всё, что вводится, остаётся только на вашем Mac.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Installation & First Launch -->
+    <section id="install">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-tag">Установка и первый запуск</span>
+          <h2>Запуск за одну минуту</h2>
+          <p>Требуется Mac на Apple Silicon (<code>M1 / M2 / M3 / M4+</code>) и macOS 26/27+.</p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="glass-card step-card">
+            <div class="step-num">1</div>
+            <h3>Скачайте <code>MacRay.dmg</code></h3>
+            <p>Загрузите последний релиз со страницы GitHub Releases по кнопке выше.</p>
+          </div>
+
+          <div class="glass-card step-card">
+            <div class="step-num">2</div>
+            <h3>Перенесите в «Программы»</h3>
+            <p>Откройте образ <code>.dmg</code>, перетащите <code>MacRay.app</code> в папку <code>Applications</code> и запустите приложение.</p>
+          </div>
+
+          <div class="glass-card step-card">
+            <div class="step-num">3</div>
+            <h3>Выдайте «Универсальный доступ»</h3>
+            <p><em>Системные настройки → Конфиденциальность и безопасность → Универсальный доступ</em> → включите <code>MacRay</code>. Микрофон и камера не требуются.</p>
+          </div>
+
+          <div class="glass-card step-card">
+            <div class="step-num">4</div>
+            <h3>Диагностика при необходимости</h3>
+            <p>Если что-то работает не так, откройте <em>Настройки (⚙) → Основные</em> — там есть кнопки «Открыть лог ошибок» и «Скопировать отчёт».</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Support & Contacts -->
+    <section id="support">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-tag">Поддержка и контакты</span>
+          <h2>Обратная связь и благодарность автору</h2>
+          <p>MacRay — 100% бесплатный проект с открытым исходным кодом. Если утилита экономит вам время каждый день, вы можете поддержать разработку или просто написать идею на почту.</p>
+        </div>
+
+        <div class="support-grid">
+          <div class="glass-card">
+            <h3>Реквизиты поддержки</h3>
+            <p>Автор: <strong>ELNUR KULIEV (KingKemal)</strong>. Нажмите «Копировать» рядом с удобным способом.</p>
+
+            <div class="donation-list">
+              <div class="donation-row">
+                <div class="donation-info">
+                  <div class="donation-label">Карта Kaspi</div>
+                  <div class="donation-value">4400 4303 0535 2541</div>
+                </div>
+                <button class="copy-btn" type="button" data-copy="4400 4303 0535 2541">Копировать</button>
+              </div>
+
+              <div class="donation-row">
+                <div class="donation-info">
+                  <div class="donation-label">USDT (TRC-20)</div>
+                  <div class="donation-value">TAdPn56N9XstC6UCGKyfRKFonpm7eVC1J6</div>
+                </div>
+                <button class="copy-btn" type="button" data-copy="TAdPn56N9XstC6UCGKyfRKFonpm7eVC1J6">Копировать</button>
+              </div>
+
+              <div class="donation-row">
+                <div class="donation-info">
+                  <div class="donation-label">USDT / ETH / BNB (EVM)</div>
+                  <div class="donation-value">0x2349d1a8353FFdEe9b248fB44ef08274A4DdDA31</div>
+                </div>
+                <button class="copy-btn" type="button" data-copy="0x2349d1a8353FFdEe9b248fB44ef08274A4DdDA31">Копировать</button>
+              </div>
+
+              <div class="donation-row">
+                <div class="donation-info">
+                  <div class="donation-label">TON</div>
+                  <div class="donation-value">UQB-aPnqWTfpRYnGayg0D30AFhWUgyb0yN1i9j-EZONeX74G</div>
+                </div>
+                <button class="copy-btn" type="button" data-copy="UQB-aPnqWTfpRYnGayg0D30AFhWUgyb0yN1i9j-EZONeX74G">Копировать</button>
+              </div>
+
+              <div class="donation-row">
+                <div class="donation-info">
+                  <div class="donation-label">Bitcoin (BTC)</div>
+                  <div class="donation-value">bc1qjed0gzh7ajs7mvhxxtsuns9rz099mq48jzrzfa</div>
+                </div>
+                <button class="copy-btn" type="button" data-copy="bc1qjed0gzh7ajs7mvhxxtsuns9rz099mq48jzrzfa">Копировать</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <h3>Связаться с разработчиком</h3>
+            <p>Нашли баг, есть идея по раскладкам, языкам или интерфейсу? Пишите напрямую на почту или открывайте Issue на GitHub.</p>
+
+            <div class="donation-list">
+              <div class="donation-row">
+                <div class="donation-info">
+                  <div class="donation-label">Электронная почта</div>
+                  <div class="donation-value">kulievelnur1986@gmail.com</div>
+                </div>
+                <button class="copy-btn" type="button" data-copy="kulievelnur1986@gmail.com">Копировать</button>
+              </div>
+            </div>
+
+            <div class="contact-actions">
+              <a class="btn btn-primary btn-sm" href="mailto:kulievelnur1986@gmail.com?subject=MacRay%20%E2%80%94%20%D0%BE%D1%82%D0%B7%D1%8B%D0%B2%20%D0%B8%D0%BB%D0%B8%20%D0%BE%D1%88%D0%B8%D0%B1%D0%BA%D0%B0">Написать на почту</a>
+              <a class="btn btn-glass btn-sm" href="https://github.com/KingKemal/MacRay/issues" target="_blank" rel="noopener noreferrer">GitHub Issues ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>MacRay · Создано в потоке вайбкодинга и практических экспериментов на macOS · MIT License</div>
+      <div class="footer-links">
+        <a href="https://github.com/KingKemal/MacRay/releases/latest">Последний релиз</a>
+        <a href="https://github.com/KingKemal/MacRay/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
+        <a href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite">Скопировано в буфер обмена</div>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var toggleBtn = document.getElementById('themeToggle');
+      var themeIcon = document.getElementById('themeIcon');
+      var themeLabel = document.getElementById('themeLabel');
+      var mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+      function effectiveTheme() {
+        var explicit = root.getAttribute('data-theme');
+        if (explicit === 'light' || explicit === 'dark') {
+          return explicit;
+        }
+        return mediaQuery.matches ? 'dark' : 'light';
+      }
+
+      function renderThemeButton() {
+        var isDark = effectiveTheme() === 'dark';
+        themeIcon.textContent = isDark ? '☀️' : '🌙';
+        themeLabel.textContent = isDark ? 'Светлая' : 'Тёмная';
+      }
+
+      renderThemeButton();
+
+      toggleBtn.addEventListener('click', function () {
+        var next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        try {
+          localStorage.setItem('macray-theme', next);
+        } catch (e) {}
+        renderThemeButton();
+      });
+
+      if (typeof mediaQuery.addEventListener === 'function') {
+        mediaQuery.addEventListener('change', renderThemeButton);
+      }
+
+      // Copy-to-clipboard buttons with toast notification
+      var toast = document.getElementById('toast');
+      var toastTimer = null;
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add('visible');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toast.classList.remove('visible');
+        }, 1800);
+      }
+
+      function copyText(value, button) {
+        function markCopied() {
+          var original = button.textContent;
+          button.textContent = 'Скопировано ✓';
+          button.classList.add('copied');
+          showToast('Скопировано в буфер обмена');
+          setTimeout(function () {
+            button.textContent = original;
+            button.classList.remove('copied');
+          }, 1600);
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(value).then(markCopied).catch(function () {
+            fallbackCopy(value, markCopied);
+          });
+        } else {
+          fallbackCopy(value, markCopied);
+        }
+      }
+
+      function fallbackCopy(value, onDone) {
+        var area = document.createElement('textarea');
+        area.value = value;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        try {
+          document.execCommand('copy');
+          onDone();
+        } catch (e) {}
+        document.body.removeChild(area);
+      }
+
+      var copyButtons = document.querySelectorAll('[data-copy]');
+      for (var i = 0; i < copyButtons.length; i++) {
+        copyButtons[i].addEventListener('click', function () {
+          copyText(this.getAttribute('data-copy'), this);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
