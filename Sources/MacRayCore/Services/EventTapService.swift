@@ -626,30 +626,53 @@ public actor EventTapService {
                     secondaryTable: secondaryTable
                 )
 
-                var validOrig: Bool? = nil
-                var validConv: Bool? = nil
+                var validOrigFull: Bool? = nil
+                var validConvFull: Bool? = nil
+                var validOrigStem: Bool? = nil
+                var validConvStem: Bool? = nil
+
+                let hasCyrillic = word.unicodeScalars.contains(where: TextTransformEngine.isCyrillicScalar)
+                let origLang = hasCyrillic ? "ru" : "en"
+                let targetLang = hasCyrillic ? "en" : "ru"
 
                 if candidateConverted != word {
-                    let hasCyrillic = word.unicodeScalars.contains(where: TextTransformEngine.isCyrillicScalar)
-                    let origLang = hasCyrillic ? "ru" : "en"
-                    let targetLang = hasCyrillic ? "en" : "ru"
-                    validOrig = await MainActor.run { Self.isKnownSystemWord(word, language: origLang) }
-                    if validOrig == false {
-                        validConv = await MainActor.run { Self.isKnownSystemWord(candidateConverted, language: targetLang) }
+                    validOrigFull = await MainActor.run { Self.isKnownSystemWord(word, language: origLang) }
+                    if validOrigFull == false {
+                        validConvFull = await MainActor.run { Self.isKnownSystemWord(candidateConverted, language: targetLang) }
                     } else {
-                        validConv = false
+                        validConvFull = false
                     }
                 }
 
-                let decision = transformEngine.evaluateLiveAutoSwitch(
+                // If trailing `,` or `.` prevented full word match (e.g. `ghbdtn,` -> `приветб`), also validate stem (`ghbdtn` -> `привет`)
+                if validConvFull != true, let last = word.last, (last == "," || last == "."), word.count >= 3 {
+                    let stem = String(word.dropLast())
+                    let (stemConverted, _) = transformEngine.convertWord(
+                        stem,
+                        primaryTable: primaryTable,
+                        secondaryTable: secondaryTable
+                    )
+                    if stemConverted != stem {
+                        validOrigStem = await MainActor.run { Self.isKnownSystemWord(stem, language: origLang) }
+                        if validOrigStem == false {
+                            validConvStem = await MainActor.run { Self.isKnownSystemWord(stemConverted, language: targetLang) }
+                        } else {
+                            validConvStem = false
+                        }
+                    }
+                }
+
+                let decision = transformEngine.evaluateLiveAutoSwitchSmart(
                     word: word,
                     mode: config.switcherMode,
                     protectCodeIdentifiers: config.protectCodeIdentifiers,
                     isInProtectedDictionary: inDictionary,
                     primaryTable: primaryTable,
                     secondaryTable: secondaryTable,
-                    isValidOriginalInCurrentLanguage: validOrig,
-                    isValidConvertedInTargetLanguage: validConv
+                    isValidOriginalFull: validOrigFull,
+                    isValidConvertedFull: validConvFull,
+                    isValidOriginalStem: validOrigStem,
+                    isValidConvertedStem: validConvStem
                 )
                 if case let .convert(converted, targetLayoutID) = decision {
                     let boundaryText = boundaryChar == "\n" ? "\n" : String(boundaryChar)
@@ -844,9 +867,9 @@ public actor EventTapService {
         }
 
         if deleteUTF16Count > 0 {
-            await sendPacedBackspaces(count: deleteUTF16Count, spacingNanoseconds: isMacRayFrontmost ? 3_200_000 : 2_200_000)
+            await sendPacedBackspaces(count: deleteUTF16Count, spacingNanoseconds: isMacRayFrontmost ? 3_500_000 : 2_600_000)
             // Brief settle pause so Electron/Chromium/Telegram/NSTextView finish applying deletes before Cmd+V arrives.
-            try? await Task.sleep(nanoseconds: isMacRayFrontmost ? 32_000_000 : 24_000_000)
+            try? await Task.sleep(nanoseconds: isMacRayFrontmost ? 35_000_000 : 26_000_000)
         }
 
         // Clipboard paste with 400 ms preservation is universally reliable across Safari, Chrome, Telegram, WhatsApp, Notes, and Xcode.

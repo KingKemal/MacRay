@@ -207,11 +207,31 @@ struct SpellCheckingTextView: NSViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
-            guard bubbleController.isVisible, let textView else { return }
-            let sel = textView.selectedRange()
-            if sel.length > 0 {
+            guard !isProgrammaticUpdate,
+                  parent.spellCheckEnabled,
+                  let textView,
+                  let window = textView.window else {
                 dismissSuggestions()
+                return
             }
+            let sel = textView.selectedRange()
+            guard sel.length > 0 else { return }
+
+            let nsContent = textView.string as NSString
+            guard NSMaxRange(sel) <= nsContent.length else {
+                dismissSuggestions()
+                return
+            }
+            let selectedSnippet = nsContent.substring(with: sel).trimmingCharacters(in: .whitespacesAndNewlines)
+            // Only show suggestion bubble on single-word selection (dismiss on multi-word drag selections)
+            guard !selectedSnippet.isEmpty,
+                  selectedSnippet.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else {
+                dismissSuggestions()
+                return
+            }
+            let probeLocation = sel.location + (sel.length / 2)
+            let underlined = textView.redUnderlineRange(near: probeLocation)
+            showSuggestionsIfMisspelled(at: probeLocation, underlinedRange: underlined, in: textView, window: window)
         }
 
         func textView(
@@ -253,13 +273,32 @@ struct SpellCheckingTextView: NSViewRepresentable {
         func handleLeftClick(at location: Int, selectionLength: Int, underlinedRange: NSRange?) {
             parent.onResetAutoSwitchBuffer()
             guard parent.spellCheckEnabled,
-                  selectionLength == 0,
                   let textView,
                   let window = textView.window else {
                 dismissSuggestions()
                 return
             }
+            if selectionLength > 0 {
+                let nsContent = textView.string as NSString
+                guard location >= 0, location + selectionLength <= nsContent.length else {
+                    dismissSuggestions()
+                    return
+                }
+                let selected = nsContent.substring(with: NSRange(location: location, length: selectionLength))
+                if selected.rangeOfCharacter(from: .whitespacesAndNewlines) != nil {
+                    dismissSuggestions()
+                    return
+                }
+            }
+            showSuggestionsIfMisspelled(at: location, underlinedRange: underlinedRange, in: textView, window: window)
+        }
 
+        private func showSuggestionsIfMisspelled(
+            at location: Int,
+            underlinedRange: NSRange?,
+            in textView: MacRayTranslatorNSTextView,
+            window: NSWindow
+        ) {
             let content = textView.string
             guard let match = TranslatorSpellHelper.inspectMisspelledWord(
                 at: location,
@@ -436,7 +475,7 @@ final class MacRayTranslatorNSTextView: NSTextView {
 
     /// Reads the exact red-underlined `.spellingState` range drawn by macOS's `NSLayoutManager`
     /// at or immediately before `index`, guaranteeing click-to-suggest works on every red-underlined word.
-    private func redUnderlineRange(near index: Int) -> NSRange? {
+    func redUnderlineRange(near index: Int) -> NSRange? {
         guard let layoutManager else { return nil }
         let totalLength = (string as NSString).length
         guard totalLength > 0 else { return nil }

@@ -21,6 +21,7 @@
 		0EAEF620C327E7EC8B4C9E49 /* PerAppLayoutService.swift */ = {isa = PBXBuildFile; fileRef = 7AF7B26F7A0DB89D4B02090A /* Sources/MacRayCore/Services/PerAppLayoutService.swift */; };
 		123601DB9DC29524BF7011AA /* PermissionsService.swift */ = {isa = PBXBuildFile; fileRef = 8091C7B49DC74DCA49855AAA /* Sources/MacRayCore/Services/PermissionsService.swift */; };
 		8BC88E162778B7301C6AFE6F /* SecureInputGuard.swift */ = {isa = PBXBuildFile; fileRef = 019325DA687DD22E85D48697 /* Sources/MacRayCore/Services/SecureInputGuard.swift */; };
+		DA0F6D21DEC17B0E08B937E1 /* SelfUpdateInstaller.swift */ = {isa = PBXBuildFile; fileRef = 449361CAE2A8FB3538065A2A /* Sources/MacRayCore/Services/SelfUpdateInstaller.swift */; };
 		CDA22E17516EFD4004E6AE65 /* SettingsStore.swift */ = {isa = PBXBuildFile; fileRef = 384DD1E654D96EB93003EA45 /* Sources/MacRayCore/Services/SettingsStore.swift */; };
 		8376878059AD1D86E6AB962D /* TextTransformEngine.swift */ = {isa = PBXBuildFile; fileRef = 1DFDEE4485E14FAC628A2851 /* Sources/MacRayCore/Services/TextTransformEngine.swift */; };
 		A8C33EF2D67FD0FE36D9B1F8 /* TranslationHistoryStore.swift */ = {isa = PBXBuildFile; fileRef = CB3A07E435381682E5A12651 /* Sources/MacRayCore/Services/TranslationHistoryStore.swift */; };
@@ -84,6 +85,7 @@
 		7AF7B26F7A0DB89D4B02090A /* PerAppLayoutService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PerAppLayoutService.swift"; path = "Sources/MacRayCore/Services/PerAppLayoutService.swift"; sourceTree = "<group>"; };
 		8091C7B49DC74DCA49855AAA /* PermissionsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PermissionsService.swift"; path = "Sources/MacRayCore/Services/PermissionsService.swift"; sourceTree = "<group>"; };
 		019325DA687DD22E85D48697 /* SecureInputGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SecureInputGuard.swift"; path = "Sources/MacRayCore/Services/SecureInputGuard.swift"; sourceTree = "<group>"; };
+		449361CAE2A8FB3538065A2A /* SelfUpdateInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SelfUpdateInstaller.swift"; path = "Sources/MacRayCore/Services/SelfUpdateInstaller.swift"; sourceTree = "<group>"; };
 		384DD1E654D96EB93003EA45 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsStore.swift"; path = "Sources/MacRayCore/Services/SettingsStore.swift"; sourceTree = "<group>"; };
 		1DFDEE4485E14FAC628A2851 /* TextTransformEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TextTransformEngine.swift"; path = "Sources/MacRayCore/Services/TextTransformEngine.swift"; sourceTree = "<group>"; };
 		CB3A07E435381682E5A12651 /* TranslationHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TranslationHistoryStore.swift"; path = "Sources/MacRayCore/Services/TranslationHistoryStore.swift"; sourceTree = "<group>"; };
@@ -159,6 +161,7 @@
 				7AF7B26F7A0DB89D4B02090A /* PerAppLayoutService.swift */,
 				8091C7B49DC74DCA49855AAA /* PermissionsService.swift */,
 				019325DA687DD22E85D48697 /* SecureInputGuard.swift */,
+				449361CAE2A8FB3538065A2A /* SelfUpdateInstaller.swift */,
 				384DD1E654D96EB93003EA45 /* SettingsStore.swift */,
 				1DFDEE4485E14FAC628A2851 /* TextTransformEngine.swift */,
 				CB3A07E435381682E5A12651 /* TranslationHistoryStore.swift */,
@@ -322,6 +325,7 @@
 				0EAEF620C327E7EC8B4C9E49 /* PerAppLayoutService.swift */,
 				123601DB9DC29524BF7011AA /* PermissionsService.swift */,
 				8BC88E162778B7301C6AFE6F /* SecureInputGuard.swift */,
+				DA0F6D21DEC17B0E08B937E1 /* SelfUpdateInstaller.swift */,
 				CDA22E17516EFD4004E6AE65 /* SettingsStore.swift */,
 				8376878059AD1D86E6AB962D /* TextTransformEngine.swift */,
 				A8C33EF2D67FD0FE36D9B1F8 /* TranslationHistoryStore.swift */,
@@ -438,10 +442,10 @@
 				CODE_SIGN_ENTITLEMENTS = Resources/MacRay.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 20;
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks");
-				MARKETING_VERSION = 2.0.1;
+				MARKETING_VERSION = 2.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kingkemal.macray;
 				PRODUCT_NAME = MacRay;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -456,10 +460,10 @@
 				CODE_SIGN_ENTITLEMENTS = Resources/MacRay.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 20;
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks");
-				MARKETING_VERSION = 2.0.1;
+				MARKETING_VERSION = 2.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kingkemal.macray;
 				PRODUCT_NAME = MacRay;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;

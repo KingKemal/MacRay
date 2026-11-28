@@ -7,38 +7,39 @@ import ServiceManagement
 import SwiftUI
 import Translation
 import UniformTypeIdentifiers
+import UserNotifications
 
 public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
+    case general
     case translator
     case switcher
-    case general
     case support
 
     public var id: String { rawValue }
 
     public var titleKey: String {
         switch self {
+        case .general: return "nav.general"
         case .translator: return "nav.translator"
         case .switcher: return "nav.switcher"
-        case .general: return "nav.general"
         case .support: return "nav.support"
         }
     }
 
     public var symbolName: String {
         switch self {
+        case .general: return "slider.horizontal.3"
         case .translator: return "translate"
         case .switcher: return "keyboard"
-        case .general: return "slider.horizontal.3"
         case .support: return "heart.fill"
         }
     }
 
     public var accentColor: Color {
         switch self {
+        case .general: return .blue
         case .translator: return .teal
         case .switcher: return .indigo
-        case .general: return .blue
         case .support: return .red
         }
     }
@@ -55,7 +56,7 @@ public enum KeyTestStatus: Equatable, Sendable {
 public final class MacRayAppState {
     // Settings & navigation (rendered cleanly inside the same anchored NSPopover)
     public var settings: MacRaySettings
-    public var selectedSection: SettingsSection = .translator
+    public var selectedSection: SettingsSection = .general
     public var isShowingSettingsInWindow: Bool = false
     public var showOnboarding: Bool
     public var isPopoverContentExpanded: Bool = true
@@ -92,10 +93,12 @@ public final class MacRayAppState {
     public var geminiKeyTestStatus: KeyTestStatus?
     public var openAIKeyTestStatus: KeyTestStatus?
 
-    // GitHub Releases Auto-Update State
+    // GitHub Releases Auto-Update & 1-Click Self-Updater State
     public var isCheckingUpdates: Bool = false
     public var isDownloadingUpdate: Bool = false
     public var availableRelease: ReleaseInfo?
+    public var latestKnownRelease: ReleaseInfo?
+    public var selfUpdatePhase: SelfUpdatePhase = .idle
     public var updateStatusText: String?
 
     public var toastMessage: String?
@@ -111,11 +114,13 @@ public final class MacRayAppState {
     public let eventTapService: EventTapService
     public let translationRouter: TranslationRouterService
     public let updateService: UpdateService
+    public let selfUpdateInstaller: SelfUpdateInstaller
     public let errorLogService: ErrorLogService
 
     private var workspaceObserver: NSObjectProtocol?
     private var inputSourceObserver: NSObjectProtocol?
     private var permissionPollTask: Task<Void, Never>?
+    private var dailyUpdateTimerTask: Task<Void, Never>?
     private var saveDebounceTask: Task<Void, Never>?
     private var activeTranslationTask: Task<Void, Never>?
     private var pendingHistoryCommitTask: Task<Void, Never>?
@@ -161,6 +166,7 @@ public final class MacRayAppState {
         self.eventTapService = eventTap
         self.translationRouter = translationRouter
         self.updateService = updateService
+        self.selfUpdateInstaller = SelfUpdateInstaller()
         self.errorLogService = errorLogService
 
         self.settings = initialSettings
@@ -232,9 +238,7 @@ public final class MacRayAppState {
                 self.openQuickTranslator()
             }
 
-            if loadedSettings.autoCheckForUpdates {
-                await self.checkForUpdates(manual: false)
-            }
+            self.startDailyUpdateCheckLoop()
         }
 
         permissionPollTask = Task { [weak self] in
@@ -462,7 +466,23 @@ public final class MacRayAppState {
         }
     }
 
-    // MARK: - Auto-Update via GitHub Releases
+    // MARK: - Auto-Update via GitHub Releases & 1-Click Self-Updater
+
+    private func startDailyUpdateCheckLoop() {
+        dailyUpdateTimerTask?.cancel()
+        dailyUpdateTimerTask = Task { [weak self] in
+            // Short 10-second delay after launch so startup remains instantaneous
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            while !Task.isCancelled {
+                guard let self else { return }
+                if self.settings.autoCheckForUpdates {
+                    await self.checkForUpdates(manual: false)
+                }
+                // Check again once every 24 hours
+                try? await Task.sleep(nanoseconds: 86_400_000_000_000)
+            }
+        }
+    }
 
     public func checkForUpdates(manual: Bool) async {
         guard !isCheckingUpdates else { return }
@@ -471,11 +491,14 @@ public final class MacRayAppState {
             updateStatusText = t("update.checking")
         }
 
-        let result = await updateService.checkForUpdates(
+        let (result, latestRelease) = await updateService.checkForUpdatesDetailed(
             force: manual,
             lastCheckDate: settings.lastUpdateCheckDate
         )
         isCheckingUpdates = false
+        if let latestRelease {
+            latestKnownRelease = latestRelease
+        }
 
         switch result {
         case .skippedRecentlyChecked:
@@ -506,11 +529,18 @@ public final class MacRayAppState {
             }
         case .updateAvailable(let release):
             settings.lastUpdateCheckDate = Date()
-            persistSettings()
             availableRelease = release
+            latestKnownRelease = release
             updateStatusText = localizer.languageCode == "ru"
-                ? "Доступна новая версия MacRay v\(release.versionString)"
+                ? "Доступно обновление MacRay v\(release.versionString)"
                 : "New version available: MacRay v\(release.versionString)"
+
+            if settings.lastNotifiedUpdateVersion != release.versionString {
+                settings.lastNotifiedUpdateVersion = release.versionString
+                postNativeUpdateNotification(for: release)
+            }
+            persistSettings()
+
             if manual {
                 showToast(updateStatusText ?? "")
             }
@@ -521,6 +551,93 @@ public final class MacRayAppState {
                     ? "Не удалось проверить обновления: \(message)"
                     : "Update check failed: \(message)"
                 showToast(updateStatusText ?? "")
+            }
+        }
+    }
+
+    private func postNativeUpdateNotification(for release: ReleaseInfo) {
+        let title = localizer.languageCode == "ru"
+            ? "Доступно обновление MacRay v\(release.versionString)"
+            : "MacRay v\(release.versionString) Available"
+        let formattedNotes = UpdateService.formatReleaseNotes(release.releaseNotes)
+        let firstLine = formattedNotes
+            .components(separatedBy: .newlines)
+            .first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
+        let body = firstLine ?? (localizer.languageCode == "ru"
+            ? "Откройте Настройки → Основные, чтобы посмотреть изменения и обновиться в один клик."
+            : "Open Settings → General to inspect What's New and update in 1 click.")
+        let identifier = "com.kingkemal.macray.update.\(release.versionString)"
+
+        Task { @MainActor in
+            let center = UNUserNotificationCenter.current()
+            let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.sound = .default
+            let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+            try? await center.add(request)
+        }
+    }
+
+    /// Seamless 1-click in-app self-updater: downloads DMG with progress, silently mounts & verifies
+    /// Bundle ID, stages `MacRay.app`, spawns detached swap/relaunch helper, and terminates cleanly.
+    /// Gracefully falls back to saving & revealing `MacRay.dmg` in Finder if `/Applications` is not writable.
+    public func installAvailableUpdateNow() {
+        guard !selfUpdatePhase.isBusy,
+              let release = availableRelease,
+              let assetURL = release.downloadableAssetURL else {
+            if let page = availableRelease?.releasePageURL {
+                NSWorkspace.shared.open(page)
+            }
+            return
+        }
+
+        HapticFeedback.medium()
+        selfUpdatePhase = .downloading(progress: 0.02)
+        isDownloadingUpdate = true
+
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let targetApp = try await self.selfUpdateInstaller.downloadAndPrepareInstall(
+                    from: assetURL,
+                    onPhase: { [weak self] phase in
+                        await MainActor.run {
+                            self?.selfUpdatePhase = phase
+                        }
+                    }
+                )
+                await self.errorLogService.log(.info, category: "Update", message: "Prepared 1-click self-update v\(release.versionString) -> \(targetApp.path); restarting app")
+                HapticFeedback.medium()
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                NSApplication.shared.terminate(nil)
+            } catch let updateErr as SelfUpdateError {
+                self.isDownloadingUpdate = false
+                let message = updateErr.localizedDescription
+                self.selfUpdatePhase = .failed(message)
+                await self.errorLogService.log(.warn, category: "Update", message: "Self-update fallback: \(message)")
+                if case let .destinationNotWritable(localDMG, _) = updateErr {
+                    let downloadsDir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+                        ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+                    let dest = downloadsDir.appendingPathComponent(release.downloadableAssetName ?? "MacRay.dmg")
+                    try? FileManager.default.removeItem(at: dest)
+                    if (try? FileManager.default.copyItem(at: localDMG, to: dest)) != nil {
+                        NSWorkspace.shared.activateFileViewerSelecting([dest])
+                        self.showToast(self.localizer.languageCode == "ru" ? "Нет прав на /Applications — MacRay.dmg открыт в Загрузках" : "Could not write to /Applications — revealed MacRay.dmg in Downloads")
+                        return
+                    }
+                }
+                self.showToast(message)
+                self.downloadAvailableUpdateAsset()
+            } catch {
+                self.isDownloadingUpdate = false
+                let message = error.localizedDescription
+                self.selfUpdatePhase = .failed(message)
+                await self.errorLogService.log(.error, category: "Update", message: "Self-update failed: \(message)")
+                self.showToast(self.localizer.languageCode == "ru" ? "Не удалось автообновить — скачиваю MacRay.dmg в Загрузки" : "Auto-update failed — saving MacRay.dmg to Downloads")
+                self.downloadAvailableUpdateAsset()
             }
         }
     }
@@ -620,6 +737,7 @@ public final class MacRayAppState {
 
     public func shutdown() async {
         permissionPollTask?.cancel()
+        dailyUpdateTimerTask?.cancel()
         saveDebounceTask?.cancel()
         activeTranslationTask?.cancel()
         pendingHistoryCommitTask?.cancel()

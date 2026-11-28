@@ -2,6 +2,28 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.1.0] — 2026-11-28
+
+### Added
+- **1-Click In-App Self-Updater (`SelfUpdateInstaller.swift`)**:
+  - Downloads `MacRay.dmg` with live byte-level progress, silently mounts via `hdiutil attach -nobrowse -quiet -plist`, verifies `CFBundleIdentifier == "com.kingkemal.macray"`, stages the updated app, detaches the DMG cleanly, spawns a detached `/bin/sh` helper that waits for exit, atomically swaps the bundle, clears quarantine xattr, and relaunches the new `MacRay.app` automatically (with graceful fallback to Downloads/Finder if `/Applications` isn't writable).
+- **Automated Daily Update Check + Native macOS Notification + Expandable «Что нового»**:
+  - Checks GitHub Releases once every 24 hours (starting 10 seconds after launch), posts a single native `UNUserNotificationCenter` notification per discovered version tag, shows a subtle Liquid Glass notification dot on the `⚙` icon, and renders a collapsible `DisclosureGroup` («Что нового в vX.Y.Z») with cleanly formatted release notes right inside Settings → Основные.
+- **Stable Designated Requirement Code Signing in `Scripts/package_installer.sh`**:
+  - Automatically signs `MacRay.app` with `"MacRay Local Sign"` and stable Designated Requirement (`=designated => identifier "com.kingkemal.macray" and certificate leaf[subject.CN] = "MacRay Local Sign"`) when installed in Keychain so macOS TCC preserves Accessibility permission across updates, verifying with `codesign --verify --deep --strict` and `codesign -d -r -`.
+
+### Changed
+- **Logical 4-Tab Settings Order (`Основные` First)**:
+  - Reordered the centered Liquid Glass Settings tab bar to **`Основные` | `Переводчик` | `Раскладка` | `Поддержка`** with `Основные` as default first tab.
+
+### Fixed
+- **Hardened `CGEventTap` Russian Punctuation-Letter Auto-Switching & Short English Protection**:
+  - Punctuation keys representing Russian letters (`,eltn` → `будет`, `nfr;t` → `также`, `[jhjij` → `хорошо`, `.,rf` → `юбка`, `cj;fktyb.` → `сожалению`) stay intact inside the typing buffer and convert cleanly, while trailing sentence punctuation (`ghbdtn,` → `привет,`) is preserved accurately.
+  - Added built-in protection for genuine short English words & tech acronyms (`ok`, `no`, `in`, `on`, `mac`, `git`, `api`, `url`, `http`, `com`) so they are never falsely converted.
+  - Increased backspace pacing (`2.6 ms` external / `3.5 ms` fallback + atomic in-process `NSTextView` replacer inside MacRay) for zero dropped characters.
+- **Spellcheck Suggestions on Both Left-Click & Single-Word Selection**:
+  - Floating Liquid Glass suggestion bubble now opens reliably on both left-click and single-word selection of genuinely misspelled words while strictly validating complete word tokens and dismissing immediately on typing.
+
 ## [2.0.1] — 2026-11-28
 
 ### Fixed

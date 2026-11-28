@@ -43,6 +43,16 @@ public struct TextTransformEngine: Sendable {
     private static let cyrillicVowels: Set<Character> = ["а", "е", "ё", "и", "о", "у", "ы", "э", "ю", "я"]
     private static let latinVowels: Set<Character> = ["a", "e", "i", "o", "u", "y"]
 
+    /// Short everyday English words and tech acronyms that must NEVER be falsely converted to Cyrillic.
+    public static let protectedShortEnglishTokens: Set<String> = [
+        "ok", "no", "in", "on", "to", "at", "by", "or", "an", "as", "is", "it",
+        "if", "of", "do", "go", "so", "up", "we", "me", "my", "he", "be", "us",
+        "mac", "git", "api", "url", "http", "https", "com", "org", "net", "app",
+        "dmg", "ssh", "sql", "json", "yaml", "xml", "css", "html", "ios", "sdk",
+        "cli", "cpu", "gpu", "ram", "ssd", "vpn", "dns", "tcp", "udp", "pdf",
+        "png", "jpg", "svg", "zip", "tar", "dev", "pro", "max", "air", "yes",
+    ]
+
     public init() {}
 
     // MARK: - 1. Code Identifier, Anglicism & Mixed-Script Guard
@@ -146,6 +156,11 @@ public struct TextTransformEngine: Sendable {
         }
         guard word.count >= 2 else { return .keepOriginal }
 
+        // Guard genuine short English words & tech acronyms against false conversion
+        if Self.protectedShortEnglishTokens.contains(word.lowercased()) {
+            return .keepOriginal
+        }
+
         let hasCyrillic = word.unicodeScalars.contains(where: Self.isCyrillicScalar)
         let hasLatin = word.unicodeScalars.contains(where: Self.isLatinScalar)
 
@@ -181,6 +196,92 @@ public struct TextTransformEngine: Sendable {
         } else if hasCyrillic {
             if shouldSwitchRussianToLatin(original: word, converted: converted) {
                 return .convert(convertedWord: converted, targetLayoutID: targetLayoutID)
+            }
+        }
+
+        return .keepOriginal
+    }
+
+    /// Evaluates live auto-switching while smartly distinguishing English punctuation keys that represent
+    /// Russian letters (`,eltn` → `будет`, `nfr;t` → `также`, `[jhjij` → `хорошо`, `.,rf` → `юбка`,
+    /// `cj;fktyb.` → `сожалению`) from genuine trailing sentence punctuation (`ghbdtn,` → `привет,`).
+    public func evaluateLiveAutoSwitchSmart(
+        word: String,
+        mode: SwitcherMode,
+        protectCodeIdentifiers: Bool,
+        isInProtectedDictionary: Bool,
+        primaryTable: KeyboardLayoutTable,
+        secondaryTable: KeyboardLayoutTable,
+        isValidOriginalFull: Bool?,
+        isValidConvertedFull: Bool?,
+        isValidOriginalStem: Bool? = nil,
+        isValidConvertedStem: Bool? = nil
+    ) -> AutoSwitchDecision {
+        // 1. Dictionary-confirmed full token first (handles `,eltn` -> `будет`, `nfr;t` -> `также`,
+        // `[jhjij` -> `хорошо`, `.,rf` -> `юбка`, `cj;fktyb.` -> `сожалению`).
+        if isValidOriginalFull == false && isValidConvertedFull == true {
+            return evaluateLiveAutoSwitch(
+                word: word,
+                mode: mode,
+                protectCodeIdentifiers: protectCodeIdentifiers,
+                isInProtectedDictionary: isInProtectedDictionary,
+                primaryTable: primaryTable,
+                secondaryTable: secondaryTable,
+                isValidOriginalInCurrentLanguage: isValidOriginalFull,
+                isValidConvertedInTargetLanguage: isValidConvertedFull
+            )
+        }
+
+        // 2. If word ends with trailing `,` or `.` (e.g. `ghbdtn,` -> `привет,`) and full conversion (`приветб`)
+        // is NOT a valid word while the stem (`привет`) IS valid, convert the stem and preserve trailing punctuation!
+        if let last = word.last, (last == "," || last == "."), word.count >= 3,
+           isValidConvertedFull != true,
+           isValidOriginalStem == false && isValidConvertedStem == true {
+            let stem = String(word.dropLast())
+            let stemDecision = evaluateLiveAutoSwitch(
+                word: stem,
+                mode: mode,
+                protectCodeIdentifiers: protectCodeIdentifiers,
+                isInProtectedDictionary: isInProtectedDictionary,
+                primaryTable: primaryTable,
+                secondaryTable: secondaryTable,
+                isValidOriginalInCurrentLanguage: isValidOriginalStem,
+                isValidConvertedInTargetLanguage: isValidConvertedStem
+            )
+            if case let .convert(convertedStem, targetLayoutID) = stemDecision {
+                return .convert(convertedWord: convertedStem + String(last), targetLayoutID: targetLayoutID)
+            }
+        }
+
+        // 3. Heuristic fallback on full token (then stem if trailing `,`/`.`)
+        let fullDecision = evaluateLiveAutoSwitch(
+            word: word,
+            mode: mode,
+            protectCodeIdentifiers: protectCodeIdentifiers,
+            isInProtectedDictionary: isInProtectedDictionary,
+            primaryTable: primaryTable,
+            secondaryTable: secondaryTable,
+            isValidOriginalInCurrentLanguage: isValidOriginalFull,
+            isValidConvertedInTargetLanguage: isValidConvertedFull
+        )
+        if case .convert = fullDecision {
+            return fullDecision
+        }
+
+        if let last = word.last, (last == "," || last == "."), word.count >= 3 {
+            let stem = String(word.dropLast())
+            let stemDecision = evaluateLiveAutoSwitch(
+                word: stem,
+                mode: mode,
+                protectCodeIdentifiers: protectCodeIdentifiers,
+                isInProtectedDictionary: isInProtectedDictionary,
+                primaryTable: primaryTable,
+                secondaryTable: secondaryTable,
+                isValidOriginalInCurrentLanguage: isValidOriginalStem,
+                isValidConvertedInTargetLanguage: isValidConvertedStem
+            )
+            if case let .convert(convertedStem, targetLayoutID) = stemDecision {
+                return .convert(convertedWord: convertedStem + String(last), targetLayoutID: targetLayoutID)
             }
         }
 

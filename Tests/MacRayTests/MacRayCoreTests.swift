@@ -452,16 +452,126 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v2.0.1, 2.1, 2.10, and v2.0.0 accurately")
+    @Test("SemanticVersion compares v2.1.0, 2.2, 2.10, and v2.0.1 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "2.0.1")
-        #expect(AppUpdateConfig.currentBuild == "19")
-        #expect(SemanticVersion("2.0.0") < SemanticVersion("2.0.1"))
-        #expect(SemanticVersion("2.0.1") < SemanticVersion("2.1"))
-        #expect(SemanticVersion("2.0.1") < SemanticVersion("2.10"))
-        #expect(SemanticVersion("v2.0") == SemanticVersion("2.0.0"))
-        #expect(!(SemanticVersion("2.0") < SemanticVersion("v2.0.0")))
+        #expect(AppUpdateConfig.currentVersion == "2.1.0")
+        #expect(AppUpdateConfig.currentBuild == "20")
+        #expect(SemanticVersion("2.0.1") < SemanticVersion("2.1.0"))
+        #expect(SemanticVersion("2.1.0") < SemanticVersion("2.2"))
+        #expect(SemanticVersion("2.1.0") < SemanticVersion("2.10"))
+        #expect(SemanticVersion("v2.1") == SemanticVersion("2.1.0"))
+        #expect(!(SemanticVersion("2.1") < SemanticVersion("v2.1.0")))
         #expect(SemanticVersion("1.5.0") < SemanticVersion("2.0.0"))
+    }
+
+    @Test("Russian punctuation-letter auto-switching, short English whitelist, 24h update throttle, release notes formatting, and DMG plist parsing")
+    func v210HardenedSwitcherAndSelfUpdaterSuite() async throws {
+        let engine = TextTransformEngine()
+        let us = KeyboardLayoutMapper.referenceUSLayout
+        let ru = KeyboardLayoutMapper.referenceRussianLayout
+
+        // 1. Russian letters on English punctuation keys must NEVER split the buffer and must convert cleanly
+        let punctCases: [(String, String)] = [
+            (",eltn", "будет"),
+            ("nfr;t", "также"),
+            ("[jhjij", "хорошо"),
+            (".,rf", "юбка"),
+            ("cj;fktyb.", "сожалению"),
+        ]
+        for (typed, expected) in punctCases {
+            var buf = VolatileTypingBuffer()
+            for ch in typed { buf.appendCharacter(ch) }
+            #expect(buf.currentWord == typed, "Punctuation key prematurely split buffer for \(typed)")
+            let decision = engine.evaluateLiveAutoSwitchSmart(
+                word: typed,
+                mode: .liveAutoSwitch,
+                protectCodeIdentifiers: true,
+                isInProtectedDictionary: false,
+                primaryTable: us,
+                secondaryTable: ru,
+                isValidOriginalFull: false,
+                isValidConvertedFull: true
+            )
+            #expect(decision == .convert(convertedWord: expected, targetLayoutID: ru.layoutID))
+        }
+
+        // Trailing sentence punctuation (`ghbdtn,` -> `привет,`) preserves comma when stem is valid Russian
+        let commaDecision = engine.evaluateLiveAutoSwitchSmart(
+            word: "ghbdtn,",
+            mode: .liveAutoSwitch,
+            protectCodeIdentifiers: true,
+            isInProtectedDictionary: false,
+            primaryTable: us,
+            secondaryTable: ru,
+            isValidOriginalFull: false,
+            isValidConvertedFull: false,
+            isValidOriginalStem: false,
+            isValidConvertedStem: true
+        )
+        #expect(commaDecision == .convert(convertedWord: "привет,", targetLayoutID: ru.layoutID))
+
+        // 2. Genuine short English words & tech acronyms are NEVER falsely converted
+        for safeWord in ["ok", "no", "in", "on", "mac", "git", "api", "url", "http", "com"] {
+            let decision = engine.evaluateLiveAutoSwitchSmart(
+                word: safeWord,
+                mode: .liveAutoSwitch,
+                protectCodeIdentifiers: true,
+                isInProtectedDictionary: false,
+                primaryTable: us,
+                secondaryTable: ru,
+                isValidOriginalFull: false,
+                isValidConvertedFull: true
+            )
+            #expect(decision == .keepOriginal, "False auto-switch on safe English token: \(safeWord)")
+        }
+
+        // 3. Mid-word backspace editing tracks exact length and resets cleanly on clearAll
+        var editBuf = VolatileTypingBuffer()
+        for ch in "ghbdx" { editBuf.appendCharacter(ch) }
+        editBuf.handleBackspace()
+        for ch in "tn" { editBuf.appendCharacter(ch) }
+        #expect(editBuf.currentWord == "ghbdtn")
+        #expect(VolatileTypingBuffer.backspaceCountForReplacement(word: editBuf.currentWord, boundaryChar: " ") == 7)
+        editBuf.clearAll()
+        #expect(editBuf.currentWord.isEmpty)
+
+        // 4. 24-hour update check throttle & GitHub Markdown release notes parser
+        let updater = UpdateService(currentVersionString: "2.1.0", checkIntervalSeconds: 86_400)
+        let now = Date()
+        #expect(await updater.shouldPerformAutomaticCheck(lastCheckDate: nil, now: now) == true)
+        #expect(await updater.shouldPerformAutomaticCheck(lastCheckDate: now.addingTimeInterval(-3600), now: now) == false)
+        #expect(await updater.shouldPerformAutomaticCheck(lastCheckDate: now.addingTimeInterval(-90_000), now: now) == true)
+
+        let rawNotes = """
+        # MacRay v2.2.0
+        - **Fast**: `1-click` self-updater
+        ---
+        * Clean Liquid Glass polish
+        """
+        let formatted = UpdateService.formatReleaseNotes(rawNotes)
+        #expect(formatted.contains("MacRay v2.2.0"))
+        #expect(formatted.contains("• Fast: 1-click self-updater"))
+        #expect(formatted.contains("• Clean Liquid Glass polish"))
+        #expect(!formatted.contains("**"))
+        #expect(!formatted.contains("---"))
+
+        // 5. SelfUpdateInstaller hdiutil -plist mount point parser
+        let samplePlist = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>system-entities</key>
+          <array>
+            <dict>
+              <key>dev-entry</key><string>/dev/disk9s1</string>
+              <key>mount-point</key><string>/Volumes/MacRay 2.1.0 Installer</string>
+            </dict>
+          </array>
+        </dict>
+        </plist>
+        """
+        #expect(SelfUpdateInstaller.parseMountPoint(fromHdiutilPlist: Data(samplePlist.utf8)) == "/Volumes/MacRay 2.1.0 Installer")
     }
 
     @Test("Auto-flip flips locked source when target language pasted, history rejects identical entries, and buffer resets cleanly after slash punctuation")

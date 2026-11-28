@@ -4351,97 +4351,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добро пожаловать в MacRay v2.0.1"
+            "value": "Добро пожаловать в MacRay v2.1.0"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ยินดีต้อนรับสู่ MacRay v2.0.1"
+            "value": "ยินดีต้อนรับสู่ MacRay v2.1.0"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.0.1"
+            "value": "Welcome to MacRay v2.1.0"
           }
         }
       }
@@ -5058,97 +5058,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Проверяет новые релизы на GitHub не чаще одного раза в сутки при наличии интернета. Никогда не перезаписывает приложение скрытно — вы сами решаете, когда скачать обновление."
+            "value": "Проверяет GitHub Releases раз в 24 часа и присылает системное уведомление macOS при выходе новой версии. Вы сами решаете, когда нажать «Обновить сейчас»."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ตรวจสอบเวอร์ชันใหม่จาก GitHub Releases สูงสุดวันละ 1 ครั้ง และจะไม่เขียนทับแอปโดยไม่ได้รับอนุญาต"
+            "value": "ตรวจสอบ GitHub Releases ทุก 24 ชั่วโมงและแจ้งเตือนบน macOS เมื่อมีเวอร์ชันใหม่ โดยคุณเป็นผู้ตัดสินใจกดอัปเดตเอง"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download."
+            "value": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now."
           }
         }
       }
@@ -5159,97 +5159,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Автоматически проверять обновления"
+            "value": "Проверять обновления раз в день"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ตรวจสอบอัปเดตอัตโนมัติ"
+            "value": "ตรวจสอบอัปเดตวันละครั้ง"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates Automatically"
+            "value": "Check for Updates Daily"
           }
         }
       }
@@ -13340,97 +13340,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Проверить обновления"
+            "value": "Проверить"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ตรวจสอบอัปเดต"
+            "value": "ตรวจสอบ"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Check for Updates"
+            "value": "Check"
           }
         }
       }
@@ -13738,103 +13738,204 @@
         }
       }
     },
+    "update.installNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Now"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить сейчас"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อัปเดตทันที"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Update Now"
+          }
+        }
+      }
+    },
     "update.openRelease": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Открыть релиз на GitHub"
+            "value": "GitHub"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เปิดหน้าดาวน์โหลด GitHub"
+            "value": "GitHub"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Open GitHub Release"
+            "value": "GitHub"
           }
         }
       }

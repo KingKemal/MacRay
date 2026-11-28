@@ -103,10 +103,11 @@ STRINGS = {
     # Updates via GitHub Releases
     "update.sectionTitle": {"en": "Updates (GitHub Releases)", "ru": "Обновления (GitHub Releases)", "th": "การอัปเดต (GitHub Releases)"},
     "update.currentVersion": {"en": "Installed version", "ru": "Текущая версия", "th": "เวอร์ชันที่ติดตั้ง"},
-    "update.checkNow": {"en": "Check for Updates", "ru": "Проверить обновления", "th": "ตรวจสอบอัปเดต"},
+    "update.checkNow": {"en": "Check", "ru": "Проверить", "th": "ตรวจสอบ"},
+    "update.installNow": {"en": "Update Now", "ru": "Обновить сейчас", "th": "อัปเดตทันที"},
     "update.checking": {"en": "Checking GitHub Releases…", "ru": "Проверяю GitHub Releases…", "th": "กำลังตรวจสอบอัปเดต…"},
     "update.availablePrefix": {"en": "Update available:", "ru": "Доступно обновление:", "th": "มีเวอร์ชันใหม่:"},
-    "update.openRelease": {"en": "Open GitHub Release", "ru": "Открыть релиз на GitHub", "th": "เปิดหน้าดาวน์โหลด GitHub"},
+    "update.openRelease": {"en": "GitHub", "ru": "GitHub", "th": "GitHub"},
     "update.downloadToDownloads": {"en": "Download to Downloads", "ru": "Скачать в Загрузки", "th": "ดาวน์โหลดไปที่ Downloads"},
 
     # Local Diagnostics & Error Log
@@ -150,11 +151,11 @@ STRINGS = {
         "ru": "Лёгкий тактильный отклик трекпада Force Touch при переключении языков, обмене текста, копировании, вставке и выборе подсказок орфографии.",
         "th": "สั่นเบาๆ บนแทร็กแพด Force Touch เมื่อสลับภาษา คัดลอก วาง หรือเลือกคำแก้ไข",
     },
-    "setting.autoUpdate.title": {"en": "Check for Updates Automatically", "ru": "Автоматически проверять обновления", "th": "ตรวจสอบอัปเดตอัตโนมัติ"},
+    "setting.autoUpdate.title": {"en": "Check for Updates Daily", "ru": "Проверять обновления раз в день", "th": "ตรวจสอบอัปเดตวันละครั้ง"},
     "setting.autoUpdate.desc": {
-        "en": "Checks GitHub Releases at most once per day when online. Never overwrites the running app silently — always lets you choose when to download.",
-        "ru": "Проверяет новые релизы на GitHub не чаще одного раза в сутки при наличии интернета. Никогда не перезаписывает приложение скрытно — вы сами решаете, когда скачать обновление.",
-        "th": "ตรวจสอบเวอร์ชันใหม่จาก GitHub Releases สูงสุดวันละ 1 ครั้ง และจะไม่เขียนทับแอปโดยไม่ได้รับอนุญาต",
+        "en": "Checks GitHub Releases once every 24 hours and sends a native macOS notification when a new version is available. You decide when to click Update Now.",
+        "ru": "Проверяет GitHub Releases раз в 24 часа и присылает системное уведомление macOS при выходе новой версии. Вы сами решаете, когда нажать «Обновить сейчас».",
+        "th": "ตรวจสอบ GitHub Releases ทุก 24 ชั่วโมงและแจ้งเตือนบน macOS เมื่อมีเวอร์ชันใหม่ โดยคุณเป็นผู้ตัดสินใจกดอัปเดตเอง",
     },
     "setting.backup.title": {"en": "Settings & Dictionary Backup", "ru": "Резервная копия настроек и словаря", "th": "สำรองข้อมูลการตั้งค่าและพจนานุกรม"},
     "setting.backup.desc": {
@@ -322,7 +323,7 @@ STRINGS = {
     },
 
     # Onboarding (2 Steps — Accessibility Only)
-    "onboarding.step1.title": {"en": "Welcome to MacRay v2.0.1", "ru": "Добро пожаловать в MacRay v2.0.1", "th": "ยินดีต้อนรับสู่ MacRay v2.0.1"},
+    "onboarding.step1.title": {"en": "Welcome to MacRay v2.1.0", "ru": "Добро пожаловать в MacRay v2.1.0", "th": "ยินดีต้อนรับสู่ MacRay v2.1.0"},
     "onboarding.step1.subtitle": {
         "en": "100% free, open-source keyboard layout switcher and native Menu Bar two-column translator for Apple Silicon.",
         "ru": "Бесплатный переключатель раскладки и нативный двухколоночный переводчик в строке меню для Apple Silicon без телеметрии.",
@@ -432,4 +433,4 @@ os.makedirs(f"{ROOT}/Sources/MacRayCore/Localization", exist_ok=True)
 with open(f"{ROOT}/Sources/MacRayCore/Localization/LocalizedStringCatalog.swift", "w", encoding="utf-8") as f:
     f.write("\n".join(lines))
 
-print(f"Generated {len(STRINGS)} clean v2.0.1 localization keys across {len(ALL_LANGS)} languages (100% EN/RU/TH).")
+print(f"Generated {len(STRINGS)} clean v2.1.0 localization keys across {len(ALL_LANGS)} languages (100% EN/RU/TH).")

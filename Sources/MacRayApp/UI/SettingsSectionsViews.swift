@@ -37,6 +37,26 @@ public struct SettingsSectionRouter: View {
 
 struct GeneralSettingsSection: View {
     @Bindable var state: MacRayAppState
+    @State private var isWhatsNewExpanded: Bool = false
+
+    private var selfUpdateStatusLabel: String? {
+        let isRU = state.localizer.languageCode == "ru"
+        switch state.selfUpdatePhase {
+        case .idle:
+            return nil
+        case .downloading(let progress):
+            let pct = Int(round(progress * 100))
+            return isRU ? "Загрузка MacRay.dmg… \(pct)%" : "Downloading MacRay.dmg… \(pct)%"
+        case .mounting:
+            return isRU ? "Открытие образа MacRay.dmg…" : "Mounting MacRay.dmg…"
+        case .verifying:
+            return isRU ? "Проверка подписи и Bundle ID…" : "Verifying app bundle…"
+        case .installing:
+            return isRU ? "Установка и перезапуск MacRay…" : "Installing & relaunching MacRay…"
+        case .failed(let msg):
+            return msg
+        }
+    }
 
     var body: some View {
         GlassSectionCard(
@@ -143,7 +163,7 @@ struct GeneralSettingsSection: View {
                     if let status = state.updateStatusText {
                         Text(status)
                             .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(state.availableRelease != nil ? Color.accentColor : Color.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text("GitHub: \(AppUpdateConfig.githubOwner)/\(AppUpdateConfig.githubRepo)")
@@ -153,68 +173,139 @@ struct GeneralSettingsSection: View {
                 }
                 Spacer()
                 Button {
+                    HapticFeedback.light()
                     Task { await state.checkForUpdates(manual: true) }
                 } label: {
                     HStack(spacing: 6) {
                         if state.isCheckingUpdates {
-                            ProgressView().controlSize(.small).tint(.white)
+                            ProgressView().controlSize(.small)
                         }
                         Text(state.t("update.checkNow"))
                             .lineLimit(1)
                     }
                 }
-                .buttonStyle(PrimaryPillButtonStyle(minWidth: 164))
-                .disabled(state.isCheckingUpdates)
+                .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                .disabled(state.isCheckingUpdates || state.selfUpdatePhase.isBusy)
             }
 
             if let release = state.availableRelease {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("\(release.title) (v\(release.versionString))")
-                        .font(.system(size: 15, weight: .semibold))
-                    if !release.releaseNotes.isEmpty {
-                        Text(release.releaseNotes)
-                            .font(.system(size: 13.5))
-                            .foregroundStyle(.secondary)
-                            .lineSpacing(3)
-                            .lineLimit(6)
+                    HStack(alignment: .center, spacing: 8) {
+                        Image(systemName: "sparkles")
+                            .foregroundStyle(Color.accentColor)
+                        Text("\(release.title) (v\(release.versionString))")
+                            .font(.system(size: 14.5, weight: .semibold))
+                        Spacer()
                     }
-                    HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
-                        if release.downloadableAssetURL != nil {
-                            Button {
-                                state.downloadAvailableUpdateAsset()
-                            } label: {
-                                HStack(spacing: 6) {
-                                    if state.isDownloadingUpdate {
-                                        ProgressView().controlSize(.small).tint(.white)
-                                    } else {
-                                        Image(systemName: "arrow.down.circle.fill")
-                                    }
-                                    Text(state.t("update.downloadToDownloads"))
-                                        .lineLimit(1)
-                                }
+
+                    if case .downloading(let progress) = state.selfUpdatePhase {
+                        VStack(alignment: .leading, spacing: 5) {
+                            ProgressView(value: progress, total: 1.0)
+                                .progressViewStyle(.linear)
+                            if let label = selfUpdateStatusLabel {
+                                Text(label)
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(.secondary)
                             }
-                            .buttonStyle(PrimaryPillButtonStyle(fullWidth: true))
-                            .disabled(state.isDownloadingUpdate)
                         }
+                    } else if let label = selfUpdateStatusLabel {
+                        HStack(spacing: 6) {
+                            if state.selfUpdatePhase.isBusy {
+                                ProgressView().controlSize(.small)
+                            }
+                            Text(label)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(state.selfUpdatePhase.isBusy ? Color.secondary : Color.red)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
+                    HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
                         Button {
+                            state.installAvailableUpdateNow()
+                        } label: {
+                            HStack(spacing: 6) {
+                                if state.selfUpdatePhase.isBusy {
+                                    ProgressView().controlSize(.small).tint(.white)
+                                } else {
+                                    Image(systemName: "arrow.down.circle.fill")
+                                }
+                                Text(state.t("update.installNow"))
+                                    .lineLimit(1)
+                            }
+                        }
+                        .buttonStyle(PrimaryPillButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
+                        .disabled(state.selfUpdatePhase.isBusy)
+
+                        Button {
+                            HapticFeedback.light()
                             NSWorkspace.shared.open(release.releasePageURL)
                         } label: {
                             Label(state.t("update.openRelease"), systemImage: "safari")
                                 .lineLimit(1)
                         }
-                        .buttonStyle(CleanBorderedButtonStyle(fullWidth: release.downloadableAssetURL != nil))
+                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                        .disabled(state.selfUpdatePhase.isBusy)
+                    }
+
+                    let formattedNotes = UpdateService.formatReleaseNotes(release.releaseNotes)
+                    if !formattedNotes.isEmpty {
+                        DisclosureGroup(
+                            isExpanded: $isWhatsNewExpanded,
+                            content: {
+                                Text(formattedNotes)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(.secondary)
+                                    .lineSpacing(3)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.top, 6)
+                            },
+                            label: {
+                                Text(
+                                    state.localizer.languageCode == "ru"
+                                        ? "Что нового в v\(release.versionString)"
+                                        : "What's New in v\(release.versionString)"
+                                )
+                                .font(.system(size: 13.5, weight: .medium))
+                            }
+                        )
+                        .onChange(of: isWhatsNewExpanded) { _, _ in HapticFeedback.light() }
                     }
                 }
-                .padding(14)
+                .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.08))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(Color.accentColor.opacity(0.3), lineWidth: 1)
-                        )
-                )
+                .background {
+                    AppleFrostedGlassSurface(
+                        shape: RoundedRectangle(cornerRadius: 12, style: .continuous),
+                        tint: .accentColor,
+                        rimWidth: 0.65
+                    )
+                }
+            } else if let latest = state.latestKnownRelease {
+                let formattedNotes = UpdateService.formatReleaseNotes(latest.releaseNotes)
+                if !formattedNotes.isEmpty {
+                    DisclosureGroup(
+                        isExpanded: $isWhatsNewExpanded,
+                        content: {
+                            Text(formattedNotes)
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                                .lineSpacing(3)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.top, 6)
+                        },
+                        label: {
+                            Text(
+                                state.localizer.languageCode == "ru"
+                                    ? "Что нового в v\(latest.versionString)"
+                                    : "What's New in v\(latest.versionString)"
+                            )
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        }
+                    )
+                    .onChange(of: isWhatsNewExpanded) { _, _ in HapticFeedback.light() }
+                }
             }
         }
 

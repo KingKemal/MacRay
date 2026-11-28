@@ -37,6 +37,7 @@ CORE_SOURCES = sorted([
     "Sources/MacRayCore/Services/PerAppLayoutService.swift",
     "Sources/MacRayCore/Services/PermissionsService.swift",
     "Sources/MacRayCore/Services/SecureInputGuard.swift",
+    "Sources/MacRayCore/Services/SelfUpdateInstaller.swift",
     "Sources/MacRayCore/Services/SettingsStore.swift",
     "Sources/MacRayCore/Services/TextTransformEngine.swift",
     "Sources/MacRayCore/Services/TranslationHistoryStore.swift",
@@ -445,10 +446,10 @@ for conf_id, name in [(APP_DEBUG, "Debug"), (APP_RELEASE, "Release")]:
     lines.append("\t\t\t\tCODE_SIGN_ENTITLEMENTS = Resources/MacRay.entitlements;")
     lines.append("\t\t\t\tCODE_SIGN_IDENTITY = \"-\";")
     lines.append("\t\t\t\tCOMBINE_HIDPI_IMAGES = YES;")
-    lines.append("\t\t\t\tCURRENT_PROJECT_VERSION = 19;")
+    lines.append("\t\t\t\tCURRENT_PROJECT_VERSION = 20;")
     lines.append("\t\t\t\tINFOPLIST_FILE = Resources/Info.plist;")
     lines.append("\t\t\t\tLD_RUNPATH_SEARCH_PATHS = (\"$(inherited)\", \"@executable_path/../Frameworks\");")
-    lines.append("\t\t\t\tMARKETING_VERSION = 2.0.1;")
+    lines.append("\t\t\t\tMARKETING_VERSION = 2.1.0;")
     lines.append("\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.kingkemal.macray;")
     lines.append("\t\t\t\tPRODUCT_NAME = MacRay;")
     lines.append("\t\t\t\tSTRING_CATALOG_GENERATE_SYMBOLS = NO;")

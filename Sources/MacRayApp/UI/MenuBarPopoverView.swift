@@ -362,14 +362,30 @@ public struct MenuBarPopoverView: View {
                         Button {
                             HapticFeedback.light()
                             withAnimation(.snappy(duration: 0.24)) {
+                                if state.availableRelease != nil {
+                                    state.selectedSection = .general
+                                }
                                 state.isShowingSettingsInWindow = true
                             }
                         } label: {
-                            Image(systemName: "gearshape")
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: "gearshape")
+                                if state.availableRelease != nil {
+                                    Circle()
+                                        .fill(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                                        .frame(width: 7, height: 7)
+                                        .overlay(Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1))
+                                        .offset(x: 3, y: -3)
+                                }
+                            }
                         }
                         .buttonStyle(GlassClusterIconButtonStyle())
                         .keyboardShortcut(",", modifiers: .command)
-                        .help(state.t("menubar.action.openSettingsShort"))
+                        .help(
+                            state.availableRelease != nil
+                                ? (state.localizer.languageCode == "ru" ? "Настройки — доступно обновление!" : "Settings — update available!")
+                                : state.t("menubar.action.openSettingsShort")
+                        )
                     }
                 }
                 .padding(.trailing, 14)

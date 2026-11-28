@@ -153,6 +153,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
     public var hasCompletedOnboarding: Bool
     public var autoCheckForUpdates: Bool
     public var lastUpdateCheckDate: Date?
+    public var lastNotifiedUpdateVersion: String?
 
     // Module 1: Keyboard Layout Switcher & Micro-Fixes
     public var isMasterEnabled: Bool
@@ -196,6 +197,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.hasCompletedOnboarding = false
         self.autoCheckForUpdates = true
         self.lastUpdateCheckDate = nil
+        self.lastNotifiedUpdateVersion = nil
 
         self.isMasterEnabled = true
         self.switcherMode = .liveAutoSwitch
@@ -238,6 +240,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.hasCompletedOnboarding = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? defaults.hasCompletedOnboarding
         self.autoCheckForUpdates = try c.decodeIfPresent(Bool.self, forKey: .autoCheckForUpdates) ?? defaults.autoCheckForUpdates
         self.lastUpdateCheckDate = try c.decodeIfPresent(Date.self, forKey: .lastUpdateCheckDate)
+        self.lastNotifiedUpdateVersion = try c.decodeIfPresent(String.self, forKey: .lastNotifiedUpdateVersion)
 
         self.isMasterEnabled = try c.decodeIfPresent(Bool.self, forKey: .isMasterEnabled) ?? defaults.isMasterEnabled
         self.switcherMode = try c.decodeIfPresent(SwitcherMode.self, forKey: .switcherMode) ?? defaults.switcherMode

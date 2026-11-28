@@ -22,19 +22,27 @@ xattr -cr "$INSTALLER_DIR/MacRay.app"
 SIGN_IDENTITY="-"
 if security find-identity -v -p codesigning 2>/dev/null | grep -Fq '"MacRay Local Sign"'; then
     SIGN_IDENTITY="MacRay Local Sign"
-    echo "Signing with persistent local certificate: $SIGN_IDENTITY"
+    echo "Signing with persistent local certificate: $SIGN_IDENTITY (stable Designated Requirement)"
+    codesign --force --deep --sign "$SIGN_IDENTITY" \
+        --requirements '=designated => identifier "com.kingkemal.macray" and certificate leaf[subject.CN] = "MacRay Local Sign"' \
+        --entitlements "$PROJECT_DIR/Resources/MacRay.entitlements" \
+        "$INSTALLER_DIR/MacRay.app"
 else
-    echo "Local certificate 'MacRay Local Sign' not found; using ad-hoc signature (-)."
+    echo "WARNING: Local certificate 'MacRay Local Sign' not found in Keychain; falling back to ad-hoc signature (-)."
+    codesign --force --deep --sign "-" \
+        --entitlements "$PROJECT_DIR/Resources/MacRay.entitlements" \
+        "$INSTALLER_DIR/MacRay.app"
 fi
 
-codesign --force --deep --sign "$SIGN_IDENTITY" --entitlements "$PROJECT_DIR/Resources/MacRay.entitlements" "$INSTALLER_DIR/MacRay.app"
 codesign --verify --deep --strict "$INSTALLER_DIR/MacRay.app"
+echo "=== Designated Requirement ==="
+codesign -d -r - "$INSTALLER_DIR/MacRay.app" 2>&1 || true
 
 cp -R "$INSTALLER_DIR/MacRay.app" "$DMG_STAGE/MacRay.app"
 ln -s /Applications "$DMG_STAGE/Applications"
 
 hdiutil create \
-    -volname "MacRay 2.0.1 Installer" \
+    -volname "MacRay 2.1.0 Installer" \
     -srcfolder "$DMG_STAGE" \
     -ov \
     -format UDZO \
@@ -43,16 +51,17 @@ hdiutil create \
 xattr -cr "$INSTALLER_DIR/MacRay.dmg"
 
 cat <<'EOF' > "$INSTALLER_DIR/Установка_MacRay.txt"
-MacRay v2.0.1 — Установка и первый запуск (Apple Silicon, macOS 26/27+)
+MacRay v2.1.0 — Установка и первый запуск (Apple Silicon, macOS 26/27+)
 =======================================================================
 
 1. УСТАНОВКА
    - Откройте MacRay.dmg и перетащите MacRay.app в папку «Программы» (Applications),
      либо перетащите MacRay.app из этой папки напрямую в /Applications.
    - Запустите MacRay из папки «Программы» — иконка появится в строке меню (Menu Bar).
+   - В дальнейшем MacRay обновляется в 1 клик прямо из Настроек → Основные → «Обновить сейчас».
 
 2. ЕДИНСТВЕННОЕ РАЗРЕШЕНИЕ (выдаётся один раз)
-   MacRay v2.0.1 не использует микрофон и камеру — требуется ТОЛЬКО «Универсальный доступ»:
+   MacRay v2.1.0 не использует микрофон и камеру — требуется ТОЛЬКО «Универсальный доступ»:
    - Системные настройки → Конфиденциальность и безопасность → Универсальный доступ → включите MacRay.
    - Если ранее в списке была старая версия MacRay — удалите её кнопкой «−» и добавьте новый MacRay.app.
 
@@ -76,7 +85,7 @@ MacRay v2.0.1 — Установка и первый запуск (Apple Silicon
    - Обратная связь: kulievelnur1986@gmail.com.
 EOF
 
-echo "=== Installer Summary (v2.0.1) ==="
+echo "=== Installer Summary (v2.1.0) ==="
 echo "Signing Identity: $SIGN_IDENTITY"
 ls -lh "$INSTALLER_DIR"
 du -sh "$INSTALLER_DIR/MacRay.app" "$INSTALLER_DIR/MacRay.dmg"
