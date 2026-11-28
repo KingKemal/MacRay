@@ -417,25 +417,30 @@ final class MacRayTranslatorNSTextView: NSTextView {
 
     /// Immediately refreshes dynamic system colors on macOS Light/Dark theme changes
     /// (never leaves stale resolved CGColor/NSColor text attributes behind).
+    /// Uses crisp deep charcoal ink (`#171A21`) in Light Mode and native `.labelColor` in Dark Mode.
     func applyDynamicAppearanceColors() {
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineSpacing = 4
         let font = NSFont.systemFont(ofSize: 15.5, weight: .regular)
+        let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let inkColor: NSColor = isDark
+            ? .labelColor
+            : NSColor(srgbRed: 0.09, green: 0.10, blue: 0.13, alpha: 1.0)
 
         drawsBackground = false
         backgroundColor = .clear
         self.font = font
-        textColor = .labelColor
+        textColor = inkColor
         insertionPointColor = .controlAccentColor
         defaultParagraphStyle = paragraphStyle
         typingAttributes = [
             .font: font,
-            .foregroundColor: NSColor.labelColor,
+            .foregroundColor: inkColor,
             .paragraphStyle: paragraphStyle,
         ]
         if let storage = textStorage, storage.length > 0 {
             let fullRange = NSRange(location: 0, length: storage.length)
-            storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: fullRange)
+            storage.addAttribute(.foregroundColor, value: inkColor, range: fullRange)
         }
         needsDisplay = true
     }
@@ -627,7 +632,11 @@ private struct SpellSuggestionBubbleView: View {
                 } label: {
                     Text(guess)
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(hoveredGuess == guess ? Color.white : Color.primary)
+                        .foregroundStyle(
+                            hoveredGuess == guess
+                                ? Color.white
+                                : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                        )
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: true)
                         .padding(.horizontal, 10)
@@ -637,7 +646,7 @@ private struct SpellSuggestionBubbleView: View {
                                 .fill(
                                     hoveredGuess == guess
                                         ? blue
-                                        : (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.045))
+                                        : (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.055))
                                 )
                         }
                 }

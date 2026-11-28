@@ -127,6 +127,9 @@ public struct MenuBarPopoverView: View {
             maxHeight: .infinity
         )
         .background(LiquidGlassPopoverCanvas())
+        .overlay {
+            LiquidGlassPopoverBorderOverlay(cornerRadius: 12)
+        }
         .scaleEffect(state.isPopoverContentExpanded ? 1.0 : 0.93, anchor: .top)
         .opacity(state.isPopoverContentExpanded ? 1.0 : 0.0)
         .animation(.spring(response: 0.24, dampingFraction: 0.82), value: state.isPopoverContentExpanded)
@@ -198,7 +201,7 @@ public struct MenuBarPopoverView: View {
         VStack(spacing: 0) {
             topLanguageBar
             Rectangle()
-                .fill(colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
+                .fill(AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme))
                 .frame(height: 0.5)
             twoColumnSplitBody
         }
@@ -209,7 +212,7 @@ public struct MenuBarPopoverView: View {
         Image(systemName: "line.3.horizontal.decrease")
             .font(.system(size: 9, weight: .semibold))
             .rotationEffect(.degrees(-45))
-            .foregroundStyle(Color.secondary.opacity(0.5))
+            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.65))
             .frame(width: 16, height: 16)
             .contentShape(Rectangle())
             .gesture(
@@ -398,7 +401,7 @@ public struct MenuBarPopoverView: View {
 
     private var clusterSeparator: some View {
         Rectangle()
-            .fill(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.10))
+            .fill(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.12))
             .frame(width: 0.5, height: 14)
     }
 
@@ -478,7 +481,7 @@ public struct MenuBarPopoverView: View {
             } else {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     .frame(width: 30)
             }
         }
@@ -495,7 +498,7 @@ public struct MenuBarPopoverView: View {
     // MARK: - 2. Clean Two-Column Input & Output Panes with Centered ⇄ Swap Button
 
     private var twoColumnSplitBody: some View {
-        let hairlineColor = colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
+        let hairlineColor = AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme)
 
         return VStack(spacing: 0) {
             ZStack(alignment: .center) {
@@ -559,7 +562,7 @@ public struct MenuBarPopoverView: View {
                 if state.translatorSourceText.isEmpty {
                     Text(state.t("translator.placeholder"))
                         .font(.system(size: 15.5))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(AppleLiquidGlassTokens.placeholderText(colorScheme: colorScheme))
                         .padding(.top, 14)
                         .padding(.leading, 19)
                         .padding(.trailing, 46)
@@ -586,7 +589,7 @@ public struct MenuBarPopoverView: View {
         }
         .animation(.easeOut(duration: 0.16), value: state.translatorSourceText.isEmpty)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(colorScheme == .dark ? Color.white.opacity(0.02) : Color.white.opacity(0.32))
+        .background(colorScheme == .dark ? Color.white.opacity(0.02) : Color.white.opacity(0.52))
     }
 
     private var rightOutputTextArea: some View {
@@ -595,7 +598,11 @@ public struct MenuBarPopoverView: View {
                 Text(state.translatorOutputText.isEmpty ? state.t("translator.outputPlaceholder") : state.translatorOutputText)
                     .font(.system(size: state.settings.translationTargetLanguage == "th" ? 18 : 17))
                     .lineSpacing(5)
-                    .foregroundStyle(state.translatorOutputText.isEmpty ? .tertiary : .primary)
+                    .foregroundStyle(
+                        state.translatorOutputText.isEmpty
+                            ? AppleLiquidGlassTokens.placeholderText(colorScheme: colorScheme)
+                            : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                    )
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .animation(.easeInOut(duration: 0.18), value: state.translatorOutputText)
@@ -629,7 +636,7 @@ public struct MenuBarPopoverView: View {
         .padding(.trailing, 16)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(colorScheme == .dark ? Color.black.opacity(0.10) : Color.white.opacity(0.14))
+        .background(colorScheme == .dark ? Color.black.opacity(0.10) : Color.white.opacity(0.28))
     }
 
     private var leftBottomToolbar: some View {
@@ -707,8 +714,8 @@ public struct MenuBarPopoverView: View {
         let fallbackHint = (!source.isAIProvider) ? state.translatorFallbackShortHint : nil
         let badgeText = fallbackHint.map { "\(source.badgeTitle) · \($0)" } ?? source.badgeTitle
         let accentTint: Color? = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : nil)
-        let dotColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : Color.secondary.opacity(0.65))
-        let textColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : .secondary)
+        let dotColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.75))
+        let textColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
 
         return HStack(spacing: 6) {
             if state.isTranslatingInPopover {
@@ -736,6 +743,7 @@ public struct MenuBarPopoverView: View {
             HStack(alignment: .center) {
                 Text(state.t("translator.history"))
                     .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                 Spacer()
                 if !state.translationHistory.isEmpty {
                     Button(state.t("translator.clearHistory")) {
@@ -750,7 +758,7 @@ public struct MenuBarPopoverView: View {
             if state.translationHistory.isEmpty {
                 Text(state.t("translator.historyEmpty"))
                     .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .center)
             } else {
@@ -765,11 +773,11 @@ public struct MenuBarPopoverView: View {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text("\(entry.sourceLanguageCode.uppercased()) → \(entry.targetLanguageCode.uppercased()) · \(entry.sourceText)")
                                         .font(.system(size: 12.5))
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                                         .lineLimit(1)
                                     Text(entry.translatedText)
                                         .font(.system(size: entry.targetLanguageCode == "th" ? 15.5 : 14, weight: .medium))
-                                        .foregroundStyle(.primary)
+                                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                                         .lineLimit(2)
                                 }
                                 .padding(10)
@@ -777,7 +785,7 @@ public struct MenuBarPopoverView: View {
                                 .background {
                                     AppleFrostedGlassSurface(
                                         shape: RoundedRectangle(cornerRadius: 12, style: .continuous),
-                                        rimWidth: 0.6
+                                        rimWidth: 0.75
                                     )
                                 }
                             }
@@ -791,6 +799,9 @@ public struct MenuBarPopoverView: View {
         .padding(14)
         .frame(width: 340)
         .background(LiquidGlassPopoverCanvas())
+        .overlay {
+            LiquidGlassPopoverBorderOverlay(cornerRadius: 12)
+        }
     }
 
     private func paneIconButton(
@@ -826,6 +837,7 @@ private struct CircularSwapButton: View {
 }
 
 private struct LanguageTabPillView: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String
     let isSelected: Bool
     let matchedID: String
@@ -838,7 +850,13 @@ private struct LanguageTabPillView: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected ? Color.white : (isHovered ? Color.primary : Color.secondary))
+                .foregroundStyle(
+                    isSelected
+                        ? Color.white
+                        : (isHovered
+                            ? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                            : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                )
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: true)
                 .padding(.horizontal, 11)

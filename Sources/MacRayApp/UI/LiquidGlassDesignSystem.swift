@@ -51,7 +51,9 @@ public struct LiquidGlassVisualEffectBackground: NSViewRepresentable {
     }
 }
 
-/// Adaptive popover canvas combining native `NSVisualEffectView` translucency with a subtle Liquid Glass veil.
+/// Adaptive popover canvas combining native `NSVisualEffectView` translucency with a luminous Liquid Glass veil.
+/// In Light Mode, uses a clean frosted white veil (`0.78–0.84`) + crisp outer hairline & top specular edge so dark
+/// or busy desktop wallpapers never bleed through as muddy gray fog. Dark Mode remains balanced and untouched.
 public struct LiquidGlassPopoverCanvas: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -59,12 +61,67 @@ public struct LiquidGlassPopoverCanvas: View {
 
     public var body: some View {
         ZStack {
-            LiquidGlassVisualEffectBackground(material: .popover, blendingMode: .behindWindow)
-            (colorScheme == .dark
-                ? Color.black.opacity(0.14)
-                : Color.white.opacity(0.18))
+            LiquidGlassVisualEffectBackground(
+                material: colorScheme == .dark ? .popover : .hudWindow,
+                blendingMode: .behindWindow
+            )
+            if colorScheme == .dark {
+                Color.black.opacity(0.14)
+            } else {
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(0.84),
+                        Color.white.opacity(0.77),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+        .overlay(alignment: .top) {
+            if colorScheme == .light {
+                Rectangle()
+                    .fill(Color.white.opacity(0.95))
+                    .frame(height: 1.0)
+            }
         }
         .ignoresSafeArea()
+    }
+}
+
+/// Outer window hairline + inner top specular highlight overlay for Light Mode popovers so edges remain razor-sharp
+/// against any desktop wallpaper (no-op in Dark Mode to preserve existing Dark Mode balance).
+public struct LiquidGlassPopoverBorderOverlay: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var cornerRadius: CGFloat
+
+    public init(cornerRadius: CGFloat = 12) {
+        self.cornerRadius = cornerRadius
+    }
+
+    public var body: some View {
+        if colorScheme == .light {
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            ZStack {
+                shape
+                    .strokeBorder(Color.black.opacity(0.10), lineWidth: 0.75)
+                shape
+                    .inset(by: 0.75)
+                    .strokeBorder(
+                        LinearGradient(
+                            stops: [
+                                .init(color: Color.white.opacity(0.95), location: 0.0),
+                                .init(color: Color.white.opacity(0.35), location: 0.35),
+                                .init(color: Color.clear, location: 1.0),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1.0
+                    )
+            }
+            .allowsHitTesting(false)
+        }
     }
 }
 
@@ -96,19 +153,61 @@ enum AppleLiquidGlassTokens {
             : Color(red: 0.000, green: 0.478, blue: 1.000) // #007AFF
     }
 
+    /// Vibrant Apple Blue vertical gradient (`#007AFF` -> `#0062E6` in Light Mode; untouched pure `#0A84FF` in Dark Mode).
+    static func systemBlueFill(colorScheme: ColorScheme, opacity: Double = 1.0) -> LinearGradient {
+        if colorScheme == .dark {
+            let darkBlue = systemBlue(colorScheme: .dark).opacity(opacity)
+            return LinearGradient(colors: [darkBlue, darkBlue], startPoint: .top, endPoint: .bottom)
+        }
+        return LinearGradient(
+            colors: [
+                Color(red: 0.000, green: 0.478, blue: 1.000).opacity(opacity), // #007AFF
+                Color(red: 0.000, green: 0.384, blue: 0.902).opacity(opacity), // #0062E6
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    /// Crisp high-contrast primary ink in Light Mode (`#171A21`), untouched system `.primary` in Dark Mode.
+    static func primaryText(colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark
+            ? Color.primary
+            : Color(red: 0.09, green: 0.10, blue: 0.13)
+    }
+
+    /// Legible cool slate secondary text in Light Mode (`#474F5E`), untouched system `.secondary` in Dark Mode.
+    static func secondaryText(colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark
+            ? Color.secondary
+            : Color(red: 0.28, green: 0.31, blue: 0.37)
+    }
+
+    /// Readable placeholder ink in Light Mode vs subtle `.tertiary` look in Dark Mode.
+    static func placeholderText(colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark
+            ? Color.secondary.opacity(0.62)
+            : Color(red: 0.42, green: 0.46, blue: 0.53)
+    }
+
+    /// Clean separator hairline (`black 0.10` Light / `white 0.10` Dark).
+    static func hairlineSeparator(colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.10)
+    }
+
     static func frostedGlassFill(colorScheme: ColorScheme, isHovered: Bool, isPressed: Bool) -> Color {
         if colorScheme == .dark {
             if isPressed { return Color.white.opacity(0.13) }
             if isHovered { return Color.white.opacity(0.12) }
             return Color.white.opacity(0.08)
         } else {
-            if isPressed { return Color.white.opacity(0.46) }
-            if isHovered { return Color.white.opacity(0.72) }
-            return Color.white.opacity(0.58)
+            if isPressed { return Color.white.opacity(0.74) }
+            if isHovered { return Color.white.opacity(0.95) }
+            return Color.white.opacity(0.86)
         }
     }
 
-    /// Signature Apple `0.75pt` diagonal refractive glass rim (bright top-left → near-transparent mid → soft bottom-right).
+    /// Signature Apple `0.75pt` diagonal refractive glass rim (Dark Mode untouched; Light Mode gets crisp specular top).
     static func refractiveRim(
         colorScheme: ColorScheme,
         tint: Color? = nil,
@@ -138,15 +237,15 @@ enum AppleLiquidGlassTokens {
                 endPoint: .bottomTrailing
             )
         } else {
-            let boost: Double = isHovered ? 0.06 : (isPressed ? -0.15 : 0.0)
+            // Crisp top white specular edge transitioning to defined bottom/side hairline
             return LinearGradient(
                 stops: [
-                    .init(color: Color.white.opacity(min(1.0, 0.92 + boost)), location: 0.0),
-                    .init(color: Color.white.opacity(0.25), location: 0.5),
-                    .init(color: Color.white.opacity(0.65), location: 1.0),
+                    .init(color: Color.white.opacity(isPressed ? 0.80 : 1.0), location: 0.0),
+                    .init(color: Color.black.opacity(isHovered ? 0.08 : 0.06), location: 0.48),
+                    .init(color: Color.black.opacity(isPressed ? 0.14 : 0.11), location: 1.0),
                 ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                startPoint: .top,
+                endPoint: .bottom
             )
         }
     }
@@ -162,13 +261,29 @@ enum AppleLiquidGlassTokens {
         )
     }
 
-    /// Feather-light optical elevation (never muddy gray halos in Light Mode).
+    /// Clean elevation shadow (`black 0.07` Light Mode — zero muddy gray halos; untouched `0.28` in Dark Mode).
     static func featherShadowColor(colorScheme: ColorScheme) -> Color {
-        Color.black.opacity(colorScheme == .dark ? 0.28 : 0.08)
+        Color.black.opacity(colorScheme == .dark ? 0.28 : 0.07)
+    }
+
+    static func featherShadowRadius(colorScheme: ColorScheme, isHovered: Bool = false, isPressed: Bool = false) -> CGFloat {
+        if isPressed { return 2 }
+        if colorScheme == .dark {
+            return isHovered ? 9 : 8
+        }
+        return isHovered ? 6 : 5
+    }
+
+    static func featherShadowY(colorScheme: ColorScheme, isHovered: Bool = false, isPressed: Bool = false) -> CGFloat {
+        if isPressed { return 1 }
+        if colorScheme == .dark {
+            return isHovered ? 3.5 : 3
+        }
+        return isHovered ? 2.5 : 2
     }
 
     static func blueGlowColor(colorScheme: ColorScheme) -> Color {
-        systemBlue(colorScheme: colorScheme).opacity(colorScheme == .dark ? 0.36 : 0.26)
+        systemBlue(colorScheme: colorScheme).opacity(colorScheme == .dark ? 0.36 : 0.24)
     }
 }
 
@@ -200,22 +315,51 @@ public struct AppleFrostedGlassSurface<S: InsettableShape>: View {
             shape
                 .fill(AppleLiquidGlassTokens.frostedGlassFill(colorScheme: colorScheme, isHovered: isHovered, isPressed: isPressed))
             if let tint {
-                shape.fill(tint.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                shape.fill(tint.opacity(colorScheme == .dark ? 0.16 : 0.11))
             }
             if colorScheme == .light {
-                // Ultra-subtle outer hairline for crisp separation on bright Light Mode backgrounds
-                shape.strokeBorder(Color.black.opacity(0.06), lineWidth: 0.5)
+                // Crisp bottom/side hairline + pure white top specular highlight
+                shape
+                    .strokeBorder(
+                        LinearGradient(
+                            stops: [
+                                .init(color: Color.black.opacity(0.06), location: 0.0),
+                                .init(color: Color.black.opacity(0.11), location: 1.0),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: rimWidth
+                    )
+                shape
+                    .inset(by: rimWidth)
+                    .strokeBorder(
+                        LinearGradient(
+                            stops: [
+                                .init(color: Color.white.opacity(isPressed ? 0.72 : 0.98), location: 0.0),
+                                .init(color: Color.white.opacity(0.22), location: 0.45),
+                                .init(color: Color.clear, location: 1.0),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
+                if let tint {
+                    shape.strokeBorder(tint.opacity(isHovered ? 0.55 : 0.38), lineWidth: rimWidth)
+                }
+            } else {
+                shape
+                    .strokeBorder(
+                        AppleLiquidGlassTokens.refractiveRim(
+                            colorScheme: colorScheme,
+                            tint: tint,
+                            isHovered: isHovered,
+                            isPressed: isPressed
+                        ),
+                        lineWidth: rimWidth
+                    )
             }
-            shape
-                .strokeBorder(
-                    AppleLiquidGlassTokens.refractiveRim(
-                        colorScheme: colorScheme,
-                        tint: tint,
-                        isHovered: isHovered,
-                        isPressed: isPressed
-                    ),
-                    lineWidth: rimWidth
-                )
         }
         .modifier(AppleGlassEffectModifier(shape: shape, tint: nil))
     }
@@ -250,9 +394,9 @@ public struct LiquidGlassPillTrack<Content: View>: View {
             }
             .shadow(
                 color: AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme),
-                radius: 8,
+                radius: AppleLiquidGlassTokens.featherShadowRadius(colorScheme: colorScheme),
                 x: 0,
-                y: 3
+                y: AppleLiquidGlassTokens.featherShadowY(colorScheme: colorScheme)
             )
     }
 }
@@ -266,7 +410,7 @@ public struct TactileActivePillBackground: View {
     public var body: some View {
         let blue = AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
         ZStack {
-            Capsule().fill(blue)
+            Capsule().fill(AppleLiquidGlassTokens.systemBlueFill(colorScheme: colorScheme))
             Capsule().fill(AppleLiquidGlassTokens.primaryTopSpecularSheen(isPressed: false))
             Capsule()
                 .strokeBorder(
@@ -285,9 +429,9 @@ public struct TactileActivePillBackground: View {
         .modifier(AppleGlassEffectModifier(shape: Capsule(), tint: blue.opacity(0.22)))
         .shadow(
             color: AppleLiquidGlassTokens.blueGlowColor(colorScheme: colorScheme),
-            radius: 7,
+            radius: 6,
             x: 0,
-            y: 2.5
+            y: 2
         )
     }
 }
@@ -299,7 +443,7 @@ public struct TactileHoverPillBackground: View {
 
     public var body: some View {
         Capsule()
-            .fill(colorScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.05))
+            .fill(colorScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.065))
     }
 }
 
@@ -356,7 +500,7 @@ private struct ApplePrimaryGlassButtonBody: View {
             )
             .background {
                 ZStack {
-                    Capsule().fill(blue.opacity(isEnabled ? 1.0 : 0.42))
+                    Capsule().fill(AppleLiquidGlassTokens.systemBlueFill(colorScheme: colorScheme, opacity: isEnabled ? 1.0 : 0.42))
                     Capsule().fill(AppleLiquidGlassTokens.primaryTopSpecularSheen(isPressed: pressed))
                     Capsule()
                         .strokeBorder(
@@ -437,7 +581,10 @@ private struct AppleSecondaryGlassButtonBody: View {
             .font(.system(size: height <= 30 ? 13 : 13.5, weight: .medium))
             .lineLimit(1)
             .fixedSize(horizontal: !fullWidth, vertical: true)
-            .foregroundStyle((tintColor ?? Color.primary).opacity(isEnabled ? 1.0 : 0.40))
+            .foregroundStyle(
+                (tintColor ?? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                    .opacity(isEnabled ? 1.0 : 0.42)
+            )
             .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
             .frame(
                 minWidth: minWidth,
@@ -457,9 +604,9 @@ private struct AppleSecondaryGlassButtonBody: View {
             }
             .shadow(
                 color: isEnabled ? AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme) : .clear,
-                radius: pressed ? 2 : (hovered ? 9 : 8),
+                radius: AppleLiquidGlassTokens.featherShadowRadius(colorScheme: colorScheme, isHovered: hovered, isPressed: pressed),
                 x: 0,
-                y: pressed ? 1 : (hovered ? 3.5 : 3)
+                y: AppleLiquidGlassTokens.featherShadowY(colorScheme: colorScheme, isHovered: hovered, isPressed: pressed)
             )
             .scaleEffect(pressed ? 0.97 : 1.0)
             .contentShape(Capsule())
@@ -499,7 +646,9 @@ private struct AppleIconGlassButtonBody: View {
         configuration.label
             .font(.system(size: 14, weight: .medium))
             .foregroundStyle(
-                (tintColor ?? (hovered ? Color.primary : Color.secondary))
+                (tintColor ?? (hovered
+                    ? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                    : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme)))
                     .opacity(isEnabled ? 1.0 : 0.35)
             )
             .frame(width: diameter, height: diameter, alignment: .center)
@@ -514,9 +663,9 @@ private struct AppleIconGlassButtonBody: View {
             }
             .shadow(
                 color: isEnabled ? AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme) : .clear,
-                radius: pressed ? 2 : 8,
+                radius: AppleLiquidGlassTokens.featherShadowRadius(colorScheme: colorScheme, isHovered: hovered, isPressed: pressed),
                 x: 0,
-                y: pressed ? 1 : 3
+                y: AppleLiquidGlassTokens.featherShadowY(colorScheme: colorScheme, isHovered: hovered, isPressed: pressed)
             )
             .scaleEffect(pressed ? 0.95 : 1.0)
             .contentShape(Circle())
@@ -551,16 +700,22 @@ private struct AppleTopBarGlassButtonBody: View {
     var body: some View {
         let pressed = configuration.isPressed
         let hovered = isHovered && !pressed
-        let blue = AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
 
         configuration.label
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(isActive ? Color.white : (hovered ? Color.primary : Color.secondary))
+            .foregroundStyle(
+                isActive
+                    ? Color.white
+                    : (hovered
+                        ? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                        : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+            )
             .frame(width: width, height: 30, alignment: .center)
             .background {
                 if isActive {
+                    let blue = AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
                     ZStack {
-                        Circle().fill(blue)
+                        Circle().fill(AppleLiquidGlassTokens.systemBlueFill(colorScheme: colorScheme))
                         Circle().fill(AppleLiquidGlassTokens.primaryTopSpecularSheen(isPressed: pressed))
                         Circle().strokeBorder(Color.white.opacity(0.38), lineWidth: 0.75)
                     }
@@ -578,9 +733,9 @@ private struct AppleTopBarGlassButtonBody: View {
                 color: isActive
                     ? AppleLiquidGlassTokens.blueGlowColor(colorScheme: colorScheme)
                     : AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme),
-                radius: pressed ? 2 : 7,
+                radius: AppleLiquidGlassTokens.featherShadowRadius(colorScheme: colorScheme, isHovered: hovered, isPressed: pressed),
                 x: 0,
-                y: pressed ? 1 : 2.5
+                y: AppleLiquidGlassTokens.featherShadowY(colorScheme: colorScheme, isHovered: hovered, isPressed: pressed)
             )
             .scaleEffect(pressed ? 0.95 : 1.0)
             .contentShape(Circle())
@@ -613,20 +768,25 @@ private struct GlassClusterIconButtonBody: View {
     var body: some View {
         let pressed = configuration.isPressed
         let hovered = isHovered && !pressed
-        let blue = AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
 
         configuration.label
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(isActive ? Color.white : (hovered ? Color.primary : Color.secondary))
+            .foregroundStyle(
+                isActive
+                    ? Color.white
+                    : (hovered
+                        ? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                        : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+            )
             .frame(width: 28, height: 26, alignment: .center)
             .background {
                 if isActive {
                     Circle()
-                        .fill(blue)
+                        .fill(AppleLiquidGlassTokens.systemBlueFill(colorScheme: colorScheme))
                         .overlay(Circle().strokeBorder(Color.white.opacity(0.32), lineWidth: 0.6))
                 } else if hovered || pressed {
                     Circle()
-                        .fill(colorScheme == .dark ? Color.white.opacity(pressed ? 0.14 : 0.10) : Color.black.opacity(pressed ? 0.09 : 0.055))
+                        .fill(colorScheme == .dark ? Color.white.opacity(pressed ? 0.14 : 0.10) : Color.black.opacity(pressed ? 0.10 : 0.065))
                 }
             }
             .scaleEffect(pressed ? 0.92 : 1.0)
@@ -664,8 +824,8 @@ private struct AppleSwapLensButtonBody: View {
         configuration.label
             .foregroundStyle(
                 hovered
-                    ? Color.primary.opacity(colorScheme == .dark ? 0.98 : 0.92)
-                    : Color.primary.opacity(colorScheme == .dark ? 0.84 : 0.70)
+                    ? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme).opacity(colorScheme == .dark ? 0.98 : 1.0)
+                    : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme).opacity(colorScheme == .dark ? 0.84 : 0.82)
             )
             .frame(width: diameter, height: diameter, alignment: .center)
             .background {
@@ -683,7 +843,7 @@ private struct AppleSwapLensButtonBody: View {
                             .fill(
                                 RadialGradient(
                                     colors: [
-                                        Color.white.opacity(colorScheme == .dark ? 0.14 : 0.42),
+                                        Color.white.opacity(colorScheme == .dark ? 0.14 : 0.45),
                                         Color.clear,
                                     ],
                                     center: .topLeading,
@@ -696,16 +856,16 @@ private struct AppleSwapLensButtonBody: View {
                             .fill(
                                 colorScheme == .dark
                                     ? Color.white.opacity(0.06)
-                                    : Color.black.opacity(0.04)
+                                    : Color.black.opacity(0.05)
                             )
                     }
                 }
             }
             .shadow(
                 color: AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme),
-                radius: pressed ? 2 : (hovered ? 9.5 : 8),
+                radius: AppleLiquidGlassTokens.featherShadowRadius(colorScheme: colorScheme, isHovered: hovered, isPressed: pressed),
                 x: 0,
-                y: pressed ? 1 : (hovered ? 3.5 : 3)
+                y: AppleLiquidGlassTokens.featherShadowY(colorScheme: colorScheme, isHovered: hovered, isPressed: pressed)
             )
             .scaleEffect(pressed ? 0.95 : (hovered ? 1.02 : 1.0))
             .contentShape(Circle())

@@ -15,8 +15,8 @@ public enum MacRayLayoutMetrics {
     public static let topBarHeight: CGFloat = 54
 }
 
-/// Apple Liquid Glass continuous `16pt` rounded settings card (`white 0.55` Light / `white 0.06` Dark)
-/// with a `0.5pt` diagonal refractive glass rim — zero harsh gray boxy outlines.
+/// Apple Liquid Glass continuous `16pt` rounded settings card (`white 0.82` + `black 0.08` hairline in Light Mode /
+/// `white 0.06` + refractive rim in Dark Mode) — clean elevation against the popover glass canvas.
 public struct GlassSectionCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     let title: String?
@@ -48,6 +48,7 @@ public struct GlassSectionCard<Content: View>: View {
                     }
                     Text(title)
                         .font(.system(size: 15.5, weight: .semibold))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                 }
             }
             content
@@ -57,20 +58,37 @@ public struct GlassSectionCard<Content: View>: View {
         .background {
             ZStack {
                 shape
-                    .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.55))
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.82))
                 if colorScheme == .light {
-                    shape.strokeBorder(Color.black.opacity(0.05), lineWidth: 0.5)
+                    shape.strokeBorder(Color.black.opacity(0.08), lineWidth: 0.75)
+                    shape
+                        .inset(by: 0.75)
+                        .strokeBorder(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: Color.white.opacity(0.96), location: 0.0),
+                                    .init(color: Color.white.opacity(0.18), location: 0.35),
+                                    .init(color: Color.clear, location: 1.0),
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.75
+                        )
+                } else {
+                    shape
+                        .strokeBorder(
+                            AppleLiquidGlassTokens.refractiveRim(colorScheme: colorScheme),
+                            lineWidth: 0.5
+                        )
                 }
-                shape
-                    .strokeBorder(
-                        AppleLiquidGlassTokens.refractiveRim(colorScheme: colorScheme),
-                        lineWidth: 0.5
-                    )
             }
         }
         .shadow(
-            color: AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme).opacity(0.65),
-            radius: 6,
+            color: colorScheme == .dark
+                ? AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme).opacity(0.65)
+                : Color.black.opacity(0.06),
+            radius: colorScheme == .dark ? 6 : 5,
             x: 0,
             y: 2
         )
@@ -164,6 +182,7 @@ public struct TopBarIconButtonStyle: ButtonStyle {
 
 /// Self-documenting toggle with comfortable `14.5pt` label and `13pt` helper description beneath.
 public struct DescribedToggle: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String
     let description: String
     @Binding var isOn: Bool
@@ -179,12 +198,13 @@ public struct DescribedToggle: View {
             Toggle(isOn: $isOn) {
                 Text(title)
                     .font(.system(size: 14.5, weight: .medium))
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
             }
             .toggleStyle(.switch)
 
             Text(description)
                 .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -194,6 +214,7 @@ public struct DescribedToggle: View {
 
 /// Self-documenting picker with `14.5pt` label and `13pt` helper description beneath.
 public struct DescribedPicker<SelectionValue: Hashable, Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String
     let description: String
     @Binding var selection: SelectionValue
@@ -216,6 +237,7 @@ public struct DescribedPicker<SelectionValue: Hashable, Content: View>: View {
             HStack(alignment: .center, spacing: 12) {
                 Text(title)
                     .font(.system(size: 14.5, weight: .medium))
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                 Spacer()
                 Picker("", selection: $selection) {
                     content
@@ -226,7 +248,7 @@ public struct DescribedPicker<SelectionValue: Hashable, Content: View>: View {
             }
             Text(description)
                 .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -236,6 +258,7 @@ public struct DescribedPicker<SelectionValue: Hashable, Content: View>: View {
 
 /// Self-documenting shortcut selector with crisp monospaced shortcut badge (`14pt`, `height: 34`) and `13pt` description.
 public struct DescribedShortcutRow: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String
     let description: String
     @Binding var binding: HotkeyBinding
@@ -258,6 +281,7 @@ public struct DescribedShortcutRow: View {
             HStack(alignment: .center, spacing: 12) {
                 Text(title)
                     .font(.system(size: 14.5, weight: .medium))
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                 Spacer()
                 Menu {
                     ForEach(presets, id: \.self) { preset in
@@ -273,15 +297,20 @@ public struct DescribedShortcutRow: View {
                             .font(.system(size: 14, weight: .semibold, design: .monospaced))
                             .lineLimit(1)
                     }
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                     .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
                     .frame(height: MacRayLayoutMetrics.buttonHeight)
                     .background(
-                        RoundedRectangle(cornerRadius: MacRayLayoutMetrics.buttonCornerRadius, style: .continuous)
-                            .fill(Color(nsColor: .textBackgroundColor))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: MacRayLayoutMetrics.buttonCornerRadius, style: .continuous)
-                                    .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
-                            )
+                        AppleFrostedGlassSurface(
+                            shape: Capsule(),
+                            rimWidth: 0.75
+                        )
+                    )
+                    .shadow(
+                        color: AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme),
+                        radius: AppleLiquidGlassTokens.featherShadowRadius(colorScheme: colorScheme),
+                        x: 0,
+                        y: AppleLiquidGlassTokens.featherShadowY(colorScheme: colorScheme)
                     )
                 }
                 .menuStyle(.borderlessButton)
@@ -290,7 +319,7 @@ public struct DescribedShortcutRow: View {
             }
             Text(description)
                 .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }

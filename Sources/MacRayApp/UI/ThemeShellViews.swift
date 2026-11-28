@@ -17,7 +17,7 @@ public struct InWindowSettingsView: View {
     }
 
     public var body: some View {
-        let hairlineColor = colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08)
+        let hairlineColor = AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme)
 
         return VStack(spacing: 0) {
             settingsHeaderBar
@@ -78,7 +78,7 @@ public struct InWindowSettingsView: View {
                     .frame(width: 8, height: 8)
                 Text("MacRay v\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild))")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     .lineLimit(1)
             }
 
@@ -125,6 +125,7 @@ public struct InWindowSettingsView: View {
 }
 
 private struct SettingsCategoryPill: View {
+    @Environment(\.colorScheme) private var colorScheme
     let title: String
     let symbolName: String
     let isSelected: Bool
@@ -143,7 +144,13 @@ private struct SettingsCategoryPill: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: true)
             }
-            .foregroundStyle(isSelected ? Color.white : (isHovered ? Color.primary : Color.secondary))
+            .foregroundStyle(
+                isSelected
+                    ? Color.white
+                    : (isHovered
+                        ? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                        : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+            )
             .padding(.horizontal, 11)
             .frame(height: MacRayLayoutMetrics.languageTabHeight, alignment: .center)
             .background {

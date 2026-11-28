@@ -2,6 +2,20 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.2.0] — 2026-11-28
+
+### Changed
+- **Crisp, High-Contrast Light Mode Liquid Glass (`LiquidGlassDesignSystem.swift`, `LiquidGlassComponents.swift`, `MenuBarPopoverView.swift`, `ThemeShellViews.swift`, `SettingsSectionsViews.swift`, `SpellCheckingTextView.swift`)**:
+  - Upgraded the Light Mode popover backing to a luminous frosted white glass veil (`0.77–0.84` over vibrancy) with a crisp `0.75pt` outer hairline (`black 0.10`) and `1pt` inner top specular edge (`white 0.95`) so dark or busy desktop wallpapers never bleed through as muddy gray fog.
+  - Increased Light Mode text and control contrast: deep charcoal/ink primary text (`#171A21`) across SwiftUI & AppKit `NSTextView`, cool slate secondary labels & inactive language pills (`#474F5E`), bright frosted white secondary buttons (`white 0.86`) with `0.75pt` bottom/side hairline (`black 0.11`) + white top specular highlight and clean feather elevation (`black 0.07`, `radius: 5, y: 2`), elevated Settings cards (`white 0.82` + `black 0.08` hairline), and vibrant Apple Blue primary gradient pills (`#007AFF` → `#0062E6`).
+  - Kept Dark Mode completely untouched and balanced.
+
+### Fixed
+- **High-Confidence 2-Letter Russian Whitelist in `EN -> RU` Auto-Switch (`TextTransformEngine.swift`)**:
+  - Verified capitalization-preserving conversion for common 2-letter and short Russian words typed on English layout (`Ye` → `Ну`, `ye` → `ну`, `Lf` → `Да`, `Yt` → `Не`, `Jy` → `Он`, `Ns` → `Ты`, `Vs` → `Мы`, `Ds` → `Вы`, `Bp` → `Из`, `Jn` → `От`, `Lj` → `До`, `Pf` → `За`, `Yj` → `Но`, `Kb` → `Ли`, `nfr` → `так`, `Rfr` → `Как`, `xnj` → `что`, `dct` → `все`, `tcnm` → `есть`) while keeping genuine 1-letter keys (`r`, `k`, `a`, `i`) and 2-letter English words (`in`, `on`, `no`, `ok`, `me`, `we`, `he`, `to`, `do`, `go`, `so`, `up`, `by`, `my`, `as`, `at`, `or`, `if`, `is`, `it`, `be`) untouched.
+- **Clean Buffer Reset on `Backspace` Across Word Boundaries (`EventTapService.swift`)**:
+  - Pressing `Backspace` right after a Space or punctuation boundary cleanly resets the active word buffer instead of merging stale committed characters.
+
 ## [2.1.2] — 2026-11-28
 
 ### Fixed

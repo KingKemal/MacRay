@@ -462,15 +462,15 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v2.1.2, 2.2, 2.10, and v2.1.1 accurately")
+    @Test("SemanticVersion compares v2.2.0, 2.2.1, 2.10, and v2.1.2 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "2.1.2")
-        #expect(AppUpdateConfig.currentBuild == "22")
-        #expect(SemanticVersion("2.1.1") < SemanticVersion("2.1.2"))
-        #expect(SemanticVersion("2.1.2") < SemanticVersion("2.2"))
-        #expect(SemanticVersion("2.1.2") < SemanticVersion("2.10"))
-        #expect(SemanticVersion("v2.1") == SemanticVersion("2.1.0"))
-        #expect(!(SemanticVersion("2.1") < SemanticVersion("v2.1.0")))
+        #expect(AppUpdateConfig.currentVersion == "2.2.0")
+        #expect(AppUpdateConfig.currentBuild == "23")
+        #expect(SemanticVersion("2.1.2") < SemanticVersion("2.2.0"))
+        #expect(SemanticVersion("2.2.0") < SemanticVersion("2.2.1"))
+        #expect(SemanticVersion("2.2.0") < SemanticVersion("2.10"))
+        #expect(SemanticVersion("v2.2") == SemanticVersion("2.2.0"))
+        #expect(!(SemanticVersion("2.2") < SemanticVersion("v2.2.0")))
         #expect(SemanticVersion("1.5.0") < SemanticVersion("2.0.0"))
     }
 
@@ -520,7 +520,7 @@ struct UpdateDonationLocalizationTests {
         }
 
         // Genuine English 2-letter words and single letters must NEVER be falsely converted
-        for untouched in ["ok", "in", "on", "no", "me", "to", "is", "it", "r", "k", "a", "i"] {
+        for untouched in ["ok", "in", "on", "no", "me", "we", "he", "to", "do", "go", "so", "up", "by", "my", "as", "at", "or", "if", "is", "it", "be", "r", "k", "a", "i"] {
             let decision = engine.evaluateLiveAutoSwitchSmart(
                 word: untouched,
                 mode: .liveAutoSwitch,

@@ -36,6 +36,7 @@ public struct SettingsSectionRouter: View {
 // MARK: - 1. General, Accessibility, GitHub Updates & Diagnostics Log
 
 struct GeneralSettingsSection: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
     @State private var isWhatsNewExpanded: Bool = false
 
@@ -76,7 +77,7 @@ struct GeneralSettingsSection: View {
 
                     Text(state.t("menubar.accessibilityWarning"))
                         .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -160,15 +161,16 @@ struct GeneralSettingsSection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(state.t("update.currentVersion")): v\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild))")
                         .font(.system(size: 14.5, weight: .medium))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                     if let status = state.updateStatusText {
                         Text(status)
                             .font(.system(size: 13))
-                            .foregroundStyle(state.availableRelease != nil ? Color.accentColor : Color.secondary)
+                            .foregroundStyle(state.availableRelease != nil ? Color.accentColor : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text("GitHub: \(AppUpdateConfig.githubOwner)/\(AppUpdateConfig.githubRepo)")
                             .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     }
                 }
                 Spacer()
@@ -995,6 +997,7 @@ struct PerAppRulesInlineContent: View {
 }
 
 struct DictionaryInlineContent: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
     @State private var newWord: String = ""
 
@@ -1048,8 +1051,16 @@ struct DictionaryInlineContent: View {
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
-                        .background(Color(nsColor: .textBackgroundColor), in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 1))
+                        .background(
+                            colorScheme == .dark ? Color(nsColor: .textBackgroundColor) : Color.white.opacity(0.88),
+                            in: Capsule()
+                        )
+                        .overlay(
+                            Capsule().strokeBorder(
+                                colorScheme == .dark ? Color(nsColor: .separatorColor).opacity(0.6) : Color.black.opacity(0.11),
+                                lineWidth: 0.75
+                            )
+                        )
                     }
                 }
             }
@@ -1066,6 +1077,7 @@ struct DictionaryInlineContent: View {
 // MARK: - 6. Support Developer & Email Feedback (No Phone, No IIN, No IBAN)
 
 struct DonationView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
     @State private var copiedField: String?
 
@@ -1168,9 +1180,10 @@ struct DonationView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(label)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 Text(value)
                     .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                     .textSelection(.enabled)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -1195,10 +1208,16 @@ struct DonationView: View {
             .buttonStyle(CleanBorderedButtonStyle(tint: copiedField == fieldID ? .green : nil, minWidth: 128))
         }
         .padding(12)
-        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(
+            colorScheme == .dark ? Color(nsColor: .textBackgroundColor) : Color.white.opacity(0.88),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(
+                    colorScheme == .dark ? Color(nsColor: .separatorColor).opacity(0.6) : Color.black.opacity(0.10),
+                    lineWidth: 0.75
+                )
         )
     }
 }
