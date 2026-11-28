@@ -5,8 +5,8 @@ import Foundation
 public enum AppUpdateConfig {
     public static let githubOwner: String = "KingKemal"
     public static let githubRepo: String = "MacRay"
-    public static let currentVersion: String = "2.2.0"
-    public static let currentBuild: String = "23"
+    public static let currentVersion: String = "2.2.1"
+    public static let currentBuild: String = "24"
 
     public static var latestReleaseAPIURL: URL {
         URL(string: "https://api.github.com/repos/\(githubOwner)/\(githubRepo)/releases/latest")!

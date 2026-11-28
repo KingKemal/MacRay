@@ -230,6 +230,29 @@ public struct TextTransformEngine: Sendable {
         isValidOriginalStem: Bool? = nil,
         isValidConvertedStem: Bool? = nil
     ) -> AutoSwitchDecision {
+        // 0. High-confidence 2-letter/short Russian whitelist with trailing sentence punctuation (e.g. `ye,` -> `ну,`,
+        // `Lf,` -> `Да,`, `yj,` -> `но,`) must ALWAYS preserve trailing `,` / `.` rather than letting `,` convert into `б` (`нуб`/`даб`).
+        if let last = word.last, (last == "," || last == "."), word.count >= 3 {
+            let stem = String(word.dropLast())
+            let stemHasLatin = stem.unicodeScalars.contains(where: Self.isLatinScalar)
+            let stemHasCyrillic = stem.unicodeScalars.contains(where: Self.isCyrillicScalar)
+            if stemHasLatin && !stemHasCyrillic && Self.highConfidenceWrongLayoutRussianTokens.contains(stem.lowercased()) {
+                let stemDecision = evaluateLiveAutoSwitch(
+                    word: stem,
+                    mode: mode,
+                    protectCodeIdentifiers: protectCodeIdentifiers,
+                    isInProtectedDictionary: isInProtectedDictionary,
+                    primaryTable: primaryTable,
+                    secondaryTable: secondaryTable,
+                    isValidOriginalInCurrentLanguage: isValidOriginalStem,
+                    isValidConvertedInTargetLanguage: isValidConvertedStem
+                )
+                if case let .convert(convertedStem, targetLayoutID) = stemDecision {
+                    return .convert(convertedWord: convertedStem + String(last), targetLayoutID: targetLayoutID)
+                }
+            }
+        }
+
         // 1. Dictionary-confirmed full token first (handles `,eltn` -> `будет`, `nfr;t` -> `также`,
         // `[jhjij` -> `хорошо`, `.,rf` -> `юбка`, `cj;fktyb.` -> `сожалению`).
         if isValidOriginalFull == false && isValidConvertedFull == true {

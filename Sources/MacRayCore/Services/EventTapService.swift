@@ -208,12 +208,17 @@ final class EventTapCallbackBridge: @unchecked Sendable {
     }
 
     func handleCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
-        // 1. Automatically re-enable tap if macOS disabled it due to timeout or user input.
+        // 1. Automatically re-enable tap if macOS disabled it due to timeout or user input,
+        // and reset transient state so no stale keystrokes survive a tap pause.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            let handles = lock.withLock { $0.handles }
+            let handles = lock.withLock { state -> TapHandles in
+                state.rightOptionPressedAlone = false
+                return state.handles
+            }
             if let port = handles.tapPort {
                 CGEvent.tapEnable(tap: port, enable: true)
             }
+            onEvent(.clearBufferForFocusChange)
             return Unmanaged.passUnretained(event)
         }
 
@@ -598,6 +603,7 @@ public actor EventTapService {
     /// Returns true if a replacement was performed.
     @discardableResult
     private func handleWordCompleted(_ word: String, boundaryChar: Character) async -> Bool {
+        guard !isSynthesizingReplacement else { return false }
         guard !secureInputGuard.currentSnapshot().isProtectedPasswordContext else {
             buffer.clearAll()
             return false
@@ -610,12 +616,15 @@ public actor EventTapService {
         // 1. Sticky Shift Correction (`ПРивет` -> `Привет`)
         if config.stickyShiftCorrectionEnabled,
            let fixed = transformEngine.fixStickyShift(in: word) {
-            await replacePrecedingCharacters(
+            let replaced = await replacePrecedingCharacters(
                 deleteUTF16Count: deleteCount,
                 with: fixed + String(boundaryChar)
             )
-            buffer.recordWordReplacement(original: word, replacement: fixed, hadBoundary: boundaryChar)
-            return true
+            if replaced {
+                buffer.recordWordReplacement(original: word, replacement: fixed, hadBoundary: boundaryChar)
+                return true
+            }
+            return false
         }
 
         // 2. Smart Auto-Switch (Live mode, ON by default like KeyRay) backed by system dictionary + code whitelist!
@@ -682,15 +691,17 @@ public actor EventTapService {
                     let boundaryText = boundaryChar == "\n" ? "\n" : String(boundaryChar)
                     let targetLangCode = (targetLayoutID == primaryTable.layoutID) ? primaryTable.languageCode : secondaryTable.languageCode
                     lastAutoSwitchTimestamp = Date()
-                    await replacePrecedingCharacters(
+                    let replaced = await replacePrecedingCharacters(
                         deleteUTF16Count: deleteCount,
                         with: converted + boundaryText
                     )
-                    await MainActor.run {
-                        _ = layoutMapper.selectLayout(byID: targetLayoutID, fallbackLanguageCode: targetLangCode)
+                    if replaced {
+                        await MainActor.run {
+                            _ = layoutMapper.selectLayout(byID: targetLayoutID, fallbackLanguageCode: targetLangCode)
+                        }
+                        buffer.recordWordReplacement(original: word, replacement: converted, hadBoundary: boundaryChar)
+                        return true
                     }
-                    buffer.recordWordReplacement(original: word, replacement: converted, hadBoundary: boundaryChar)
-                    return true
                 }
             }
         }
@@ -852,8 +863,9 @@ public actor EventTapService {
 
     // MARK: - Hybrid Reliable Replacement Pipeline (Paced UTF-16 Backspaces + 400 ms Clipboard Paste / Unicode Fallback)
 
-    private func replacePrecedingCharacters(deleteUTF16Count: Int, with replacement: String) async {
-        guard !isSynthesizingReplacement else { return }
+    @discardableResult
+    private func replacePrecedingCharacters(deleteUTF16Count: Int, with replacement: String) async -> Bool {
+        guard !isSynthesizingReplacement else { return false }
         isSynthesizingReplacement = true
         defer { isSynthesizingReplacement = false }
 
@@ -866,7 +878,7 @@ public actor EventTapService {
             // Yield briefly so the triggering boundary keyDown finishes entering NSTextView before atomic replace
             try? await Task.sleep(nanoseconds: 12_000_000)
             if await replacer(deleteUTF16Count, replacement) {
-                return
+                return true
             }
         }
 
@@ -880,6 +892,7 @@ public actor EventTapService {
         if !replacement.isEmpty {
             await pasteTextPreservingClipboard(replacement)
         }
+        return true
     }
 
     public func captureSelectedTextIfAny() async -> String? {

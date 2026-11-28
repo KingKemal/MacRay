@@ -233,6 +233,20 @@ struct SwitcherSecurityClipboardTests {
         #expect(buf.lastConversionOriginal == "ghbdtn")
         #expect(buf.activeOrLastWord() == "привет")
 
+        // Pressing Backspace right after a replacement with trailing Space also resets cleanly (including repeated presses)
+        buf.handleBackspace()
+        buf.handleBackspace()
+        #expect(buf.currentWord.isEmpty)
+        #expect(buf.lastCommittedWord.isEmpty)
+        #expect(buf.lastConversionOriginal == nil)
+        #expect(buf.lastConversionResult == nil)
+
+        // Backspace immediately after newline boundary never crashes and keeps buffer clean
+        for ch in "ye\n" { buf.appendCharacter(ch) }
+        buf.handleBackspace()
+        #expect(buf.currentWord.isEmpty)
+        #expect(buf.lastCommittedWord.isEmpty)
+
         buf.clearAll()
         #expect(buf.currentWord.isEmpty)
         #expect(buf.lastCommittedWord.isEmpty)
@@ -462,13 +476,13 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v2.2.0, 2.2.1, 2.10, and v2.1.2 accurately")
+    @Test("SemanticVersion compares v2.2.1, 2.2.2, 2.10, and v2.2.0 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "2.2.0")
-        #expect(AppUpdateConfig.currentBuild == "23")
-        #expect(SemanticVersion("2.1.2") < SemanticVersion("2.2.0"))
+        #expect(AppUpdateConfig.currentVersion == "2.2.1")
+        #expect(AppUpdateConfig.currentBuild == "24")
         #expect(SemanticVersion("2.2.0") < SemanticVersion("2.2.1"))
-        #expect(SemanticVersion("2.2.0") < SemanticVersion("2.10"))
+        #expect(SemanticVersion("2.2.1") < SemanticVersion("2.2.2"))
+        #expect(SemanticVersion("2.2.1") < SemanticVersion("2.10"))
         #expect(SemanticVersion("v2.2") == SemanticVersion("2.2.0"))
         #expect(!(SemanticVersion("2.2") < SemanticVersion("v2.2.0")))
         #expect(SemanticVersion("1.5.0") < SemanticVersion("2.0.0"))
@@ -502,10 +516,20 @@ struct UpdateDonationLocalizationTests {
             ("xnj", "что"),
             ("dct", "все"),
             ("tcnm", "есть"),
+            ("YE", "НУ"),
+            ("LF", "ДА"),
+            ("ye,", "ну,"),
+            ("Ye,", "Ну,"),
+            ("lf,", "да,"),
+            ("Lf,", "Да,"),
+            ("yj,", "но,"),
+            ("rfr,", "как,"),
+            ("ye.", "ну."),
         ]
         for (typed, expected) in expectedConversions {
-            // Even when macOS spellchecker considers archaic/abbreviation forms like `ye`/`vs`/`kb` valid English,
-            // the high-confidence Russian whitelist converts them cleanly and preserves capitalization.
+            // Even when macOS spellchecker considers archaic/abbreviation forms like `ye`/`vs`/`kb` valid English
+            // OR considers `ye,` -> `нуб` a valid Russian slang word, the high-confidence whitelist converts cleanly
+            // while preserving capitalization and trailing sentence punctuation.
             let decision = engine.evaluateLiveAutoSwitchSmart(
                 word: typed,
                 mode: .liveAutoSwitch,
@@ -513,7 +537,7 @@ struct UpdateDonationLocalizationTests {
                 isInProtectedDictionary: false,
                 primaryTable: us,
                 secondaryTable: ru,
-                isValidOriginalFull: true,
+                isValidOriginalFull: false,
                 isValidConvertedFull: true
             )
             #expect(decision == .convert(convertedWord: expected, targetLayoutID: ru.layoutID), "Failed conversion for \(typed)")

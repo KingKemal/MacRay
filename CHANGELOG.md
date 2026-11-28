@@ -2,6 +2,20 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.2.1] — 2026-11-28
+
+### Fixed & Hardened
+- **2-Letter Russian Whitelist Punctuation Preservation (`TextTransformEngine.swift`)**:
+  - High-confidence short wrong-layout Russian tokens followed by `,` or `.` (e.g., `ye,` → `ну,`, `Ye,` → `Ну,`, `lf,` → `да,`, `Lf,` → `Да,`, `yj,` → `но,`, `rfr,` → `как,`, `ye.` → `ну.`) now preserve trailing punctuation instead of letting `,` convert into Cyrillic `б` (`нуб` / `даб`), alongside full all-caps support (`YE` → `НУ`, `LF` → `ДА`).
+- **Hardened `CGEventTap` Replacement & Timeout Recovery (`EventTapService.swift`)**:
+  - Guarded `handleWordCompleted` during active synthetic replacements so layout switching and replacement history only record when a replacement actually executed.
+  - Reset transient Right-Option state and active typing buffer whenever macOS emits `.tapDisabledByTimeout` or `.tapDisabledByUserInput` while re-enabling the event tap.
+- **Light Mode Liquid Glass Consistency (`ThemeShellViews.swift`, `SettingsSectionsViews.swift`)**:
+  - Upgraded `OnboardingWizardView` from flat opaque system backgrounds to `LiquidGlassPopoverCanvas()` with crisp Light Mode hairlines and elevated high-contrast typography, and aligned remaining Settings helper captions to legible Light Mode slate (`#474F5E`) while keeping Dark Mode untouched.
+
+### Website (`docs/index.html`)
+- Updated official GitHub Pages site to `v2.2.1` with `requestAnimationFrame`-throttled scroll progress, active-section pill tracking in the sticky Liquid Glass navbar, `:focus-visible` keyboard focus rings, working mockup **«Копировать»** / **«Перевести»** buttons, and a new **`ye, → ну,`** interactive showcase scenario.
+
 ## [2.2.0] — 2026-11-28
 
 ### Changed

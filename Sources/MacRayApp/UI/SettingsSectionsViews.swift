@@ -318,7 +318,7 @@ struct GeneralSettingsSection: View {
         ) {
             Text(state.t("diagnostics.desc"))
                 .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -348,7 +348,7 @@ struct GeneralSettingsSection: View {
         ) {
             Text(state.t("setting.backup.desc"))
                 .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -617,6 +617,7 @@ struct SwitcherSettingsSection: View {
 // MARK: - 3. Translator, Apple Offline, Gemini AI & OpenAI-Compatible Providers
 
 struct TranslatorAndAISection: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
     @State private var geminiKeyInput: String = ""
     @State private var openAIKeyInput: String = ""
@@ -803,7 +804,7 @@ struct TranslatorAndAISection: View {
 
                 Text(state.t("setting.geminiKey.desc"))
                     .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1090,7 +1091,7 @@ struct DonationView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(AppDonationConfig.thankYouMessage(for: state.localizer.languageCode))
                     .font(.system(size: 14.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
 

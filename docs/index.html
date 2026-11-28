@@ -335,6 +335,17 @@
       background: var(--code-bg);
     }
 
+    .nav-links a.active {
+      color: #ffffff;
+      background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
+      box-shadow: 0 3px 10px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    :is(a, button):focus-visible {
+      outline: 2px solid var(--accent-solid);
+      outline-offset: 2px;
+    }
+
     .nav-actions {
       display: flex;
       align-items: center;
@@ -881,7 +892,16 @@
       gap: 8px;
     }
 
+    .demo-hint {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin: -8px 0 16px;
+    }
+
     .mock-mini-btn {
+      appearance: none;
+      font-family: inherit;
       font-size: 12.5px;
       font-weight: 600;
       padding: 6px 13px;
@@ -890,6 +910,23 @@
       background: var(--glass-pill);
       color: var(--text-primary);
       box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
+      cursor: pointer;
+      transition: transform 0.14s var(--ease-apple), background 0.16s ease, color 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
+    }
+
+    .mock-mini-btn:hover {
+      background: var(--glass-card-hover);
+      transform: translateY(-1px);
+    }
+
+    .mock-mini-btn:active {
+      transform: scale(0.95);
+    }
+
+    .mock-mini-btn.copied {
+      color: var(--green);
+      border-color: var(--green);
+      background: var(--green-soft);
     }
 
     .mock-mini-btn.primary {
@@ -897,6 +934,11 @@
       border-color: rgba(255, 255, 255, 0.24);
       background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
       box-shadow: 0 5px 14px var(--accent-glow);
+    }
+
+    .mock-mini-btn.primary:hover {
+      filter: brightness(1.07);
+      background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
     }
 
     .switched-flash {
@@ -1461,7 +1503,7 @@
         <div class="hero-top reveal" style="--delay: 0ms;">
           <div class="eyebrow">
             <span class="status-dot" aria-hidden="true"></span>
-            <span>MacRay v2.2.0 · Apple Silicon (arm64) · 100% Open Source</span>
+            <span>MacRay v2.2.1 · Apple Silicon (arm64) · 100% Open Source</span>
           </div>
 
           <h1>Умная раскладка и переводчик для macOS</h1>
@@ -1494,6 +1536,7 @@
             <div class="demo-track" role="tablist" aria-label="Примеры работы MacRay">
               <button class="demo-tab active" type="button" role="tab" aria-selected="true" data-demo="translate">RU ↔ TH + Орфография</button>
               <button class="demo-tab" type="button" role="tab" aria-selected="false" data-demo="short">Ye → Ну</button>
+              <button class="demo-tab" type="button" role="tab" aria-selected="false" data-demo="shortPunct">ye, → ну,</button>
               <button class="demo-tab" type="button" role="tab" aria-selected="false" data-demo="punct">,eltn → будет</button>
             </div>
             <button id="replayDemoBtn" class="demo-replay-btn" type="button">
@@ -1501,6 +1544,7 @@
               <span>Показать в действии</span>
             </button>
           </div>
+          <p class="demo-hint">Кликните на подчёркнутое слово, кнопку ⇄, «Копировать» или переключите сценарий</p>
 
           <div id="tiltWrapper" class="tilt-wrapper">
             <div class="popover-mockup" aria-label="Интерактивное превью окна MacRay">
@@ -1544,12 +1588,12 @@
 
                 <div class="mock-bottombar">
                   <div class="mock-action-group">
-                    <span class="mock-mini-btn">📋</span>
-                    <span class="mock-mini-btn primary">Перевести</span>
+                    <span class="mock-mini-btn" aria-hidden="true">📋</span>
+                    <button id="demoTranslateBtn" class="mock-mini-btn primary" type="button">Перевести</button>
                   </div>
                   <div class="mock-action-group">
-                    <span class="mock-mini-btn">Копировать</span>
-                    <span class="mock-mini-btn primary">Вставить</span>
+                    <button id="demoCopyBtn" class="mock-mini-btn" type="button">Копировать</button>
+                    <span class="mock-mini-btn primary" aria-hidden="true">Вставить</span>
                   </div>
                 </div>
               </div>
@@ -1837,17 +1881,43 @@
       }
 
       // -------------------------------------------------------------------
-      // 2. Top Hairline Scroll Progress Bar
+      // 2. Top Hairline Scroll Progress Bar (rAF-Throttled) & Active Nav Pill
       // -------------------------------------------------------------------
       var progressEl = document.getElementById('scrollProgress');
+      var progressTicking = false;
       function updateScrollProgress() {
+        progressTicking = false;
         var docHeight = document.documentElement.scrollHeight - window.innerHeight;
         var pct = docHeight > 0 ? Math.min(100, Math.max(0, (window.scrollY / docHeight) * 100)) : 0;
         progressEl.style.width = pct.toFixed(2) + '%';
       }
-      window.addEventListener('scroll', updateScrollProgress, { passive: true });
-      window.addEventListener('resize', updateScrollProgress, { passive: true });
+      function scheduleScrollProgress() {
+        if (!progressTicking) {
+          progressTicking = true;
+          window.requestAnimationFrame(updateScrollProgress);
+        }
+      }
+      window.addEventListener('scroll', scheduleScrollProgress, { passive: true });
+      window.addEventListener('resize', scheduleScrollProgress, { passive: true });
       updateScrollProgress();
+
+      var navLinks = document.querySelectorAll('.nav-links a[href^="#"]');
+      var trackedSections = document.querySelectorAll('section[id]');
+      if (typeof IntersectionObserver !== 'undefined' && navLinks.length && trackedSections.length) {
+        var sectionObserver = new IntersectionObserver(function (entries) {
+          for (var s = 0; s < entries.length; s++) {
+            if (entries[s].isIntersecting) {
+              var id = '#' + entries[s].target.id;
+              for (var n = 0; n < navLinks.length; n++) {
+                navLinks[n].classList.toggle('active', navLinks[n].getAttribute('href') === id);
+              }
+            }
+          }
+        }, { rootMargin: '-32% 0px -55% 0px', threshold: 0.05 });
+        for (var sc = 0; sc < trackedSections.length; sc++) {
+          sectionObserver.observe(trackedSections[sc]);
+        }
+      }
 
       // -------------------------------------------------------------------
       // 3. Smooth Scroll-Reveal Cascade (IntersectionObserver)
@@ -2105,6 +2175,8 @@
           typeTick();
         } else if (key === 'short') {
           runAutoSwitchDemo('Ye ', 'Ну', ' как тебе обновлённый MacRay?', 'เป็นไงบ้าง MacRay เวอร์ชันใหม่?', token);
+        } else if (key === 'shortPunct') {
+          runAutoSwitchDemo('ye, ', 'ну,', ' теперь пунктуация на месте!', 'เอาล่ะ ตอนนี้เครื่องหมายวรรคตอนถูกต้องแล้ว!', token);
         } else if (key === 'punct') {
           runAutoSwitchDemo(',eltn ', 'будет', ' работать быстро и плавно!', 'จะทำงานได้อย่างรวดเร็วและลื่นไหล!', token);
         }
@@ -2119,6 +2191,23 @@
       replayBtn.addEventListener('click', function () {
         playDemo(activeDemoKey);
       });
+
+      var demoTranslateBtn = document.getElementById('demoTranslateBtn');
+      if (demoTranslateBtn) {
+        demoTranslateBtn.addEventListener('click', function () {
+          playDemo(activeDemoKey);
+        });
+      }
+
+      var demoCopyBtn = document.getElementById('demoCopyBtn');
+      if (demoCopyBtn) {
+        demoCopyBtn.addEventListener('click', function () {
+          var currentOutput = (demoOutputEl.textContent || '').trim();
+          if (currentOutput) {
+            copyValue(currentOutput, demoCopyBtn);
+          }
+        });
+      }
 
       swapBtn.addEventListener('click', function () {
         swapDegrees += 180;

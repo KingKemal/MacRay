@@ -173,6 +173,7 @@ private struct SettingsCategoryPill: View {
 // MARK: - Clean In-Window 2-Step First-Launch Onboarding (Accessibility Only)
 
 public struct OnboardingWizardView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
     @State private var step: Int = 1
 
@@ -181,11 +182,17 @@ public struct OnboardingWizardView: View {
     }
 
     public var body: some View {
+        let hairlineColor = AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme)
+
         VStack(spacing: 16) {
             HStack(spacing: 10) {
                 ForEach(1...2, id: \.self) { index in
                     Capsule()
-                        .fill(index <= step ? Color.accentColor : Color.secondary.opacity(0.25))
+                        .fill(
+                            index <= step
+                                ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
+                                : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.24)
+                        )
                         .frame(height: 5)
                 }
             }
@@ -205,7 +212,7 @@ public struct OnboardingWizardView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            Divider()
+            Rectangle().fill(hairlineColor).frame(height: 0.5)
 
             HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
                 if step > 1 {
@@ -237,9 +244,8 @@ public struct OnboardingWizardView: View {
             }
             .padding(.horizontal, 20)
             .frame(height: MacRayLayoutMetrics.bottomToolbarHeight)
-            .background(Color(nsColor: .controlBackgroundColor))
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(LiquidGlassPopoverCanvas())
         .onAppear { state.refreshPermissions() }
     }
 
@@ -249,13 +255,14 @@ public struct OnboardingWizardView: View {
                 HStack(spacing: 14) {
                     Image(systemName: "keyboard.badge.ellipsis")
                         .font(.system(size: 34))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(state.t("onboarding.step1.title"))
                             .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                         Text(state.t("onboarding.step1.subtitle"))
                             .font(.system(size: 14))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                             .lineSpacing(3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -282,9 +289,10 @@ public struct OnboardingWizardView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(state.t("onboarding.step2.title"))
                     .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                 Text(state.t("onboarding.step2.subtitle"))
                     .font(.system(size: 14))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -297,6 +305,7 @@ public struct OnboardingWizardView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(state.t("onboarding.perm.accessibility"))
                             .font(.system(size: 14.5, weight: .medium))
+                            .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                         Text(state.permissions.accessibilityGranted ? state.t("onboarding.perm.granted") : state.t("onboarding.perm.needed"))
                             .font(.system(size: 13))
                             .foregroundStyle(state.permissions.accessibilityGranted ? .green : .orange)
