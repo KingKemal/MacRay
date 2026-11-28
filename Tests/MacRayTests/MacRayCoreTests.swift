@@ -452,16 +452,79 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v1.4.1, 1.5, 1.10, and v1.4.0 accurately")
+    @Test("SemanticVersion compares v1.5.0, 1.6, 1.10, and v1.4.1 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "1.4.1")
-        #expect(AppUpdateConfig.currentBuild == "16")
-        #expect(SemanticVersion("1.4.0") < SemanticVersion("1.4.1"))
-        #expect(SemanticVersion("1.4.1") < SemanticVersion("1.5"))
-        #expect(SemanticVersion("1.4.1") < SemanticVersion("1.10"))
-        #expect(SemanticVersion("v1.4") == SemanticVersion("1.4.0"))
-        #expect(!(SemanticVersion("1.4") < SemanticVersion("v1.4.0")))
+        #expect(AppUpdateConfig.currentVersion == "1.5.0")
+        #expect(AppUpdateConfig.currentBuild == "17")
+        #expect(SemanticVersion("1.4.1") < SemanticVersion("1.5.0"))
+        #expect(SemanticVersion("1.5.0") < SemanticVersion("1.6"))
+        #expect(SemanticVersion("1.5.0") < SemanticVersion("1.10"))
+        #expect(SemanticVersion("v1.5") == SemanticVersion("1.5.0"))
+        #expect(!(SemanticVersion("1.5") < SemanticVersion("v1.5.0")))
         #expect(SemanticVersion("1.3.1") < SemanticVersion("1.4.0"))
+    }
+
+    @Test("Language swap promotes active pill cleanly, history merges progressive keystrokes, and haptic setting persists")
+    func swapPromotionHistoryDeduplicationAndHaptics() async throws {
+        // 1. Language swap ru -> th produces th -> ru and moves Thai output to source
+        let swapped = TranslatorLanguageLogic.computeSwap(
+            sourceLanguage: "ru",
+            targetLanguage: "th",
+            detectedSourceCode: "ru",
+            sourceText: "Привет",
+            outputText: "สวัสดี"
+        )
+        #expect(swapped.newSourceLanguage == "th")
+        #expect(swapped.newTargetLanguage == "ru")
+        #expect(swapped.newSourceText == "สวัสดี")
+        #expect(swapped.newOutputText == "")
+
+        // Dynamic promotion ensures "th" is promoted into the left quick pills (never hidden or leaving "ru" stale)
+        let leftPills = TranslatorLanguageLogic.visibleQuickCodes(
+            activeCode: swapped.newSourceLanguage,
+            defaultCodes: TranslatorLanguageLogic.defaultLeftCodes
+        )
+        #expect(leftPills.contains("th"))
+        #expect(leftPills.count == 3)
+
+        // Swapping from "auto" with detected Russian also swaps cleanly to th -> ru
+        let swappedFromAuto = TranslatorLanguageLogic.computeSwap(
+            sourceLanguage: "auto",
+            targetLanguage: "th",
+            detectedSourceCode: "ru",
+            sourceText: "Привет",
+            outputText: "สวัสดี"
+        )
+        #expect(swappedFromAuto.newSourceLanguage == "th")
+        #expect(swappedFromAuto.newTargetLanguage == "ru")
+
+        // 2. History deduplication merges progressive prefix typing into ONE clean entry (never 5 fragments)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macray-hist-dedup-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = TranslationHistoryStore(directoryURL: dir, maxEntries: 10)
+        _ = await store.record(sourceLanguageCode: "ru", targetLanguageCode: "th", sourceText: "При", translatedText: "พรี")
+        _ = await store.record(sourceLanguageCode: "ru", targetLanguageCode: "th", sourceText: "Привет", translatedText: "สวัสดี")
+        _ = await store.record(sourceLanguageCode: "ru", targetLanguageCode: "th", sourceText: "Привет, как", translatedText: "สวัสดี เป็นยังไง")
+        _ = await store.record(sourceLanguageCode: "ru", targetLanguageCode: "th", sourceText: "Привет, как дела?", translatedText: "สวัสดี สบายดีไหม")
+        let entries = await store.allEntries()
+        #expect(entries.count == 1)
+        #expect(entries.first?.sourceText == "Привет, как дела?")
+        #expect(entries.first?.translatedText == "สวัสดี สบายดีไหม")
+
+        // A distinct new phrase creates a second clean entry
+        _ = await store.record(sourceLanguageCode: "ru", targetLanguageCode: "th", sourceText: "Спасибо большое", translatedText: "ขอบคุณมาก")
+        #expect((await store.allEntries()).count == 2)
+
+        // 3. Haptic feedback setting defaults to true, persists false, and defaults true for legacy JSON
+        let defaults = MacRaySettings()
+        #expect(defaults.hapticFeedbackEnabled == true)
+        var disabled = MacRaySettings()
+        disabled.hapticFeedbackEnabled = false
+        let data = try JSONEncoder().encode(disabled)
+        let decoded = try JSONDecoder().decode(MacRaySettings.self, from: data)
+        #expect(decoded.hapticFeedbackEnabled == false)
+        let legacy = try JSONDecoder().decode(MacRaySettings.self, from: Data("{}".utf8))
+        #expect(legacy.hapticFeedbackEnabled == true)
     }
 
     @Test("TranslatorSpellHelper finds word ranges, applies UTF-16 replacements, checks macOS NSSpellChecker, and persists settings")

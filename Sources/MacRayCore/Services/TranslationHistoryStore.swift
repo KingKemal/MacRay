@@ -52,13 +52,39 @@ public actor TranslationHistoryStore {
         sourceLanguageCode: String,
         targetLanguageCode: String,
         sourceText: String,
-        translatedText: String
+        translatedText: String,
+        mergeProgressivePrefixWindowSeconds: TimeInterval = 25
     ) -> [TranslationHistoryEntry] {
         let src = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         let dst = translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !src.isEmpty, !dst.isEmpty else { return entries }
 
-        // Deduplicate identical consecutive or existing pairs and promote to top
+        let now = Date()
+
+        // If the newest entry is part of the same progressive typing phrase (same language pair,
+        // recent, and shares a prefix in either direction), update it in place instead of spamming fragments.
+        if let latest = entries.first,
+           latest.sourceLanguageCode == sourceLanguageCode,
+           latest.targetLanguageCode == targetLanguageCode,
+           abs(now.timeIntervalSince(latest.timestamp)) <= mergeProgressivePrefixWindowSeconds {
+            let prevLower = latest.sourceText.lowercased()
+            let curLower = src.lowercased()
+            let sharesPrefix = curLower.hasPrefix(prevLower) || prevLower.hasPrefix(curLower)
+            if sharesPrefix {
+                entries[0] = TranslationHistoryEntry(
+                    id: latest.id,
+                    sourceLanguageCode: sourceLanguageCode,
+                    targetLanguageCode: targetLanguageCode,
+                    sourceText: src,
+                    translatedText: dst,
+                    timestamp: now
+                )
+                persist()
+                return entries
+            }
+        }
+
+        // Deduplicate identical existing pairs and promote to top
         entries.removeAll {
             $0.sourceLanguageCode == sourceLanguageCode &&
             $0.targetLanguageCode == targetLanguageCode &&
@@ -68,7 +94,8 @@ public actor TranslationHistoryStore {
             sourceLanguageCode: sourceLanguageCode,
             targetLanguageCode: targetLanguageCode,
             sourceText: src,
-            translatedText: dst
+            translatedText: dst,
+            timestamp: now
         )
         entries.insert(item, at: 0)
         if entries.count > maxEntries {

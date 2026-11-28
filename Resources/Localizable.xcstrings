@@ -4351,97 +4351,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добро пожаловать в MacRay v1.4.1"
+            "value": "Добро пожаловать в MacRay v1.5.0"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ยินดีต้อนรับสู่ MacRay v1.4.1"
+            "value": "ยินดีต้อนรับสู่ MacRay v1.5.0"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v1.4.1"
+            "value": "Welcome to MacRay v1.5.0"
           }
         }
       }
@@ -6260,6 +6260,208 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Not configured — using 100% free Apple Offline Translation"
+          }
+        }
+      }
+    },
+    "setting.hapticFeedback.desc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лёгкий тактильный отклик трекпада Force Touch при переключении языков, обмене текста, копировании, вставке и выборе подсказок орфографии."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สั่นเบาๆ บนแทร็กแพด Force Touch เมื่อสลับภาษา คัดลอก วาง หรือเลือกคำแก้ไข"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Provides crisp Force Touch trackpad micro-vibrations when switching languages, swapping text, copying, or applying spellcheck suggestions."
+          }
+        }
+      }
+    },
+    "setting.hapticFeedback.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тактильный отклик (Force Touch)"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การสั่นตอบสนอง (Force Touch)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Haptic Feedback (Force Touch)"
           }
         }
       }
@@ -12926,6 +13128,107 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Translate"
+          }
+        }
+      }
+    },
+    "translator.translating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translating…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевожу…"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กำลังแปล…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Translating…"
           }
         }
       }

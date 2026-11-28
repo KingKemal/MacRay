@@ -9,44 +9,36 @@ import Translation
 import UniformTypeIdentifiers
 
 public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
-    case general
-    case switcher
     case translator
-    case apps
-    case dictionary
+    case switcher
+    case general
     case support
 
     public var id: String { rawValue }
 
     public var titleKey: String {
         switch self {
-        case .general: return "nav.general"
-        case .switcher: return "nav.switcher"
         case .translator: return "nav.translator"
-        case .apps: return "nav.apps"
-        case .dictionary: return "nav.dictionary"
+        case .switcher: return "nav.switcher"
+        case .general: return "nav.general"
         case .support: return "nav.support"
         }
     }
 
     public var symbolName: String {
         switch self {
-        case .general: return "slider.horizontal.3"
-        case .switcher: return "keyboard"
         case .translator: return "translate"
-        case .apps: return "app.badge.checkmark"
-        case .dictionary: return "book.closed.fill"
+        case .switcher: return "keyboard"
+        case .general: return "slider.horizontal.3"
         case .support: return "heart.fill"
         }
     }
 
     public var accentColor: Color {
         switch self {
-        case .general: return .blue
-        case .switcher: return .indigo
         case .translator: return .teal
-        case .apps: return .orange
-        case .dictionary: return .green
+        case .switcher: return .indigo
+        case .general: return .blue
         case .support: return .red
         }
     }
@@ -63,7 +55,7 @@ public enum KeyTestStatus: Equatable, Sendable {
 public final class MacRayAppState {
     // Settings & navigation (rendered cleanly inside the same anchored NSPopover)
     public var settings: MacRaySettings
-    public var selectedSection: SettingsSection = .general
+    public var selectedSection: SettingsSection = .translator
     public var isShowingSettingsInWindow: Bool = false
     public var showOnboarding: Bool
     public var isPopoverContentExpanded: Bool = true
@@ -126,6 +118,8 @@ public final class MacRayAppState {
     private var permissionPollTask: Task<Void, Never>?
     private var saveDebounceTask: Task<Void, Never>?
     private var activeTranslationTask: Task<Void, Never>?
+    private var pendingHistoryCommitTask: Task<Void, Never>?
+    private var finalizedHistoryGeneration: UInt64?
 
     public var localizer: MacRayLocalizer {
         MacRayLocalizer(selectedLanguageCode: settings.uiLanguageCode)
@@ -169,6 +163,7 @@ public final class MacRayAppState {
         self.errorLogService = errorLogService
 
         self.settings = initialSettings
+        HapticFeedback.isEnabled = initialSettings.hapticFeedbackEnabled
         self.showOnboarding = !initialSettings.hasCompletedOnboarding
         self.hasGeminiAPIKey = KeychainStore.loadSecret(account: KeychainStore.geminiAPIKeyAccount) != nil
         self.hasOpenAIAPIKey = KeychainStore.loadSecret(account: KeychainStore.openAIAPIKeyAccount) != nil
@@ -189,6 +184,7 @@ public final class MacRayAppState {
             guard let self else { return }
             let loadedSettings = await self.settingsStore.load()
             self.settings = loadedSettings
+            HapticFeedback.isEnabled = loadedSettings.hapticFeedbackEnabled
             self.showOnboarding = !loadedSettings.hasCompletedOnboarding
             await self.perAppLayoutService.updateConfiguration(
                 rules: loadedSettings.appRules,
@@ -249,6 +245,7 @@ public final class MacRayAppState {
 
     public func persistSettings() {
         let snapshot = settings
+        HapticFeedback.isEnabled = snapshot.hapticFeedbackEnabled
         StatusBarPopoverController.shared.refreshStatusItem(from: self)
         saveDebounceTask?.cancel()
         saveDebounceTask = Task {
@@ -372,6 +369,7 @@ public final class MacRayAppState {
             let result = await translationRouter.testGeminiKey(keyToTest)
             switch result {
             case .success(let resp):
+                HapticFeedback.medium()
                 let okMsg = lang == "ru"
                     ? "✓ Ключ работает (\(resp.modelUsed))"
                     : (lang == "th" ? "✓ คีย์ใช้งานได้ (\(resp.modelUsed))" : "✓ Key works (\(resp.modelUsed))")
@@ -441,6 +439,7 @@ public final class MacRayAppState {
             )
             switch result {
             case .success:
+                HapticFeedback.medium()
                 let okMsg = lang == "ru"
                     ? "✓ Ключ работает (\(model))"
                     : (lang == "th" ? "✓ ใช้งานได้ (\(model))" : "✓ Key works (\(model))")
@@ -613,6 +612,7 @@ public final class MacRayAppState {
         permissionPollTask?.cancel()
         saveDebounceTask?.cancel()
         activeTranslationTask?.cancel()
+        pendingHistoryCommitTask?.cancel()
         await eventTapService.stop()
         StatusBarPopoverController.shared.closePopover()
     }
@@ -675,39 +675,50 @@ public final class MacRayAppState {
     }
 
     public func toggleTranslatorPin() {
+        HapticFeedback.light()
         isTranslatorPinned.toggle()
         StatusBarPopoverController.shared.setPinned(isTranslatorPinned)
     }
 
     public func swapTranslatorLanguages() {
-        let currentSource = settings.translationSourceLanguage == "auto"
-            ? (translatorDetectedSourceCode ?? "ru")
-            : settings.translationSourceLanguage
-        let currentTarget = settings.translationTargetLanguage
-        settings.translationSourceLanguage = currentTarget
-        settings.translationTargetLanguage = currentSource
+        HapticFeedback.light()
+        commitCurrentTranslationToHistory()
 
-        if !translatorOutputText.isEmpty {
-            translatorSourceText = translatorOutputText
-            translatorOutputText = ""
-        }
+        let swapped = TranslatorLanguageLogic.computeSwap(
+            sourceLanguage: settings.translationSourceLanguage,
+            targetLanguage: settings.translationTargetLanguage,
+            detectedSourceCode: translatorDetectedSourceCode,
+            sourceText: translatorSourceText,
+            outputText: translatorOutputText
+        )
+
+        settings.translationSourceLanguage = swapped.newSourceLanguage
+        settings.translationTargetLanguage = swapped.newTargetLanguage
+        translatorDetectedSourceCode = swapped.newSourceLanguage
+        translatorSourceText = swapped.newSourceText
+        translatorOutputText = swapped.newOutputText
+
         persistSettings()
         if !translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            triggerPopoverTranslation()
+            triggerPopoverTranslation(finalizeHistory: true)
         }
     }
 
     public func pasteClipboardIntoTranslator() {
         if let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !clip.isEmpty {
+            HapticFeedback.light()
             translatorSourceText = clip
-            triggerPopoverTranslation()
+            triggerPopoverTranslation(finalizeHistory: true)
         }
     }
 
     public func clearTranslator() {
         activeTranslationTask?.cancel()
         activeTranslationTask = nil
+        pendingHistoryCommitTask?.cancel()
+        pendingHistoryCommitTask = nil
+        finalizedHistoryGeneration = nil
         translationGeneration &+= 1
         translatorSourceText = ""
         translatorOutputText = ""
@@ -716,6 +727,26 @@ public final class MacRayAppState {
         translatorFallbackDetail = nil
         translatorStatusNote = nil
         isTranslatingInPopover = false
+    }
+
+    /// Commits the currently visible translation to local history immediately (called on Copy, Insert, Swap).
+    public func commitCurrentTranslationToHistory() {
+        pendingHistoryCommitTask?.cancel()
+        pendingHistoryCommitTask = nil
+        guard settings.translationHistoryEnabled else { return }
+        let srcText = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let dstText = translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !srcText.isEmpty, !dstText.isEmpty else { return }
+        let srcLang = translatorDetectedSourceCode ?? settings.translationSourceLanguage
+        let targetLang = settings.translationTargetLanguage
+        Task {
+            translationHistory = await translationHistoryStore.record(
+                sourceLanguageCode: srcLang,
+                targetLanguageCode: targetLang,
+                sourceText: srcText,
+                translatedText: dstText
+            )
+        }
     }
 
     private func buildCurrentTranslationConfig() -> TranslationRequestConfig {
@@ -731,11 +762,14 @@ public final class MacRayAppState {
 
     /// Routes translation according to `settings.translationRoutingMode` with monotonic request generation
     /// so fast typing never overwrites newer results, and automatic silent fallback to Apple Offline.
-    public func triggerPopoverTranslation() {
+    public func triggerPopoverTranslation(finalizeHistory: Bool = false) {
         activeTranslationTask?.cancel()
         activeTranslationTask = nil
+        pendingHistoryCommitTask?.cancel()
+        pendingHistoryCommitTask = nil
         translationGeneration &+= 1
         let requestGeneration = translationGeneration
+        finalizedHistoryGeneration = finalizeHistory ? requestGeneration : nil
 
         let trimmed = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -853,12 +887,34 @@ public final class MacRayAppState {
         translatorStatusNote = nil
         isTranslatingInPopover = false
         if settings.translationHistoryEnabled {
-            translationHistory = await translationHistoryStore.record(
-                sourceLanguageCode: src,
-                targetLanguageCode: settings.translationTargetLanguage,
-                sourceText: sourceText,
-                translatedText: translatedText
-            )
+            let targetCode = settings.translationTargetLanguage
+            if let generation, finalizedHistoryGeneration == generation {
+                finalizedHistoryGeneration = nil
+                translationHistory = await translationHistoryStore.record(
+                    sourceLanguageCode: src,
+                    targetLanguageCode: targetCode,
+                    sourceText: sourceText,
+                    translatedText: translatedText
+                )
+            } else {
+                // Only record live-typed phrases once the user pauses (2.2s) and merge progressive prefixes
+                let capturedGen = translationGeneration
+                pendingHistoryCommitTask?.cancel()
+                pendingHistoryCommitTask = Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: 2_200_000_000)
+                    guard !Task.isCancelled, let self, self.translationGeneration == capturedGen else { return }
+                    guard self.settings.translationHistoryEnabled else { return }
+                    let trimmedSrc = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let trimmedDst = translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard trimmedSrc.count >= 2, !trimmedDst.isEmpty else { return }
+                    self.translationHistory = await self.translationHistoryStore.record(
+                        sourceLanguageCode: src,
+                        targetLanguageCode: targetCode,
+                        sourceText: trimmedSrc,
+                        translatedText: trimmedDst
+                    )
+                }
+            }
         }
         await refreshTranslationPackStatus()
     }
@@ -940,6 +996,8 @@ public final class MacRayAppState {
     public func pasteTranslationIntoActiveApp(_ text: String? = nil) {
         let value = (text ?? translatorOutputText).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return }
+        HapticFeedback.medium()
+        commitCurrentTranslationToHistory()
 
         if !isTranslatorPinned {
             StatusBarPopoverController.shared.closePopover()

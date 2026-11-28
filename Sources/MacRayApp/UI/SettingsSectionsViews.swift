@@ -15,16 +15,12 @@ public struct SettingsSectionRouter: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 switch section {
-                case .general:
-                    GeneralSettingsSection(state: state)
-                case .switcher:
-                    SwitcherSettingsSection(state: state)
                 case .translator:
                     TranslatorAndAISection(state: state)
-                case .apps:
-                    PerAppRulesSection(state: state)
-                case .dictionary:
-                    DictionarySection(state: state)
+                case .switcher:
+                    SwitcherSettingsSection(state: state)
+                case .general:
+                    GeneralSettingsSection(state: state)
                 case .support:
                     DonationView(state: state)
                 }
@@ -111,6 +107,20 @@ struct GeneralSettingsSection: View {
                 description: state.t("setting.menuBadge.desc"),
                 isOn: $state.settings.showLayoutBadgeInMenuBar
             )
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.hapticFeedback.title"),
+                description: state.t("setting.hapticFeedback.desc"),
+                isOn: $state.settings.hapticFeedbackEnabled
+            )
+            .onChange(of: state.settings.hapticFeedbackEnabled) { _, enabled in
+                HapticFeedback.isEnabled = enabled
+                if enabled {
+                    HapticFeedback.light()
+                }
+            }
         }
 
         GlassSectionCard(
@@ -287,6 +297,8 @@ struct GeneralSettingsSection: View {
 
 struct SwitcherSettingsSection: View {
     @Bindable var state: MacRayAppState
+    @State private var isAppRulesExpanded: Bool = false
+    @State private var isDictionaryExpanded: Bool = false
 
     private let layoutLanguages = ["en", "ru", "de", "fr", "es", "uk", "kk", "tr", "pl", "pt", "it"]
 
@@ -444,6 +456,55 @@ struct SwitcherSettingsSection: View {
                 presets: Self.quickAddPresets
             )
         }
+
+        // Cleanly integrated collapsible subsections for Per-App Rules & Personal Dictionary
+        GlassSectionCard(
+            title: "\(state.t("nav.apps")) (\(state.settings.appRules.count))",
+            symbolName: "app.badge.checkmark",
+            accent: .orange
+        ) {
+            DisclosureGroup(
+                isExpanded: $isAppRulesExpanded,
+                content: {
+                    PerAppRulesInlineContent(state: state)
+                        .padding(.top, 8)
+                },
+                label: {
+                    Text(
+                        state.localizer.languageCode == "ru"
+                            ? "Настроить исключения автопереключения по приложениям"
+                            : "Configure per-application auto-switch exceptions"
+                    )
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                }
+            )
+            .onChange(of: isAppRulesExpanded) { _, _ in HapticFeedback.light() }
+        }
+
+        GlassSectionCard(
+            title: "\(state.t("nav.dictionary")) (\(state.customDictionaryWords.count))",
+            symbolName: "book.closed.fill",
+            accent: .green
+        ) {
+            DisclosureGroup(
+                isExpanded: $isDictionaryExpanded,
+                content: {
+                    DictionaryInlineContent(state: state)
+                        .padding(.top, 8)
+                },
+                label: {
+                    Text(
+                        state.localizer.languageCode == "ru"
+                            ? "Слова-исключения, которые автопереключение никогда не трогает"
+                            : "Protected words that auto-switching will never alter"
+                    )
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                }
+            )
+            .onChange(of: isDictionaryExpanded) { _, _ in HapticFeedback.light() }
+        }
     }
 }
 
@@ -526,11 +587,31 @@ struct TranslatorAndAISection: View {
 
             Divider()
 
-            DescribedToggle(
-                title: state.t("setting.historyEnabled.title"),
-                description: state.t("setting.historyEnabled.desc"),
-                isOn: $state.settings.translationHistoryEnabled
-            )
+            VStack(alignment: .leading, spacing: 10) {
+                DescribedToggle(
+                    title: state.t("setting.historyEnabled.title"),
+                    description: state.t("setting.historyEnabled.desc"),
+                    isOn: $state.settings.translationHistoryEnabled
+                )
+
+                if !state.translationHistory.isEmpty {
+                    HStack {
+                        Text(
+                            state.localizer.languageCode == "ru"
+                                ? "Сохранено записей: \(state.translationHistory.count)"
+                                : "Saved entries: \(state.translationHistory.count)"
+                        )
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(state.t("translator.clearHistory")) {
+                            HapticFeedback.light()
+                            state.clearTranslationHistory()
+                        }
+                        .buttonStyle(CleanBorderedButtonStyle())
+                    }
+                }
+            }
 
             Divider()
 
@@ -559,14 +640,8 @@ struct TranslatorAndAISection: View {
 
                 Spacer(minLength: MacRayLayoutMetrics.buttonSpacing)
 
-                Button(state.t("translator.openQuick")) {
-                    withAnimation(.snappy(duration: 0.24)) {
-                        state.isShowingSettingsInWindow = false
-                    }
-                }
-                .buttonStyle(PrimaryPillButtonStyle())
-
                 Button(state.t("onboarding.perm.openSettings")) {
+                    HapticFeedback.light()
                     PermissionsService.openTranslationLanguageSettings()
                 }
                 .buttonStyle(CleanBorderedButtonStyle())
@@ -734,45 +809,6 @@ struct TranslatorAndAISection: View {
                 }
             }
         }
-
-        if state.settings.translationHistoryEnabled && !state.translationHistory.isEmpty {
-            GlassSectionCard(
-                title: state.t("translator.history"),
-                symbolName: "clock.arrow.circlepath",
-                accent: .secondary
-            ) {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(state.translationHistory) { item in
-                        HStack(alignment: .center, spacing: 10) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(item.sourceLanguageCode.uppercased()) → \(item.targetLanguageCode.uppercased()) · \(item.sourceText)")
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                Text(item.translatedText)
-                                    .font(.system(size: item.targetLanguageCode == "th" ? 16 : 14.5, weight: .medium))
-                                    .lineLimit(2)
-                            }
-                            Spacer()
-                            Button(state.t("donation.copy")) {
-                                state.copyToClipboard(item.translatedText)
-                            }
-                            .buttonStyle(CleanBorderedButtonStyle(minWidth: 116))
-                        }
-                        .padding(10)
-                        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    }
-
-                    HStack {
-                        Spacer()
-                        Button(state.t("translator.clearHistory")) {
-                            state.clearTranslationHistory()
-                        }
-                        .buttonStyle(CleanBorderedButtonStyle())
-                    }
-                }
-            }
-        }
     }
 
     @ViewBuilder
@@ -799,19 +835,15 @@ struct TranslatorAndAISection: View {
     }
 }
 
-// MARK: - 4. Per-App Rules & Exceptions
+// MARK: - 4. Inline Per-App Rules & Personal Dictionary (Integrated into Layout Tab)
 
-struct PerAppRulesSection: View {
+struct PerAppRulesInlineContent: View {
     @Bindable var state: MacRayAppState
     @State private var newBundleID: String = ""
     @State private var newAppName: String = ""
 
     var body: some View {
-        GlassSectionCard(
-            title: state.t("nav.apps"),
-            symbolName: "app.badge.checkmark",
-            accent: .orange
-        ) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(
                 state.localizer.languageCode == "ru"
                     ? "Отключайте автопереключение для терминалов, IDE и игр. Поля паролей всегда защищены во всех приложениях."
@@ -832,6 +864,7 @@ struct PerAppRulesSection: View {
                     let bid = newBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
                     let name = newAppName.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !bid.isEmpty else { return }
+                    HapticFeedback.light()
                     if !state.settings.appRules.contains(where: { $0.bundleIdentifier == bid }) {
                         state.settings.appRules.append(
                             AppExceptionRule(bundleIdentifier: bid, appName: name.isEmpty ? bid : name)
@@ -855,6 +888,7 @@ struct PerAppRulesSection: View {
                             .toggleStyle(.checkbox)
                             .font(.system(size: 13.5))
                         Button(role: .destructive) {
+                            HapticFeedback.light()
                             state.settings.appRules.removeAll { $0.bundleIdentifier == rule.bundleIdentifier }
                         } label: {
                             Image(systemName: "trash")
@@ -869,18 +903,12 @@ struct PerAppRulesSection: View {
     }
 }
 
-// MARK: - 5. Dictionary
-
-struct DictionarySection: View {
+struct DictionaryInlineContent: View {
     @Bindable var state: MacRayAppState
     @State private var newWord: String = ""
 
     var body: some View {
-        GlassSectionCard(
-            title: state.t("nav.dictionary"),
-            symbolName: "book.closed.fill",
-            accent: .green
-        ) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(
                 state.localizer.languageCode == "ru"
                     ? "Слова в локальном словаре исключений никогда не изменяются при автопереключении раскладки. Хранятся только локально в dictionary.json."
@@ -919,6 +947,7 @@ struct DictionarySection: View {
                                 .lineLimit(1)
                             Spacer(minLength: 2)
                             Button {
+                                HapticFeedback.light()
                                 state.removeDictionaryWord(word)
                             } label: {
                                 Image(systemName: "xmark.circle.fill")

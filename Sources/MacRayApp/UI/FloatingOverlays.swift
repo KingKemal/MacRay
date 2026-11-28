@@ -96,6 +96,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate {
         popover.behavior = state.isTranslatorPinned ? .applicationDefined : .transient
 
         if !popover.isShown {
+            state.isShowingSettingsInWindow = false
             state.isPopoverContentExpanded = false
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             NSApp.activate(ignoringOtherApps: true)

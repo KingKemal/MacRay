@@ -233,14 +233,39 @@ public struct MenuBarPopoverView: View {
             .help(state.localizer.languageCode == "ru" ? "Потяните, чтобы изменить размер" : "Drag to resize")
     }
 
-    // MARK: - 1. Clean Symmetrical Top Language Bar (No Swap Button Here)
+    // MARK: - 1. Clean German-Cockpit Top Bar (Dynamic Active Language Pills + Compact Right Utility Cluster)
+
+    private var visibleSourceTabs: [TranslatorLanguageOption] {
+        let codes = TranslatorLanguageLogic.visibleQuickCodes(
+            activeCode: state.settings.translationSourceLanguage,
+            defaultCodes: TranslatorLanguageLogic.defaultLeftCodes
+        )
+        return codes.map { code in
+            if code == "auto" {
+                return TranslatorLanguageOption(code: "auto", flag: "✨", label: "Auto", shortLabel: "Auto")
+            }
+            return TranslatorLanguageOption.allSupported.first(where: { $0.code == code })
+                ?? TranslatorLanguageOption(code: code, flag: "🌐", label: code.uppercased(), shortLabel: code.uppercased())
+        }
+    }
+
+    private var visibleTargetTabs: [TranslatorLanguageOption] {
+        let codes = TranslatorLanguageLogic.visibleQuickCodes(
+            activeCode: state.settings.translationTargetLanguage,
+            defaultCodes: TranslatorLanguageLogic.defaultRightCodes
+        )
+        return codes.map { code in
+            TranslatorLanguageOption.allSupported.first(where: { $0.code == code })
+                ?? TranslatorLanguageOption(code: code, flag: "🌐", label: code.uppercased(), shortLabel: code.uppercased())
+        }
+    }
 
     private var topLanguageBar: some View {
         HStack(alignment: .center, spacing: 0) {
-            // Left header: Auto · Русский · English · •••
+            // Left header: Auto · Русский · English (or dynamically promoted active language) · •••
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .center, spacing: 6) {
-                    ForEach(TranslatorLanguageOption.sourceQuickTabs) { tab in
+                    ForEach(visibleSourceTabs) { tab in
                         let isSelected = state.settings.translationSourceLanguage == tab.code
                         let displayTitle: String = {
                             if tab.code == "auto", isSelected, let detected = state.translatorDetectedSourceCode {
@@ -254,6 +279,7 @@ public struct MenuBarPopoverView: View {
                             matchedID: "sourceActivePill",
                             namespace: sourceTabNamespace
                         ) {
+                            HapticFeedback.light()
                             withAnimation(.snappy(duration: 0.22)) {
                                 state.settings.translationSourceLanguage = tab.code
                             }
@@ -275,42 +301,86 @@ public struct MenuBarPopoverView: View {
                 .frame(height: 22)
                 .opacity(0.6)
 
-            // Right header: ไทย · Русский · English · •••
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .center, spacing: 6) {
-                    ForEach(TranslatorLanguageOption.targetQuickTabs) { tab in
-                        let isSelected = state.settings.translationTargetLanguage == tab.code
-                        LanguageTabPillView(
-                            title: tab.shortLabel,
-                            isSelected: isSelected,
-                            matchedID: "targetActivePill",
-                            namespace: targetTabNamespace
-                        ) {
-                            withAnimation(.snappy(duration: 0.22)) {
-                                state.settings.translationTargetLanguage = tab.code
+            // Right header: ไทย · Русский · English (or dynamically promoted active language) · ••• + compact Utility Icons
+            HStack(alignment: .center, spacing: 6) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .center, spacing: 6) {
+                        ForEach(visibleTargetTabs) { tab in
+                            let isSelected = state.settings.translationTargetLanguage == tab.code
+                            LanguageTabPillView(
+                                title: tab.shortLabel,
+                                isSelected: isSelected,
+                                matchedID: "targetActivePill",
+                                namespace: targetTabNamespace
+                            ) {
+                                HapticFeedback.light()
+                                withAnimation(.snappy(duration: 0.22)) {
+                                    state.settings.translationTargetLanguage = tab.code
+                                }
+                                state.persistSettings()
+                                state.triggerPopoverTranslation()
                             }
-                            state.persistSettings()
-                            state.triggerPopoverTranslation()
+                        }
+
+                        targetMoreMenu
+                    }
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                // Compact right-aligned utility icon cluster: History (if enabled), Pin, Settings (⚙)
+                HStack(alignment: .center, spacing: 6) {
+                    if state.settings.translationHistoryEnabled {
+                        Button {
+                            HapticFeedback.light()
+                            isHistoryPopoverPresented.toggle()
+                        } label: {
+                            Image(systemName: "clock.arrow.circlepath")
+                        }
+                        .buttonStyle(TopBarIconButtonStyle(width: 30, isActive: isHistoryPopoverPresented))
+                        .help(state.t("translator.history"))
+                        .popover(isPresented: $isHistoryPopoverPresented, arrowEdge: .bottom) {
+                            historyPopoverContent
                         }
                     }
 
-                    targetMoreMenu
+                    Button {
+                        withAnimation(.snappy(duration: 0.20)) {
+                            state.toggleTranslatorPin()
+                        }
+                    } label: {
+                        Image(systemName: state.isTranslatorPinned ? "pin.fill" : "pin")
+                    }
+                    .buttonStyle(TopBarIconButtonStyle(width: 30, isActive: state.isTranslatorPinned))
+                    .help(state.t("translator.pin"))
+
+                    Button {
+                        HapticFeedback.light()
+                        withAnimation(.snappy(duration: 0.24)) {
+                            state.isShowingSettingsInWindow = true
+                        }
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .buttonStyle(TopBarIconButtonStyle(width: 30))
+                    .keyboardShortcut(",", modifiers: .command)
+                    .help(state.t("menubar.action.openSettingsShort"))
                 }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 8)
+                .padding(.trailing, 12)
             }
             .padding(.leading, 10)
-            .padding(.trailing, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(height: MacRayLayoutMetrics.topBarHeight)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.ultraThinMaterial)
     }
 
     private var sourceMoreMenu: some View {
-        let isOther = !TranslatorLanguageOption.sourceQuickTabs.contains(where: { $0.code == state.settings.translationSourceLanguage })
+        let isOther = !visibleSourceTabs.contains(where: { $0.code == state.settings.translationSourceLanguage })
         return Menu {
             Button("✨ Auto") {
+                HapticFeedback.light()
                 withAnimation(.snappy(duration: 0.22)) {
                     state.settings.translationSourceLanguage = "auto"
                 }
@@ -320,6 +390,7 @@ public struct MenuBarPopoverView: View {
             Divider()
             ForEach(TranslatorLanguageOption.allSupported) { lang in
                 Button(lang.menuDisplayTitle) {
+                    HapticFeedback.light()
                     withAnimation(.snappy(duration: 0.22)) {
                         state.settings.translationSourceLanguage = lang.code
                     }
@@ -340,10 +411,11 @@ public struct MenuBarPopoverView: View {
     }
 
     private var targetMoreMenu: some View {
-        let isOther = !TranslatorLanguageOption.targetQuickTabs.contains(where: { $0.code == state.settings.translationTargetLanguage })
+        let isOther = !visibleTargetTabs.contains(where: { $0.code == state.settings.translationTargetLanguage })
         return Menu {
             ForEach(TranslatorLanguageOption.allSupported) { lang in
                 Button(lang.menuDisplayTitle) {
+                    HapticFeedback.light()
                     withAnimation(.snappy(duration: 0.22)) {
                         state.settings.translationTargetLanguage = lang.code
                     }
@@ -460,6 +532,7 @@ public struct MenuBarPopoverView: View {
 
             if !state.translatorSourceText.isEmpty {
                 Button {
+                    HapticFeedback.light()
                     withAnimation(.easeOut(duration: 0.16)) {
                         state.clearTranslator()
                     }
@@ -506,8 +579,8 @@ public struct MenuBarPopoverView: View {
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
 
-            if !state.translatorOutputText.isEmpty {
-                HStack {
+            if !state.translatorOutputText.isEmpty || state.isTranslatingInPopover {
+                HStack(spacing: 8) {
                     translationSourceBadge
                     Spacer(minLength: 0)
                 }
@@ -517,73 +590,48 @@ public struct MenuBarPopoverView: View {
         .padding(.top, 14)
         .padding(.leading, 26)
         .padding(.trailing, 16)
-        .padding(.bottom, 8)
+        .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.45))
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.38))
     }
 
     private var leftBottomToolbar: some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: 10) {
             paneIconButton(systemName: "doc.on.clipboard", tooltip: state.t("translator.pasteClipboard")) {
                 state.pasteClipboardIntoTranslator()
-            }
-
-            paneIconButton(
-                systemName: "trash",
-                tooltip: state.t("translator.clear"),
-                isDisabled: state.translatorSourceText.isEmpty && state.translatorOutputText.isEmpty
-            ) {
-                withAnimation(.easeOut(duration: 0.16)) {
-                    state.clearTranslator()
-                }
-            }
-
-            if state.settings.translationHistoryEnabled {
-                Button {
-                    isHistoryPopoverPresented.toggle()
-                } label: {
-                    Image(systemName: "clock.arrow.circlepath")
-                }
-                .buttonStyle(CleanIconButtonStyle(tint: isHistoryPopoverPresented ? .accentColor : nil))
-                .help(state.t("translator.history"))
-                .popover(isPresented: $isHistoryPopoverPresented, arrowEdge: .bottom) {
-                    historyPopoverContent
-                }
             }
 
             Spacer(minLength: 8)
 
             Button {
-                state.triggerPopoverTranslation()
+                HapticFeedback.medium()
+                state.triggerPopoverTranslation(finalizeHistory: true)
             } label: {
-                HStack(spacing: 6) {
-                    if state.isTranslatingInPopover {
-                        ProgressView()
-                            .controlSize(.small)
-                            .tint(.white)
-                    }
-                    Text(state.t("translator.translateNow"))
-                        .lineLimit(1)
-                }
+                Text(state.t("translator.translateNow"))
+                    .lineLimit(1)
             }
-            .buttonStyle(PrimaryPillButtonStyle(minWidth: 112))
+            .buttonStyle(PrimaryPillButtonStyle(minWidth: 118))
             .keyboardShortcut(.return, modifiers: .command)
             .disabled(state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(.ultraThinMaterial)
     }
 
     private var rightBottomToolbar: some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: 10) {
             Button {
+                HapticFeedback.medium()
+                state.commitCurrentTranslationToHistory()
                 state.copyToClipboard(state.translatorOutputText)
                 withAnimation(.snappy(duration: 0.20)) {
                     copiedFeedback = true
                 }
                 Task {
-                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    HapticFeedback.subtle()
+                    try? await Task.sleep(nanoseconds: 1_400_000_000)
                     withAnimation(.easeOut(duration: 0.18)) {
                         copiedFeedback = false
                     }
@@ -613,31 +661,10 @@ public struct MenuBarPopoverView: View {
             }
             .buttonStyle(PrimaryPillButtonStyle(fullWidth: true))
             .disabled(state.translatorOutputText.isEmpty)
-
-            Button {
-                withAnimation(.snappy(duration: 0.20)) {
-                    state.toggleTranslatorPin()
-                }
-            } label: {
-                Image(systemName: state.isTranslatorPinned ? "pin.fill" : "pin")
-            }
-            .buttonStyle(CleanIconButtonStyle(tint: state.isTranslatorPinned ? .accentColor : nil))
-            .help(state.t("translator.pin"))
-
-            Button {
-                withAnimation(.snappy(duration: 0.24)) {
-                    state.isShowingSettingsInWindow = true
-                }
-            } label: {
-                Image(systemName: "gearshape")
-            }
-            .buttonStyle(CleanIconButtonStyle())
-            .keyboardShortcut(",", modifiers: .command)
-            .help(state.t("menubar.action.openSettingsShort"))
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.45))
+        .background(.ultraThinMaterial)
     }
 
     private var translationSourceBadge: some View {
@@ -648,11 +675,17 @@ public struct MenuBarPopoverView: View {
         let dotColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : Color.secondary.opacity(0.65))
         let textColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : .secondary)
 
-        return HStack(spacing: 5) {
-            Circle()
-                .fill(dotColor)
-                .frame(width: 6, height: 6)
-            Text(badgeText)
+        return HStack(spacing: 6) {
+            if state.isTranslatingInPopover {
+                ProgressView()
+                    .controlSize(.mini)
+                    .scaleEffect(0.78)
+            } else {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 6, height: 6)
+            }
+            Text(state.isTranslatingInPopover && state.translatorOutputText.isEmpty ? state.t("translator.translating") : badgeText)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(textColor)
                 .lineLimit(1)

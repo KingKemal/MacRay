@@ -54,8 +54,15 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
         let sourceDesc = sourceLanguage == "auto" ? "the detected source language" : Self.languageDisplayName(sourceLanguage)
         let targetDesc = Self.languageDisplayName(targetLanguage)
 
-        let systemPrompt = "You are a precise, natural conversational translator. Return ONLY the plain translated text without quotes, markdown fences, explanations, or commentary."
-        let userPrompt = "Translate from \(sourceDesc) into natural \(targetDesc), preserving tone and formatting:\n\n\(text)"
+        let systemPrompt = """
+        You are a strict, non-conversational machine translation engine.
+        Translate the user's input text into natural, idiomatic \(targetDesc), preserving tone and formatting.
+        CRITICAL RULES:
+        1. Output ONLY the plain translated text — never include quotes, markdown code fences, explanations, greetings, or commentary.
+        2. NEVER reply conversationally and NEVER ask the user to provide text (e.g. never say "Could you please provide...").
+        3. If the input text is actually written in a different language than \(sourceDesc), ignore the declared source language and translate the actual input text cleanly into \(targetDesc) anyway.
+        """
+        let userPrompt = "Translate into \(targetDesc) (expected source: \(sourceDesc)):\n\n\(text)"
 
         let payload: [String: Any] = [
             "model": trimmedModel,

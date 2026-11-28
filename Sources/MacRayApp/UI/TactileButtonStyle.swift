@@ -1,83 +1,113 @@
 import SwiftUI
 
-// MARK: - Tactile 3D Palette & Surface Helpers (Light + Dark Mode)
+// MARK: - Liquid Glass + Floating 3D Surface Helpers (macOS 26/27.3 + Light/Dark Mode)
 
-enum TactilePalette {
-    static func primaryGradient(isPressed: Bool, isHovered: Bool, isEnabled: Bool) -> LinearGradient {
-        let top = Color(red: 0.180, green: 0.608, blue: 1.000)   // #2E9BFF
-        let bottom = Color(red: 0.000, green: 0.388, blue: 0.898) // #0063E5
-        if !isEnabled {
-            return LinearGradient(
-                colors: [top.opacity(0.42), bottom.opacity(0.42)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+/// Applies native macOS 26/27.3 Liquid Glass `.glassEffect` when available, gracefully preserving
+/// translucent refractive depth on older SDK paths with zero Swift 6 warnings.
+private struct LiquidGlassBaseModifier<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let tint: Color?
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            if let tint {
+                content.glassEffect(.regular.tint(tint), in: shape)
+            } else {
+                content.glassEffect(.regular, in: shape)
+            }
+        } else {
+            content.background(shape.fill(.regularMaterial))
         }
-        if isPressed {
-            return LinearGradient(
-                colors: [
-                    Color(red: 0.090, green: 0.480, blue: 0.940),
-                    Color(red: 0.000, green: 0.340, blue: 0.820),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
+    }
+}
+
+enum LiquidGlassPalette {
+    static func primaryGradient(isPressed: Bool, isEnabled: Bool) -> LinearGradient {
+        let top = isPressed
+            ? Color(red: 0.085, green: 0.475, blue: 0.945)
+            : Color(red: 0.215, green: 0.640, blue: 1.000) // Luminous sapphire top
+        let bottom = isPressed
+            ? Color(red: 0.000, green: 0.325, blue: 0.810)
+            : Color(red: 0.000, green: 0.380, blue: 0.910) // Deep vivid royal blue
+        let alpha: Double = isEnabled ? 0.94 : 0.42
         return LinearGradient(
-            colors: [top, bottom],
-            startPoint: .top,
-            endPoint: .bottom
+            colors: [top.opacity(alpha), bottom.opacity(alpha)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
         )
     }
 
-    static func primarySpecularBevel(isPressed: Bool) -> LinearGradient {
+    static func primaryCurvedGlassSheen(isPressed: Bool) -> LinearGradient {
         LinearGradient(
             colors: [
-                Color.white.opacity(isPressed ? 0.14 : 0.44),
-                Color.white.opacity(0.06),
+                Color.white.opacity(isPressed ? 0.06 : 0.30),
+                Color.white.opacity(isPressed ? 0.01 : 0.06),
+                Color.clear,
             ],
             startPoint: .top,
-            endPoint: .bottom
+            endPoint: .center
         )
     }
 
-    static func secondarySurfaceGradient(
+    static func primaryRefractiveRim(isPressed: Bool, isHovered: Bool) -> LinearGradient {
+        LinearGradient(
+            colors: [
+                Color.white.opacity(isPressed ? 0.16 : (isHovered ? 0.62 : 0.50)),
+                Color.white.opacity(isPressed ? 0.05 : 0.18),
+                Color.white.opacity(0.06),
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    static func secondaryGlassFill(
         colorScheme: ColorScheme,
-        tintColor: Color?,
         isPressed: Bool,
         isHovered: Bool,
         isEnabled: Bool
     ) -> LinearGradient {
         if colorScheme == .dark {
-            // Elevated dark graphite hardware-key surface (#34363C -> #24262B), clearly raised above popover canvas
             let top = isPressed
-                ? Color(red: 0.165, green: 0.176, blue: 0.200)
-                : Color(red: 0.204, green: 0.212, blue: 0.235) // #34363C
+                ? Color(red: 0.175, green: 0.188, blue: 0.216)
+                : (isHovered
+                    ? Color(red: 0.245, green: 0.258, blue: 0.290)
+                    : Color(red: 0.220, green: 0.232, blue: 0.262))
             let bottom = isPressed
-                ? Color(red: 0.129, green: 0.137, blue: 0.157)
-                : Color(red: 0.141, green: 0.149, blue: 0.169) // #24262B
+                ? Color(red: 0.132, green: 0.142, blue: 0.165)
+                : Color(red: 0.150, green: 0.160, blue: 0.185)
             return LinearGradient(
-                colors: [top.opacity(isEnabled ? 1.0 : 0.60), bottom.opacity(isEnabled ? 1.0 : 0.60)],
-                startPoint: .top,
-                endPoint: .bottom
+                colors: [top.opacity(isEnabled ? 0.92 : 0.56), bottom.opacity(isEnabled ? 0.92 : 0.56)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             )
         } else {
-            // Refined Soft-3D light key surface (#FFFFFF -> #EFF2F7)
             let top = isPressed
-                ? Color(red: 0.935, green: 0.949, blue: 0.973)
+                ? Color(red: 0.925, green: 0.942, blue: 0.968)
                 : Color.white
             let bottom = isPressed
-                ? Color(red: 0.885, green: 0.906, blue: 0.941)
-                : Color(red: 0.937, green: 0.949, blue: 0.969) // #EFF2F7
+                ? Color(red: 0.878, green: 0.900, blue: 0.938)
+                : Color(red: 0.935, green: 0.950, blue: 0.975)
             return LinearGradient(
-                colors: [top.opacity(isEnabled ? 1.0 : 0.72), bottom.opacity(isEnabled ? 1.0 : 0.72)],
-                startPoint: .top,
-                endPoint: .bottom
+                colors: [top.opacity(isEnabled ? 0.95 : 0.68), bottom.opacity(isEnabled ? 0.95 : 0.68)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             )
         }
     }
 
-    static func secondarySpecularBevel(
+    static func secondaryCurvedSheen(colorScheme: ColorScheme, isPressed: Bool) -> LinearGradient {
+        LinearGradient(
+            colors: [
+                Color.white.opacity(isPressed ? 0.02 : (colorScheme == .dark ? 0.14 : 0.72)),
+                Color.clear,
+            ],
+            startPoint: .top,
+            endPoint: .center
+        )
+    }
+
+    static func secondaryRefractiveRim(
         colorScheme: ColorScheme,
         tintColor: Color?,
         isPressed: Bool,
@@ -86,30 +116,31 @@ enum TactilePalette {
         if let tintColor {
             return LinearGradient(
                 colors: [
-                    tintColor.opacity(isPressed ? 0.30 : (colorScheme == .dark ? 0.58 : 0.48)),
-                    tintColor.opacity(colorScheme == .dark ? 0.20 : 0.22),
+                    tintColor.opacity(isPressed ? 0.34 : (isHovered ? 0.72 : 0.54)),
+                    tintColor.opacity(colorScheme == .dark ? 0.22 : 0.26),
                 ],
-                startPoint: .top,
-                endPoint: .bottom
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             )
         }
         if colorScheme == .dark {
             return LinearGradient(
                 colors: [
-                    Color.white.opacity(isPressed ? 0.08 : (isHovered ? 0.30 : 0.24)),
-                    Color.white.opacity(0.03),
+                    Color.white.opacity(isPressed ? 0.12 : (isHovered ? 0.44 : 0.34)),
+                    Color.white.opacity(isHovered ? 0.14 : 0.08),
+                    Color.white.opacity(0.04),
                 ],
-                startPoint: .top,
-                endPoint: .bottom
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             )
         } else {
             return LinearGradient(
                 colors: [
                     Color.white.opacity(isPressed ? 0.45 : 0.96),
-                    Color.black.opacity(isHovered ? 0.14 : 0.09),
+                    Color.black.opacity(isHovered ? 0.15 : 0.10),
                 ],
-                startPoint: .top,
-                endPoint: .bottom
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             )
         }
     }
@@ -117,7 +148,7 @@ enum TactilePalette {
     static func pressedInnerTopShade(colorScheme: ColorScheme) -> LinearGradient {
         LinearGradient(
             colors: [
-                Color.black.opacity(colorScheme == .dark ? 0.32 : 0.14),
+                Color.black.opacity(colorScheme == .dark ? 0.34 : 0.15),
                 Color.clear,
             ],
             startPoint: .top,
@@ -125,24 +156,20 @@ enum TactilePalette {
         )
     }
 
-    static func primaryAmbientShadowColor(colorScheme: ColorScheme) -> Color {
-        Color(red: 0.0, green: 0.45, blue: 1.0).opacity(colorScheme == .dark ? 0.42 : 0.32)
+    static func primaryGlowColor(colorScheme: ColorScheme) -> Color {
+        Color(red: 0.04, green: 0.46, blue: 1.0).opacity(colorScheme == .dark ? 0.46 : 0.34)
     }
 
-    static func primaryContactShadowColor(colorScheme: ColorScheme) -> Color {
-        Color.black.opacity(colorScheme == .dark ? 0.50 : 0.14)
+    static func contactShadowColor(colorScheme: ColorScheme) -> Color {
+        Color.black.opacity(colorScheme == .dark ? 0.62 : 0.14)
     }
 
-    static func secondaryAmbientShadowColor(colorScheme: ColorScheme) -> Color {
-        Color.black.opacity(colorScheme == .dark ? 0.55 : 0.11)
-    }
-
-    static func secondaryContactShadowColor(colorScheme: ColorScheme) -> Color {
-        Color.black.opacity(colorScheme == .dark ? 0.65 : 0.07)
+    static func floatingAmbientShadowColor(colorScheme: ColorScheme) -> Color {
+        Color.black.opacity(colorScheme == .dark ? 0.56 : 0.13)
     }
 }
 
-// MARK: - 1. Tactile Primary 3D Capsule Button
+// MARK: - 1. Primary Blue Liquid Glass Floating 3D Capsule Button
 
 public struct TactilePrimaryButtonStyle: ButtonStyle {
     public var fullWidth: Bool
@@ -179,7 +206,7 @@ private struct TactilePrimaryButtonBody: View {
             .font(.system(size: 13.5, weight: .semibold))
             .lineLimit(1)
             .fixedSize(horizontal: !fullWidth, vertical: true)
-            .foregroundStyle(Color.white.opacity(isEnabled ? 1.0 : 0.72))
+            .foregroundStyle(Color.white.opacity(isEnabled ? 1.0 : 0.70))
             .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
             .frame(
                 minWidth: minWidth,
@@ -191,38 +218,44 @@ private struct TactilePrimaryButtonBody: View {
             .background {
                 ZStack {
                     Capsule()
-                        .fill(TactilePalette.primaryGradient(isPressed: pressed, isHovered: hovered, isEnabled: isEnabled))
+                        .fill(LiquidGlassPalette.primaryGradient(isPressed: pressed, isEnabled: isEnabled))
+                    Capsule()
+                        .fill(LiquidGlassPalette.primaryCurvedGlassSheen(isPressed: pressed))
                     if pressed {
                         Capsule()
-                            .fill(TactilePalette.pressedInnerTopShade(colorScheme: colorScheme))
+                            .fill(LiquidGlassPalette.pressedInnerTopShade(colorScheme: colorScheme))
                     }
                     Capsule()
-                        .strokeBorder(TactilePalette.primarySpecularBevel(isPressed: pressed), lineWidth: 1)
+                        .strokeBorder(
+                            LiquidGlassPalette.primaryRefractiveRim(isPressed: pressed, isHovered: hovered),
+                            lineWidth: 1
+                        )
                 }
+                .modifier(LiquidGlassBaseModifier(shape: Capsule(), tint: isEnabled ? Color.accentColor.opacity(0.28) : nil))
             }
             .brightness(hovered ? 0.04 : 0.0)
             .shadow(
-                color: isEnabled ? TactilePalette.primaryAmbientShadowColor(colorScheme: colorScheme) : .clear,
-                radius: pressed ? 1.5 : (hovered ? 9.5 : 8),
+                color: isEnabled ? LiquidGlassPalette.primaryGlowColor(colorScheme: colorScheme) : .clear,
+                radius: pressed ? 2 : (hovered ? 14 : 11),
                 x: 0,
-                y: pressed ? 0.5 : (hovered ? 4.5 : 4)
+                y: pressed ? 1 : (hovered ? 8 : 6)
             )
             .shadow(
-                color: isEnabled ? TactilePalette.primaryContactShadowColor(colorScheme: colorScheme) : .clear,
-                radius: pressed ? 0.8 : 1.5,
+                color: isEnabled ? LiquidGlassPalette.contactShadowColor(colorScheme: colorScheme) : .clear,
+                radius: pressed ? 1 : 2,
                 x: 0,
-                y: pressed ? 0.5 : 1
+                y: pressed ? 0.5 : 1.5
             )
-            .scaleEffect(pressed ? 0.97 : 1.0)
-            .offset(y: pressed ? 1.5 : 0)
+            .scaleEffect(pressed ? 0.965 : 1.0)
+            .offset(y: pressed ? 1.5 : (hovered ? -1.5 : 0))
             .contentShape(Capsule())
-            .animation(.spring(response: 0.20, dampingFraction: 0.65), value: pressed)
-            .animation(.easeOut(duration: 0.14), value: hovered)
+            .animation(.spring(response: 0.22, dampingFraction: 0.62), value: pressed)
+            .animation(.easeOut(duration: 0.16), value: hovered)
             .onHover { isHovered = $0 }
     }
 }
 
-// MARK: - 2. Tactile Secondary Raised 3D Button
+// MARK: - 2. Secondary Frosted Liquid Glass Floating 3D Button
 
 public struct TactileSecondaryButtonStyle: ButtonStyle {
     public var tintColor: Color?
@@ -276,25 +309,26 @@ private struct TactileSecondaryButtonBody: View {
                 ZStack {
                     Capsule()
                         .fill(
-                            TactilePalette.secondarySurfaceGradient(
+                            LiquidGlassPalette.secondaryGlassFill(
                                 colorScheme: colorScheme,
-                                tintColor: tintColor,
                                 isPressed: pressed,
                                 isHovered: hovered,
                                 isEnabled: isEnabled
                             )
                         )
+                    Capsule()
+                        .fill(LiquidGlassPalette.secondaryCurvedSheen(colorScheme: colorScheme, isPressed: pressed))
                     if let tintColor, isEnabled {
                         Capsule()
-                            .fill(tintColor.opacity(colorScheme == .dark ? 0.12 : 0.08))
+                            .fill(tintColor.opacity(colorScheme == .dark ? 0.13 : 0.08))
                     }
                     if pressed {
                         Capsule()
-                            .fill(TactilePalette.pressedInnerTopShade(colorScheme: colorScheme))
+                            .fill(LiquidGlassPalette.pressedInnerTopShade(colorScheme: colorScheme))
                     }
                     Capsule()
                         .strokeBorder(
-                            TactilePalette.secondarySpecularBevel(
+                            LiquidGlassPalette.secondaryRefractiveRim(
                                 colorScheme: colorScheme,
                                 tintColor: isEnabled ? tintColor : nil,
                                 isPressed: pressed,
@@ -303,30 +337,31 @@ private struct TactileSecondaryButtonBody: View {
                             lineWidth: 1
                         )
                 }
+                .modifier(LiquidGlassBaseModifier(shape: Capsule(), tint: nil))
             }
-            .brightness(hovered ? (colorScheme == .dark ? 0.045 : 0.025) : 0.0)
+            .brightness(hovered ? (colorScheme == .dark ? 0.04 : 0.02) : 0.0)
             .shadow(
-                color: isEnabled ? TactilePalette.secondaryAmbientShadowColor(colorScheme: colorScheme) : .clear,
-                radius: pressed ? 1.5 : (hovered ? 7.5 : 6),
+                color: isEnabled ? LiquidGlassPalette.floatingAmbientShadowColor(colorScheme: colorScheme) : .clear,
+                radius: pressed ? 2 : (hovered ? 13 : 10),
                 x: 0,
-                y: pressed ? 0.5 : (hovered ? 4.5 : (colorScheme == .dark ? 3.5 : 3))
+                y: pressed ? 1 : (hovered ? 7.5 : 5.5)
             )
             .shadow(
-                color: isEnabled ? TactilePalette.secondaryContactShadowColor(colorScheme: colorScheme) : .clear,
-                radius: pressed ? 0.8 : 1.5,
+                color: isEnabled ? LiquidGlassPalette.contactShadowColor(colorScheme: colorScheme) : .clear,
+                radius: pressed ? 1 : 2,
                 x: 0,
-                y: pressed ? 0.5 : 1
+                y: pressed ? 0.5 : 1.5
             )
-            .scaleEffect(pressed ? 0.97 : 1.0)
-            .offset(y: pressed ? 1.5 : 0)
+            .scaleEffect(pressed ? 0.965 : 1.0)
+            .offset(y: pressed ? 1.5 : (hovered ? -1.5 : 0))
             .contentShape(Capsule())
-            .animation(.spring(response: 0.20, dampingFraction: 0.65), value: pressed)
-            .animation(.easeOut(duration: 0.14), value: hovered)
+            .animation(.spring(response: 0.22, dampingFraction: 0.62), value: pressed)
+            .animation(.easeOut(duration: 0.16), value: hovered)
             .onHover { isHovered = $0 }
     }
 }
 
-// MARK: - 3. Tactile Raised 3D Icon Button (36x34 Toolbar & Settings Actions)
+// MARK: - 3. Frosted Liquid Glass Floating Icon Button (36x34)
 
 public struct TactileIconButtonStyle: ButtonStyle {
     public var tintColor: Color?
@@ -351,7 +386,7 @@ private struct TactileIconButtonBody: View {
     var body: some View {
         let pressed = isEnabled && configuration.isPressed
         let hovered = isEnabled && isHovered && !pressed
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
         configuration.label
             .font(.system(size: 14.5, weight: .medium))
@@ -368,25 +403,26 @@ private struct TactileIconButtonBody: View {
                 ZStack {
                     shape
                         .fill(
-                            TactilePalette.secondarySurfaceGradient(
+                            LiquidGlassPalette.secondaryGlassFill(
                                 colorScheme: colorScheme,
-                                tintColor: tintColor,
                                 isPressed: pressed,
                                 isHovered: hovered,
                                 isEnabled: isEnabled
                             )
                         )
+                    shape
+                        .fill(LiquidGlassPalette.secondaryCurvedSheen(colorScheme: colorScheme, isPressed: pressed))
                     if let tintColor, isEnabled {
                         shape
-                            .fill(tintColor.opacity(colorScheme == .dark ? 0.14 : 0.09))
+                            .fill(tintColor.opacity(colorScheme == .dark ? 0.15 : 0.10))
                     }
                     if pressed {
                         shape
-                            .fill(TactilePalette.pressedInnerTopShade(colorScheme: colorScheme))
+                            .fill(LiquidGlassPalette.pressedInnerTopShade(colorScheme: colorScheme))
                     }
                     shape
                         .strokeBorder(
-                            TactilePalette.secondarySpecularBevel(
+                            LiquidGlassPalette.secondaryRefractiveRim(
                                 colorScheme: colorScheme,
                                 tintColor: isEnabled ? tintColor : nil,
                                 isPressed: pressed,
@@ -395,30 +431,31 @@ private struct TactileIconButtonBody: View {
                             lineWidth: 1
                         )
                 }
+                .modifier(LiquidGlassBaseModifier(shape: shape, tint: nil))
             }
-            .brightness(hovered ? (colorScheme == .dark ? 0.045 : 0.025) : 0.0)
+            .brightness(hovered ? (colorScheme == .dark ? 0.04 : 0.02) : 0.0)
             .shadow(
-                color: isEnabled ? TactilePalette.secondaryAmbientShadowColor(colorScheme: colorScheme) : .clear,
-                radius: pressed ? 1.5 : (hovered ? 7 : 5.5),
+                color: isEnabled ? LiquidGlassPalette.floatingAmbientShadowColor(colorScheme: colorScheme) : .clear,
+                radius: pressed ? 2 : (hovered ? 12 : 9),
                 x: 0,
-                y: pressed ? 0.5 : (hovered ? 4.2 : (colorScheme == .dark ? 3.5 : 2.8))
+                y: pressed ? 1 : (hovered ? 7 : 5)
             )
             .shadow(
-                color: isEnabled ? TactilePalette.secondaryContactShadowColor(colorScheme: colorScheme) : .clear,
-                radius: pressed ? 0.8 : 1.5,
+                color: isEnabled ? LiquidGlassPalette.contactShadowColor(colorScheme: colorScheme) : .clear,
+                radius: pressed ? 1 : 2,
                 x: 0,
-                y: pressed ? 0.5 : 1
+                y: pressed ? 0.5 : 1.5
             )
             .scaleEffect(pressed ? 0.96 : 1.0)
-            .offset(y: pressed ? 1.5 : 0)
+            .offset(y: pressed ? 1.5 : (hovered ? -1.5 : 0))
             .contentShape(shape)
-            .animation(.spring(response: 0.20, dampingFraction: 0.65), value: pressed)
-            .animation(.easeOut(duration: 0.14), value: hovered)
+            .animation(.spring(response: 0.22, dampingFraction: 0.62), value: pressed)
+            .animation(.easeOut(duration: 0.16), value: hovered)
             .onHover { isHovered = $0 }
     }
 }
 
-// MARK: - 4. Tactile Top-Bar Icon Button (Settings Close `×`, Compact Controls)
+// MARK: - 4. Compact Liquid Glass Top-Bar Utility Icon Button (History, Pin, Settings, Back/Close)
 
 public struct TactileTopBarIconButtonStyle: ButtonStyle {
     public var width: CGFloat
@@ -447,35 +484,42 @@ private struct TactileTopBarIconButtonBody: View {
         let hovered = isHovered && !pressed
 
         configuration.label
+            .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(isActive ? Color.white : (hovered ? Color.primary : Color.secondary))
             .frame(width: width, height: 30, alignment: .center)
             .background {
                 ZStack {
                     if isActive {
                         Circle()
-                            .fill(TactilePalette.primaryGradient(isPressed: pressed, isHovered: hovered, isEnabled: true))
+                            .fill(LiquidGlassPalette.primaryGradient(isPressed: pressed, isEnabled: true))
+                        Circle()
+                            .fill(LiquidGlassPalette.primaryCurvedGlassSheen(isPressed: pressed))
                         if pressed {
-                            Circle().fill(TactilePalette.pressedInnerTopShade(colorScheme: colorScheme))
+                            Circle().fill(LiquidGlassPalette.pressedInnerTopShade(colorScheme: colorScheme))
                         }
                         Circle()
-                            .strokeBorder(TactilePalette.primarySpecularBevel(isPressed: pressed), lineWidth: 1)
+                            .strokeBorder(
+                                LiquidGlassPalette.primaryRefractiveRim(isPressed: pressed, isHovered: hovered),
+                                lineWidth: 1
+                            )
                     } else {
                         Circle()
                             .fill(
-                                TactilePalette.secondarySurfaceGradient(
+                                LiquidGlassPalette.secondaryGlassFill(
                                     colorScheme: colorScheme,
-                                    tintColor: nil,
                                     isPressed: pressed,
                                     isHovered: hovered,
                                     isEnabled: true
                                 )
                             )
+                        Circle()
+                            .fill(LiquidGlassPalette.secondaryCurvedSheen(colorScheme: colorScheme, isPressed: pressed))
                         if pressed {
-                            Circle().fill(TactilePalette.pressedInnerTopShade(colorScheme: colorScheme))
+                            Circle().fill(LiquidGlassPalette.pressedInnerTopShade(colorScheme: colorScheme))
                         }
                         Circle()
                             .strokeBorder(
-                                TactilePalette.secondarySpecularBevel(
+                                LiquidGlassPalette.secondaryRefractiveRim(
                                     colorScheme: colorScheme,
                                     tintColor: nil,
                                     isPressed: pressed,
@@ -485,32 +529,33 @@ private struct TactileTopBarIconButtonBody: View {
                             )
                     }
                 }
+                .modifier(LiquidGlassBaseModifier(shape: Circle(), tint: isActive ? Color.accentColor.opacity(0.25) : nil))
             }
-            .brightness(hovered ? (colorScheme == .dark ? 0.045 : 0.025) : 0.0)
+            .brightness(hovered ? (colorScheme == .dark ? 0.04 : 0.02) : 0.0)
             .shadow(
                 color: isActive
-                    ? TactilePalette.primaryAmbientShadowColor(colorScheme: colorScheme)
-                    : TactilePalette.secondaryAmbientShadowColor(colorScheme: colorScheme),
-                radius: pressed ? 1.5 : (hovered ? 6.5 : 5),
+                    ? LiquidGlassPalette.primaryGlowColor(colorScheme: colorScheme)
+                    : LiquidGlassPalette.floatingAmbientShadowColor(colorScheme: colorScheme),
+                radius: pressed ? 1.5 : (hovered ? 10 : 7),
                 x: 0,
-                y: pressed ? 0.5 : (hovered ? 3.5 : 2.5)
+                y: pressed ? 1 : (hovered ? 5.5 : 4)
             )
             .shadow(
-                color: TactilePalette.secondaryContactShadowColor(colorScheme: colorScheme),
-                radius: pressed ? 0.8 : 1.2,
+                color: LiquidGlassPalette.contactShadowColor(colorScheme: colorScheme),
+                radius: pressed ? 0.8 : 1.5,
                 x: 0,
                 y: pressed ? 0.5 : 1
             )
             .scaleEffect(pressed ? 0.95 : 1.0)
-            .offset(y: pressed ? 1.5 : 0)
+            .offset(y: pressed ? 1.5 : (hovered ? -1.2 : 0))
             .contentShape(Circle())
-            .animation(.spring(response: 0.20, dampingFraction: 0.65), value: pressed)
-            .animation(.easeOut(duration: 0.14), value: hovered)
+            .animation(.spring(response: 0.22, dampingFraction: 0.62), value: pressed)
+            .animation(.easeOut(duration: 0.16), value: hovered)
             .onHover { isHovered = $0 }
     }
 }
 
-// MARK: - 5. Tactile 3D Raised Circular Disc Button (Centered Swap `⇄` & Clear `×`)
+// MARK: - 5. Floating Liquid Glass Circular Disc Button (Centered Swap `⇄` & Clear `×`)
 
 public struct TactileCircularDiscButtonStyle: ButtonStyle {
     public var diameter: CGFloat
@@ -536,27 +581,28 @@ private struct TactileCircularDiscButtonBody: View {
         let hovered = isHovered && !pressed
 
         configuration.label
-            .foregroundStyle(hovered ? Color.accentColor : Color.primary.opacity(colorScheme == .dark ? 0.88 : 0.72))
+            .foregroundStyle(hovered ? Color.accentColor : Color.primary.opacity(colorScheme == .dark ? 0.90 : 0.74))
             .frame(width: diameter, height: diameter, alignment: .center)
             .background {
                 ZStack {
                     Circle()
                         .fill(
-                            TactilePalette.secondarySurfaceGradient(
+                            LiquidGlassPalette.secondaryGlassFill(
                                 colorScheme: colorScheme,
-                                tintColor: nil,
                                 isPressed: pressed,
                                 isHovered: hovered,
                                 isEnabled: true
                             )
                         )
+                    Circle()
+                        .fill(LiquidGlassPalette.secondaryCurvedSheen(colorScheme: colorScheme, isPressed: pressed))
                     if pressed {
                         Circle()
-                            .fill(TactilePalette.pressedInnerTopShade(colorScheme: colorScheme))
+                            .fill(LiquidGlassPalette.pressedInnerTopShade(colorScheme: colorScheme))
                     }
                     Circle()
                         .strokeBorder(
-                            TactilePalette.secondarySpecularBevel(
+                            LiquidGlassPalette.secondaryRefractiveRim(
                                 colorScheme: colorScheme,
                                 tintColor: hovered ? Color.accentColor : nil,
                                 isPressed: pressed,
@@ -565,32 +611,32 @@ private struct TactileCircularDiscButtonBody: View {
                             lineWidth: 1
                         )
                 }
+                .modifier(LiquidGlassBaseModifier(shape: Circle(), tint: nil))
             }
-            .brightness(hovered ? (colorScheme == .dark ? 0.045 : 0.025) : 0.0)
+            .brightness(hovered ? (colorScheme == .dark ? 0.04 : 0.02) : 0.0)
             .shadow(
-                color: TactilePalette.secondaryAmbientShadowColor(colorScheme: colorScheme),
-                radius: pressed ? 1.5 : (hovered ? 8 : 6.5),
+                color: LiquidGlassPalette.floatingAmbientShadowColor(colorScheme: colorScheme),
+                radius: pressed ? 2 : (hovered ? 13 : 10),
                 x: 0,
-                y: pressed ? 0.5 : (hovered ? 4.5 : (colorScheme == .dark ? 3.5 : 3))
+                y: pressed ? 1 : (hovered ? 7.5 : 5.5)
             )
             .shadow(
-                color: TactilePalette.secondaryContactShadowColor(colorScheme: colorScheme),
-                radius: pressed ? 0.8 : 1.5,
+                color: LiquidGlassPalette.contactShadowColor(colorScheme: colorScheme),
+                radius: pressed ? 1 : 2,
                 x: 0,
-                y: pressed ? 0.5 : 1
+                y: pressed ? 0.5 : 1.5
             )
             .scaleEffect(pressed ? 0.94 : (hovered ? 1.04 : 1.0))
-            .offset(y: pressed ? 1.5 : 0)
+            .offset(y: pressed ? 1.5 : (hovered ? -1.5 : 0))
             .contentShape(Circle())
-            .animation(.spring(response: 0.20, dampingFraction: 0.65), value: pressed)
-            .animation(.easeOut(duration: 0.14), value: hovered)
+            .animation(.spring(response: 0.22, dampingFraction: 0.62), value: pressed)
+            .animation(.easeOut(duration: 0.16), value: hovered)
             .onHover { isHovered = $0 }
     }
 }
 
-// MARK: - 6. Raised 3D Active Blue Capsule & Hover Pill Surfaces (Language & Settings Tabs)
+// MARK: - 6. Raised Liquid Glass Active Blue Pill, Hover Pill & Recessed Engine Badge
 
-/// Raised 3D blue capsule background for selected Language tabs and Settings category tabs.
 public struct TactileActivePillBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -599,26 +645,28 @@ public struct TactileActivePillBackground: View {
     public var body: some View {
         ZStack {
             Capsule()
-                .fill(TactilePalette.primaryGradient(isPressed: false, isHovered: false, isEnabled: true))
+                .fill(LiquidGlassPalette.primaryGradient(isPressed: false, isEnabled: true))
             Capsule()
-                .strokeBorder(TactilePalette.primarySpecularBevel(isPressed: false), lineWidth: 1)
+                .fill(LiquidGlassPalette.primaryCurvedGlassSheen(isPressed: false))
+            Capsule()
+                .strokeBorder(LiquidGlassPalette.primaryRefractiveRim(isPressed: false, isHovered: false), lineWidth: 1)
         }
+        .modifier(LiquidGlassBaseModifier(shape: Capsule(), tint: Color.accentColor.opacity(0.25)))
         .shadow(
-            color: TactilePalette.primaryAmbientShadowColor(colorScheme: colorScheme).opacity(0.85),
-            radius: 5.5,
+            color: LiquidGlassPalette.primaryGlowColor(colorScheme: colorScheme).opacity(0.90),
+            radius: 8,
             x: 0,
-            y: 2.5
+            y: 4
         )
         .shadow(
-            color: TactilePalette.primaryContactShadowColor(colorScheme: colorScheme),
-            radius: 1.2,
+            color: LiquidGlassPalette.contactShadowColor(colorScheme: colorScheme),
+            radius: 1.5,
             x: 0,
             y: 1
         )
     }
 }
 
-/// Subtle tactile pill background shown when hovering an inactive tab pill.
 public struct TactileHoverPillBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -628,23 +676,21 @@ public struct TactileHoverPillBackground: View {
         Capsule()
             .fill(
                 colorScheme == .dark
-                    ? Color.white.opacity(0.08)
+                    ? Color.white.opacity(0.09)
                     : Color.black.opacity(0.055)
             )
             .overlay(
                 Capsule()
                     .strokeBorder(
                         colorScheme == .dark
-                            ? Color.white.opacity(0.12)
-                            : Color.black.opacity(0.06),
+                            ? Color.white.opacity(0.16)
+                            : Color.black.opacity(0.08),
                         lineWidth: 1
                     )
             )
     }
 }
 
-/// Clean, subtly recessed/beveled pill for the translation source engine badge (`✦ Groq`, `Apple Offline`)
-/// so it harmonizes with raised 3D buttons without competing visually.
 public struct TactileEngineBadgeBackground: View {
     @Environment(\.colorScheme) private var colorScheme
     let accentColor: Color?
@@ -657,18 +703,17 @@ public struct TactileEngineBadgeBackground: View {
         ZStack {
             Capsule()
                 .fill(
-                    accentColor.map { $0.opacity(colorScheme == .dark ? 0.15 : 0.10) }
+                    accentColor.map { $0.opacity(colorScheme == .dark ? 0.16 : 0.10) }
                         ?? (colorScheme == .dark ? Color.black.opacity(0.28) : Color.black.opacity(0.045))
                 )
-            // Subtle recessed top edge shadow + soft bottom highlight hairline
             Capsule()
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            accentColor?.opacity(colorScheme == .dark ? 0.36 : 0.28)
+                            accentColor?.opacity(colorScheme == .dark ? 0.40 : 0.30)
                                 ?? Color.black.opacity(colorScheme == .dark ? 0.45 : 0.12),
-                            accentColor?.opacity(colorScheme == .dark ? 0.16 : 0.14)
-                                ?? Color.white.opacity(colorScheme == .dark ? 0.12 : 0.70),
+                            accentColor?.opacity(colorScheme == .dark ? 0.18 : 0.14)
+                                ?? Color.white.opacity(colorScheme == .dark ? 0.14 : 0.72),
                         ],
                         startPoint: .top,
                         endPoint: .bottom

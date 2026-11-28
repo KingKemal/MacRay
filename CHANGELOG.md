@@ -2,6 +2,26 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [1.5.0] — 2026-11-28
+
+### Added
+- **Liquid Glass (macOS 26/27.3 `.glassEffect`) + Floating 3D Depth (`TactileButtonStyle.swift`)**:
+  - Upgraded the popover toolbars and all action controls to authentic Liquid Glass surfaces with refractive top-left specular rims, curved glass luminance sheen, multi-layer floating levitation shadows, and living hover/press physics (gentle upward float `-1.5pt` on hover, physical sink `+1.5pt` + `0.965` scale + collapsed shadow + spring bounce-back on press) in both Light Mode and Dark Mode.
+  - Calmed live-typing feedback: removed jarring spinner jumps inside the `Перевести` button and placed a subtle progress indicator inside the output engine pill.
+- **Native Force Touch Haptic Feedback (`HapticFeedback.swift`)**:
+  - Added `NSHapticFeedbackManager` tactile feedback (`.alignment` for pills/tabs/swap/toggles, `.generic` for primary actions & successful key tests, `.levelChange` for spellcheck suggestion replacement & copy confirmation), controlled by the new **«Тактильный отклик (Force Touch)»** (`hapticFeedbackEnabled`) toggle in Settings → Основные.
+- **German-Cockpit Ergonomics & 4-Tab Settings**:
+  - Consolidated 6 crowded Settings tabs into **4 spacious, zero-truncation tabs**: **`Переводчик`**, **`Раскладка`** (with collapsible **Правила приложений** and **Личный словарь** subsections), **`Основные`**, and **`Поддержка`**, with clear `←` / `×` navigation back to Translator.
+  - Reorganized Translator button zones cleanly: compact right-aligned utility cluster (History when enabled, Pin, `⚙`) in the top bar; single clear button (`×`) inside the input pane (removed duplicate Trash button); removed redundant «Открыть переводчик» button and history transcript list from Settings (keeping only the toggle + compact clear button).
+
+### Fixed
+- **Language Swap (`⇄`) & Dynamic Active Pill Promotion (`TranslatorLanguageLogic.swift`)**:
+  - Swapping `Русский → ไทย` now cleanly switches source to `ไทย` and target to `Русский`, dynamically promoting non-default active languages directly into the visible left/right quick-pill rows so the active pill is never hidden or stale.
+- **Hardened AI Translation Prompts**:
+  - Hardened Groq/OpenAI-compatible and Gemini prompts to strictly return only the translated text, never reply conversationally or ask for text, and translate cleanly even if the pasted text differs from the declared source language.
+- **Zero-Spam Translation History Deduplication (`TranslationHistoryStore.swift`)**:
+  - Live-typing debounce ticks no longer spam partial keystrokes into history; entries are recorded on explicit finalize actions (Copy, Insert, Translate, Swap, Paste) or after a calm typing pause, automatically merging progressive prefixes into ONE clean entry.
+
 ## [1.4.1] — 2026-11-28
 
 ### Changed

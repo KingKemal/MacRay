@@ -29,38 +29,50 @@ public struct InWindowSettingsView: View {
     }
 
     private var settingsHeaderBar: some View {
-        HStack(alignment: .center, spacing: 10) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .center, spacing: 6) {
-                    ForEach(SettingsSection.allCases) { section in
-                        SettingsCategoryPill(
-                            title: shortSectionTitle(for: section),
-                            symbolName: section.symbolName,
-                            isSelected: state.selectedSection == section,
-                            namespace: sectionTabNamespace
-                        ) {
-                            withAnimation(.snappy(duration: 0.22)) {
-                                state.selectedSection = section
-                            }
+        HStack(alignment: .center, spacing: 12) {
+            Button {
+                HapticFeedback.light()
+                onClose()
+            } label: {
+                Image(systemName: "chevron.backward")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .buttonStyle(TopBarIconButtonStyle(width: 30, showsBorder: true))
+            .keyboardShortcut(.escape, modifiers: [])
+            .help(state.localizer.languageCode == "ru" ? "Вернуться к переводчику" : "Back to Translator")
+
+            HStack(alignment: .center, spacing: 8) {
+                ForEach(SettingsSection.allCases) { section in
+                    SettingsCategoryPill(
+                        title: shortSectionTitle(for: section),
+                        symbolName: section.symbolName,
+                        isSelected: state.selectedSection == section,
+                        namespace: sectionTabNamespace
+                    ) {
+                        HapticFeedback.light()
+                        withAnimation(.snappy(duration: 0.22)) {
+                            state.selectedSection = section
                         }
                     }
                 }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 8)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 8)
 
-            Button(action: onClose) {
+            Spacer(minLength: 8)
+
+            Button {
+                HapticFeedback.light()
+                onClose()
+            } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
             }
-            .buttonStyle(TopBarIconButtonStyle(showsBorder: true))
-            .keyboardShortcut(.escape, modifiers: [])
-            .help(state.localizer.languageCode == "ru" ? "Вернуться к переводчику" : "Back to Translator")
+            .buttonStyle(TopBarIconButtonStyle(width: 30, showsBorder: true))
+            .help(state.localizer.languageCode == "ru" ? "Закрыть настройки" : "Close Settings")
         }
         .padding(.horizontal, 14)
         .frame(height: MacRayLayoutMetrics.topBarHeight)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(.ultraThinMaterial)
     }
 
     private var settingsFooterBar: some View {
@@ -78,6 +90,7 @@ public struct InWindowSettingsView: View {
             Spacer(minLength: 10)
 
             Button {
+                HapticFeedback.medium()
                 NSApplication.shared.terminate(nil)
             } label: {
                 Text(state.t("menubar.action.quit"))
@@ -86,38 +99,32 @@ public struct InWindowSettingsView: View {
             .buttonStyle(CleanBorderedButtonStyle(tint: .red))
         }
         .padding(.horizontal, 14)
-        .frame(height: 56)
-        .background(Color(nsColor: .controlBackgroundColor))
+        .frame(height: 60)
+        .background(.ultraThinMaterial)
     }
 
     private func shortSectionTitle(for section: SettingsSection) -> String {
         let lang = state.localizer.languageCode
         if lang == "ru" {
             switch section {
-            case .general: return "Основные"
-            case .switcher: return "Раскладка"
             case .translator: return "Переводчик"
-            case .apps: return "Приложения"
-            case .dictionary: return "Словарь"
+            case .switcher: return "Раскладка"
+            case .general: return "Основные"
             case .support: return "Поддержка"
             }
         }
         if lang == "th" {
             switch section {
-            case .general: return "ทั่วไป"
-            case .switcher: return "แป้นพิมพ์"
             case .translator: return "แปลภาษา"
-            case .apps: return "แอป"
-            case .dictionary: return "พจนานุกรม"
+            case .switcher: return "แป้นพิมพ์"
+            case .general: return "ทั่วไป"
             case .support: return "สนับสนุน"
             }
         }
         switch section {
-        case .general: return "General"
-        case .switcher: return "Layout"
         case .translator: return "Translator"
-        case .apps: return "Apps"
-        case .dictionary: return "Dictionary"
+        case .switcher: return "Layout"
+        case .general: return "General"
         case .support: return "Support"
         }
     }

@@ -149,6 +149,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
     public var uiLanguageCode: String
     public var launchAtLogin: Bool
     public var showLayoutBadgeInMenuBar: Bool
+    public var hapticFeedbackEnabled: Bool
     public var hasCompletedOnboarding: Bool
     public var autoCheckForUpdates: Bool
     public var lastUpdateCheckDate: Date?
@@ -191,6 +192,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.uiLanguageCode = "system"
         self.launchAtLogin = false
         self.showLayoutBadgeInMenuBar = true
+        self.hapticFeedbackEnabled = true
         self.hasCompletedOnboarding = false
         self.autoCheckForUpdates = true
         self.lastUpdateCheckDate = nil
@@ -232,6 +234,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.uiLanguageCode = try c.decodeIfPresent(String.self, forKey: .uiLanguageCode) ?? defaults.uiLanguageCode
         self.launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
         self.showLayoutBadgeInMenuBar = try c.decodeIfPresent(Bool.self, forKey: .showLayoutBadgeInMenuBar) ?? defaults.showLayoutBadgeInMenuBar
+        self.hapticFeedbackEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticFeedbackEnabled) ?? defaults.hapticFeedbackEnabled
         self.hasCompletedOnboarding = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? defaults.hasCompletedOnboarding
         self.autoCheckForUpdates = try c.decodeIfPresent(Bool.self, forKey: .autoCheckForUpdates) ?? defaults.autoCheckForUpdates
         self.lastUpdateCheckDate = try c.decodeIfPresent(Date.self, forKey: .lastUpdateCheckDate)

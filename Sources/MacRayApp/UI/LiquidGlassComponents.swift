@@ -5,13 +5,13 @@ import SwiftUI
 public enum MacRayLayoutMetrics {
     public static let buttonHeight: CGFloat = 34
     public static let buttonCornerRadius: CGFloat = 14
-    public static let buttonHorizontalPadding: CGFloat = 13
+    public static let buttonHorizontalPadding: CGFloat = 14
     public static let iconButtonWidth: CGFloat = 36
     public static let buttonSpacing: CGFloat = 10
     public static let languageTabHeight: CGFloat = 28
     public static let languageTabCornerRadius: CGFloat = 14
-    public static let bottomToolbarHeight: CGFloat = 60
-    public static let topBarHeight: CGFloat = 52
+    public static let bottomToolbarHeight: CGFloat = 64
+    public static let topBarHeight: CGFloat = 54
 }
 
 /// Clean, crisp, flat native macOS card container (`cornerRadius: 12`, subtle 1pt hairline border, zero glass blur clutter).

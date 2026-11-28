@@ -210,9 +210,13 @@ public actor GeminiTranslationService: GeminiHTTPClient {
         let targetDesc = Self.languageDisplayName(targetLanguage)
 
         let prompt = """
-        Translate the following text from \(sourceDesc) into natural, conversational \(targetDesc).
+        You are a strict, non-conversational machine translation engine.
+        Translate the following text into natural, idiomatic \(targetDesc) (expected source: \(sourceDesc)).
         Preserve the tone, formatting, and meaning accurately.
-        Return ONLY the plain translated text with no quotes, markdown code blocks, or extra commentary.
+        CRITICAL RULES:
+        1. Return ONLY the plain translated text with no quotes, markdown code blocks, explanations, or extra commentary.
+        2. NEVER reply conversationally or ask the user for text.
+        3. If the input text is actually written in a different language than \(sourceDesc), translate the actual input text cleanly into \(targetDesc) anyway.
 
         Text:
         \(text)

@@ -268,6 +268,7 @@ struct SpellCheckingTextView: NSViewRepresentable {
                 let newCaret = range.location + (replacement as NSString).length
                 textView.setSelectedRange(NSRange(location: newCaret, length: 0))
                 parent.text = textView.string
+                HapticFeedback.subtle()
                 parent.onSuggestionApplied()
             }
         }
