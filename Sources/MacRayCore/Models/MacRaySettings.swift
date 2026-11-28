@@ -39,16 +39,16 @@ public enum OpenAICompatiblePreset: String, Codable, CaseIterable, Identifiable,
         switch self {
         case .groq: return "https://api.groq.com/openai/v1"
         case .openRouter: return "https://openrouter.ai/api/v1"
-        case .ollama: return "http://127.0.0.1:11434/v1"
+        case .ollama: return "http://localhost:11434/v1"
         case .custom: return "https://api.openai.com/v1"
         }
     }
 
     public var defaultModel: String {
         switch self {
-        case .groq: return "llama-3.3-70b-versatile"
-        case .openRouter: return "meta-llama/llama-3.3-70b-instruct:free"
-        case .ollama: return "qwen2.5:7b"
+        case .groq: return "openai/gpt-oss-120b"
+        case .openRouter: return "openrouter/free"
+        case .ollama: return "gemma3"
         case .custom: return "gpt-4o-mini"
         }
     }
@@ -256,9 +256,18 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.translatorAutoGrabSelection = try c.decodeIfPresent(Bool.self, forKey: .translatorAutoGrabSelection) ?? defaults.translatorAutoGrabSelection
         self.translationHistoryEnabled = try c.decodeIfPresent(Bool.self, forKey: .translationHistoryEnabled) ?? defaults.translationHistoryEnabled
         self.translationRoutingMode = try c.decodeIfPresent(TranslationRoutingMode.self, forKey: .translationRoutingMode) ?? defaults.translationRoutingMode
-        self.openAIPreset = try c.decodeIfPresent(OpenAICompatiblePreset.self, forKey: .openAIPreset) ?? defaults.openAIPreset
-        self.openAIBaseURL = try c.decodeIfPresent(String.self, forKey: .openAIBaseURL) ?? defaults.openAIBaseURL
-        self.openAIModel = try c.decodeIfPresent(String.self, forKey: .openAIModel) ?? defaults.openAIModel
+        let decodedPreset = try c.decodeIfPresent(OpenAICompatiblePreset.self, forKey: .openAIPreset) ?? defaults.openAIPreset
+        self.openAIPreset = decodedPreset
+        self.openAIBaseURL = try c.decodeIfPresent(String.self, forKey: .openAIBaseURL) ?? decodedPreset.defaultBaseURL
+        let decodedModel = try c.decodeIfPresent(String.self, forKey: .openAIModel) ?? decodedPreset.defaultModel
+        // Automatically migrate deprecated free-tier defaults from v1.3.0
+        if decodedPreset == .groq && decodedModel == "llama-3.3-70b-versatile" {
+            self.openAIModel = OpenAICompatiblePreset.groq.defaultModel
+        } else if decodedPreset == .openRouter && decodedModel == "meta-llama/llama-3.3-70b-instruct:free" {
+            self.openAIModel = OpenAICompatiblePreset.openRouter.defaultModel
+        } else {
+            self.openAIModel = decodedModel
+        }
     }
 }
 

@@ -48,17 +48,21 @@ public struct TranslationProviderError: Error, LocalizedError, Equatable, Sendab
             if isRU { return "✗ HTTP 401 — неверный ключ" }
             if isTH { return "✗ HTTP 401 — API Key ไม่ถูกต้อง" }
             return "✗ HTTP 401 — invalid API key"
+        case 402:
+            if isRU { return "✗ HTTP 402 — требуется биллинг или нет доступа" }
+            if isTH { return "✗ HTTP 402 — ต้องเปิดใช้งานการเรียกเก็บเงินหรือไม่มีสิทธิ์" }
+            return "✗ HTTP 402 — billing required or access denied"
         case 403:
-            if isRU { return "✗ HTTP 403 — нет доступа к API/региону" }
-            if isTH { return "✗ HTTP 403 — ไม่มีสิทธิ์เข้าถึง API หรือภูมิภาค" }
-            return "✗ HTTP 403 — API/region access denied"
+            if isRU { return "✗ HTTP 403 — требуется биллинг или нет доступа к API/региону" }
+            if isTH { return "✗ HTTP 403 — ต้องเปิดการเรียกเก็บเงินหรือไม่มีสิทธิ์เข้าถึง API/ภูมิภาค" }
+            return "✗ HTTP 403 — billing required or API/region access denied"
         case 404:
-            if isRU { return "✗ HTTP 404 — модель недоступна" }
+            if isRU { return "✗ HTTP 404 — модель не найдена" }
             if isTH { return "✗ HTTP 404 — ไม่พบโมเดลที่เลือก" }
-            return "✗ HTTP 404 — model unavailable"
+            return "✗ HTTP 404 — model not found"
         case 429:
-            if isRU { return "✗ HTTP 429 — лимит бесплатного тарифа" }
-            if isTH { return "✗ HTTP 429 — เกินขีดจำกัดการใช้งานฟรี" }
+            if isRU { return "✗ HTTP 429 — исчерпан лимит запросов" }
+            if isTH { return "✗ HTTP 429 — เกินขีดจำกัดคำขอแล้ว" }
             return "✗ HTTP 429 — rate limit exceeded"
         default:
             return "✗ HTTP \(code) — \(serverMessage)"

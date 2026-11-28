@@ -24,9 +24,9 @@
 
 3. **Гибкий выбор движка перевода с индикатором источника**
    - **Apple Offline (по умолчанию, 100% бесплатно и локально)** — встроенный фреймворк Apple `Translation` + `NLLanguageRecognizer`.
-   - **Google Gemini API (опционально)** — `gemini-2.5-flash` (ключ хранится в macOS Keychain) для живого разговорного перевода (особенно `RU ↔ TH / EN`).
-   - **OpenAI-совместимые провайдеры (опционально)** — готовые пресеты **Groq**, **OpenRouter**, **Local Ollama** (без API-ключа) или **Custom** (любой URL и модель).
-   - Под каждым переводом отображается аккуратный бейдж источника (`Apple Offline`, `✦ Gemini AI`, `✦ Groq`, `✦ OpenRouter`, `✦ Local AI`). При отсутствии интернета или лимите API выполняется тихий фоллбек на `Apple Offline`.
+   - **OpenAI-совместимые провайдеры (опционально, бесплатно без карты)** — готовые пресеты **Groq** (`openai/gpt-oss-120b`), **OpenRouter** (`openrouter/free`), **Local Ollama** (`http://localhost:11434/v1`, `gemma3`, без API-ключа) или **Custom** (любой URL и модель) с кнопкой **«Проверить ключ»**.
+   - **Google Gemini API (опционально)** — ключи `AIza…` и Vertex AI Express `AQ.…` с fallback моделей (`gemini-2.5-flash` → `gemini-2.5-flash-lite` → `gemini-2.0-flash`) и кнопкой **«Проверить ключ»**. (В зависимости от проекта Google Cloud, Google AI Studio может требовать привязку биллинга — тогда используйте бесплатные Apple Offline или Groq/OpenRouter).
+   - Под каждым переводом отображается аккуратный бейдж источника (`Apple Offline`, `✦ Groq`, `✦ OpenRouter`, `✦ Local AI`, `✦ Gemini AI`). При отсутствии сети или ошибке API выполняется автоматический фоллбек на `Apple Offline` с краткой причиной (например, `Apple Offline · Gemini HTTP 402`).
 
 4. **Обновления через GitHub Releases и приватный лог диагностики**
    - Ежедневная (отключаемая) и ручная проверка обновлений через GitHub Releases без скрытой перезаписи приложения.

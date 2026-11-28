@@ -410,6 +410,23 @@ struct TranslatorRoutingTests {
         } else {
             Issue.record("Expected .success from testGeminiKey")
         }
+
+        // 5. Free Groq / OpenRouter / Ollama preset defaults, deprecated model migration, and HTTP 402 hint
+        #expect(OpenAICompatiblePreset.groq.defaultBaseURL == "https://api.groq.com/openai/v1")
+        #expect(OpenAICompatiblePreset.groq.defaultModel == "openai/gpt-oss-120b")
+        #expect(OpenAICompatiblePreset.openRouter.defaultBaseURL == "https://openrouter.ai/api/v1")
+        #expect(OpenAICompatiblePreset.openRouter.defaultModel == "openrouter/free")
+        #expect(OpenAICompatiblePreset.ollama.defaultBaseURL == "http://localhost:11434/v1")
+        #expect(OpenAICompatiblePreset.ollama.defaultModel == "gemma3")
+
+        let legacySettingsJSON = #"{"openAIPreset":"groq","openAIModel":"llama-3.3-70b-versatile"}"#
+        let decodedLegacy = try? JSONDecoder().decode(MacRaySettings.self, from: Data(legacySettingsJSON.utf8))
+        #expect(decodedLegacy?.openAIModel == "openai/gpt-oss-120b")
+
+        let err402 = TranslationProviderError(providerName: "Gemini", statusCode: 402, serverMessage: "Payment required")
+        #expect(err402.shortCodeLabel == "Gemini HTTP 402")
+        #expect(err402.localizedDiagnosticHint(languageCode: "ru").contains("402"))
+        #expect(err402.localizedDiagnosticHint(languageCode: "ru").contains("биллинг"))
     }
 }
 

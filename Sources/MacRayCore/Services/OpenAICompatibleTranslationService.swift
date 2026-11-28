@@ -71,8 +71,11 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
         request.timeoutInterval = 18
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        if let cleanKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines), !cleanKey.isEmpty {
-            request.setValue("Bearer \(cleanKey)", forHTTPHeaderField: "Authorization")
+        if let rawKey = apiKey {
+            let cleanKey = KeychainStore.sanitizeKey(rawKey)
+            if !cleanKey.isEmpty {
+                request.setValue("Bearer \(cleanKey)", forHTTPHeaderField: "Authorization")
+            }
         }
         if url.host?.lowercased().contains("openrouter.ai") == true {
             request.setValue("https://github.com/KingKemal/MacRay", forHTTPHeaderField: "HTTP-Referer")

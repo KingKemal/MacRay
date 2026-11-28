@@ -282,16 +282,16 @@ STRINGS = {
     "setting.geminiKey.save": {"en": "Save to Keychain", "ru": "Сохранить в Keychain", "th": "บันทึกใน Keychain"},
     "setting.testKey": {"en": "Test Key", "ru": "Проверить ключ", "th": "ทดสอบคีย์"},
     "setting.geminiKey.desc": {
-        "en": "Completely optional and unused unless you enter a key. Uses gemini-2.5-flash for natural conversational chat translation (great for Thai/English) and falls back to Apple Offline if offline.",
-        "ru": "Полностью опционально и не используется, пока ключ не введён. Использует gemini-2.5-flash для живого разговорного перевода (особенно полезно для тайского и английского) с автоматическим фоллбеком на Apple Offline.",
-        "th": "ไม่จำเป็นต้องใส่ ใช้ gemini-2.5-flash เพื่อการแปลบทสนทนาที่เป็นธรรมชาติ และสลับกลับไปใช้ Apple ออฟไลน์อัตโนมัติเมื่อไม่มีอินเทอร์เน็ต",
+        "en": "Optional. Depending on your Google Cloud project, Google AI Studio may require billing (Payment required). Built-in Apple Offline and Groq / OpenRouter presets work free without a credit card.",
+        "ru": "Опционально. В зависимости от проекта Google Cloud, Google AI Studio может требовать привязку биллинга (Payment required). Встроенный Apple Offline и пресеты Groq / OpenRouter работают бесплатно без банковской карты.",
+        "th": "ไม่บังคับ ทั้งนี้ Google AI Studio อาจต้องเปิดการเรียกเก็บเงินตามโปรเจกต์ Google Cloud ส่วน Apple ออฟไลน์ในตัว และพรีเซ็ต Groq / OpenRouter ใช้งานฟรีโดยไม่ต้องใช้บัตรเครดิต",
     },
     "setting.openai.sectionTitle": {"en": "Optional OpenAI-Compatible AI Provider", "ru": "Опциональный OpenAI-совместимый AI-провайдер", "th": "ผู้ให้บริการ AI แบบ OpenAI-Compatible (ไม่บังคับ)"},
     "setting.openai.presetTitle": {"en": "Provider Preset", "ru": "Пресет провайдера", "th": "พรีเซ็ตผู้ให้บริการ"},
     "setting.openai.presetDesc": {
-        "en": "Plug in free-tier or BYOK OpenAI-compatible APIs (Groq, OpenRouter), local Ollama (no API key needed), or any custom endpoint.",
-        "ru": "Подключайте бесплатные или BYOK OpenAI-совместимые API (Groq, OpenRouter), локальную Ollama (без ключа) или свой эндпоинт.",
-        "th": "เชื่อมต่อ API แบบ OpenAI-compatible (Groq, OpenRouter), Local Ollama (ไม่ต้องใช้คีย์) หรือเซิร์ฟเวอร์ของคุณเอง",
+        "en": "Free without a credit card: Groq (openai/gpt-oss-120b) or OpenRouter (openrouter/free), plus Local Ollama (gemma3, no key required) or any custom OpenAI-compatible endpoint.",
+        "ru": "Бесплатно без карты: Groq (openai/gpt-oss-120b) и OpenRouter (openrouter/free), а также локальная Ollama (gemma3, без ключа) или любой свой OpenAI-совместимый эндпоинт.",
+        "th": "ใช้งานฟรีไม่ต้องใช้บัตรเครดิต: Groq (openai/gpt-oss-120b) หรือ OpenRouter (openrouter/free), Local Ollama (gemma3 ไม่ต้องใช้คีย์) หรือเซิร์ฟเวอร์ของคุณเอง",
     },
 
     # Onboarding (2 Steps — Accessibility Only)

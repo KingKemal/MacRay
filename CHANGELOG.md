@@ -4,19 +4,26 @@ All notable changes to **MacRay** are documented in this file.
 
 ## [1.3.1] — 2026-11-28
 
+### Changed
+- **Updated Free AI Provider Presets (No Credit Card Required)**:
+  - **Groq**: updated default model from deprecated `llama-3.3-70b-versatile` to **`openai/gpt-oss-120b`** (`https://api.groq.com/openai/v1`), with automatic migration for existing users upgrading from v1.3.0.
+  - **OpenRouter**: updated default free model to **`openrouter/free`** (`https://openrouter.ai/api/v1`).
+  - **Local Ollama**: updated default endpoint & model to `http://localhost:11434/v1` and **`gemma3`**.
+  - Clarified in Gemini Settings helper text that Google AI Studio may require billing (`Payment required`) depending on the Google Cloud project, while built-in **Apple Offline** and **Groq / OpenRouter** work free without a credit card.
+
 ### Fixed
-- **Gemini API `-1011` (`NSURLErrorBadServerResponse`) & `AQ.` Keys Support**:
-  - Added full support for both classic Google AI Studio keys (`AIza…`) via `generativelanguage.googleapis.com` (`x-goog-api-key` header) AND new Google AI Studio / Vertex AI Express keys (`AQ.…`) via `aiplatform.googleapis.com/v1/publishers/google/models/<model>:generateContent` with explicit `"role": "user"` payload compliance and automatic cross-endpoint fallback on `400/401/403`.
+- **Clear HTTP Error Diagnostics (No Opaque `-1011`) & `AIza…` / `AQ.…` Gemini Support**:
+  - Added full support for both classic Google AI Studio keys (`AIza…`) via `generativelanguage.googleapis.com` (`x-goog-api-key` header) AND new Google AI Studio / Vertex AI Express keys (`AQ.…`) via `aiplatform.googleapis.com/v1/publishers/google/models/<model>:generateContent` with `"role": "user"` and automatic cross-endpoint fallback.
   - Added automatic Gemini model fallback chain (`gemini-2.5-flash` → `gemini-2.5-flash-lite` → `gemini-2.0-flash`) on `404` / `429`.
-  - Replaced opaque `-1011` errors with structured `TranslationProviderError` parsing exact `HTTP <code>: <server message>` (with strict redaction for `AIza…`, `AQ.…`, `gsk_…`, `sk-…`, and `Bearer` tokens) and logging cleanly to `~/Library/Logs/MacRay/macray.log`.
-  - Automatically trims whitespace, newlines, and zero-width characters from saved/loaded API keys.
+  - Replaced opaque `-1011` (`NSURLErrorBadServerResponse`) errors across both Gemini and OpenAI-compatible services with structured `TranslationProviderError` parsing exact `HTTP <code>: <server message>` (with strict redaction for `AIza…`, `AQ.…`, `gsk_…`, `sk-…`, and `Bearer` tokens) and logging cleanly to `~/Library/Logs/MacRay/macray.log`.
+  - Automatically trims whitespace, newlines, BOM, and zero-width characters from all saved/loaded API keys.
 - **UI Refinements**:
-  - Moved the circular **`⇄`** swap button (`32×32`) out of the top header and vertically centered it directly on the vertical divider between the source and output text areas, with generous inner padding so text never overlaps it.
-  - Fixed bottom-right button truncation (`Копир…`, `Встав…`): full labels **`Копировать`** and **`Вставить`** now render completely on a single line even at minimum window width (`700pt`).
+  - Moved the circular **`⇄`** swap button (`32×32`) out of the top header and vertically centered it directly on the vertical divider between the source and output text areas, with balanced inner padding so text never overlaps it.
+  - Fixed bottom-right button truncation (`Копир…`, `Встав…`): full labels **`Копировать`** and **`Вставить`** now render completely on a single line at both default (`760pt`) and minimum (`700pt`) window widths.
 
 ### Added
-- **Live "Проверить ключ" (`Test Key`) Buttons**: Inline test probe (`"Hello"` → `"Привет"`) in Settings for both Gemini and OpenAI-compatible providers showing green `✓ Ключ работает (<model>)` or exact red HTTP diagnostic hints (`401`, `403`, `404`, `429`).
-- **Clear Fallback Hint on Output Badge**: When an AI provider falls back to Apple Offline, the output badge shows a compact hint (e.g., `Apple Offline · Gemini HTTP 403`) with tooltip details.
+- **Live "Проверить ключ" (`Test Key`) Buttons**: Inline test probe (`"Hello"` → `"Привет"`) in Settings → Переводчик for both Gemini and OpenAI-compatible providers (Groq / OpenRouter / Ollama) showing green `✓ Ключ работает (<model>)` or exact red HTTP diagnostic hints (`401`, `402`, `403`, `404`, `429`).
+- **Clear Fallback Hint on Output Badge**: When an AI provider falls back to Apple Offline, the output badge shows a compact hint (e.g., `Apple Offline · Gemini HTTP 402` / `Apple Offline · Groq HTTP 429`) with full tooltip details.
 
 ## [1.3.0] — 2026-11-28
 
