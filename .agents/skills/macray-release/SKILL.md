@@ -3,7 +3,7 @@ name: macray-release
 description: >-
   End-to-end release procedure for MacRay on macOS Apple Silicon (arm64).
   Use this skill whenever the user asks to bump the MacRay version, build a Release MacRay.app,
-  sign with the persistent Apple Development certificate, package ~/Desktop/MacRay-Installer/MacRay.dmg,
+  sign with the persistent Apple Development certificate, package ~/Documents/MacRay/MacRay-Installer/MacRay.dmg,
   update CHANGELOG.md and release notes, commit and push to origin/main, or publish a GitHub Release via gh release create.
 ---
 
@@ -60,9 +60,9 @@ bash Scripts/package_installer.sh
 ```
 Verify from script output:
 - Signed with `"Apple Development: kulievelnur1986@gmail.com (2B4F7239Y4)"` when present in Keychain (fallback: `"MacRay Local Sign"` with stable Designated Requirement).
-- `codesign --verify --deep --strict ~/Desktop/MacRay-Installer/MacRay.app` succeeds.
+- `codesign --verify --deep --strict ~/Documents/MacRay/MacRay-Installer/MacRay.app` succeeds.
 - `lipo -info` reports `arm64`, and `Info.plist` matches `X.Y.Z` / build `N`.
-- Artifacts updated in `~/Desktop/MacRay-Installer/`: `MacRay.dmg`, `MacRay.app`, `Установка_MacRay.txt`.
+- Artifacts updated in `~/Documents/MacRay/MacRay-Installer/`: `MacRay.dmg`, `MacRay.app`, `Установка_MacRay.txt`.
 
 ## 5. Commit, Push & Publish GitHub Release
 ```bash
@@ -70,7 +70,7 @@ git status --short
 git add -A
 git commit -m "Release MacRay vX.Y.Z"
 git push origin main
-/opt/homebrew/bin/gh release create vX.Y.Z ~/Desktop/MacRay-Installer/MacRay.dmg \
+/opt/homebrew/bin/gh release create vX.Y.Z ~/Documents/MacRay/MacRay-Installer/MacRay.dmg \
   --repo KingKemal/MacRay \
   --title "MacRay vX.Y.Z" \
   --notes-file RELEASE_NOTES_vX.Y.Z.md

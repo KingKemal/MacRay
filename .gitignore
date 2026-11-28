@@ -32,4 +32,6 @@ xcuserdata/
 *.cer
 *.mobileprovision
 *.dmg
+*.app
 *.log
+MacRay-Installer/

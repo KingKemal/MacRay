@@ -3,7 +3,7 @@ set -euo pipefail
 
 PROJECT_DIR="/Users/kemalpasaoglu/Documents/MacRay"
 RELEASE_APP="$PROJECT_DIR/.build/Build/Products/Release/MacRay.app"
-INSTALLER_DIR="/Users/kemalpasaoglu/Desktop/MacRay-Installer"
+INSTALLER_DIR="$PROJECT_DIR/MacRay-Installer"
 DMG_STAGE="$(mktemp -d /tmp/macray-dmg-stage.XXXXXX)"
 
 trap 'rm -rf "$DMG_STAGE"' EXIT

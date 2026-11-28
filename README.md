@@ -67,7 +67,7 @@ xcodebuild -project MacRay.xcodeproj -scheme MacRay -destination 'platform=macOS
 # Build Release (arm64)
 xcodebuild -project MacRay.xcodeproj -scheme MacRay -configuration Release -destination 'platform=macOS,arch=arm64' clean build
 
-# Package signed MacRay.app + MacRay.dmg onto ~/Desktop/MacRay-Installer/
+# Package signed MacRay.app + MacRay.dmg into ~/Documents/MacRay/MacRay-Installer/
 bash Scripts/package_installer.sh
 ```
 
