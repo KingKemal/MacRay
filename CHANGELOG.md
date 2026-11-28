@@ -2,6 +2,13 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.1.1] — 2026-11-28
+
+### Changed
+- **Persistent Apple Development Code Signing for Stable macOS TCC Permissions**:
+  - Updated `Scripts/package_installer.sh` to prioritize a valid `Apple Development` certificate from Keychain (falling back to `MacRay Local Sign` with stable Designated Requirement, then ad-hoc) and verify every packaged build with `codesign --verify --deep --strict`, `codesign -dv --verbose=2`, and `codesign -d -r -`.
+  - Enables live end-to-end verification of the 1-click self-updater (`v2.1.0` → `v2.1.1`) while preserving macOS Accessibility permissions across updates.
+
 ## [2.1.0] — 2026-11-28
 
 ### Added

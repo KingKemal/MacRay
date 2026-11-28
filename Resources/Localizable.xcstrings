@@ -4351,97 +4351,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добро пожаловать в MacRay v2.1.0"
+            "value": "Добро пожаловать в MacRay v2.1.1"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ยินดีต้อนรับสู่ MacRay v2.1.0"
+            "value": "ยินดีต้อนรับสู่ MacRay v2.1.1"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.1.0"
+            "value": "Welcome to MacRay v2.1.1"
           }
         }
       }
