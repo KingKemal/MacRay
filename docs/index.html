@@ -26,76 +26,84 @@
 
   <style>
     /* =====================================================================
-       Design Tokens: Crisp High-Contrast Light Mode & Balanced Dark Mode
-       Inspired by MacRay v2.2.0 Liquid Glass (macOS 26/27 HIG)
+       Apple Liquid Glass Design Tokens — Light & Dark Modes (macOS 26/27 HIG)
        ===================================================================== */
     :root {
-      --bg-base: #eef2f8;
-      --bg-orb-1: rgba(0, 122, 255, 0.16);
-      --bg-orb-2: rgba(52, 199, 89, 0.12);
-      --bg-orb-3: rgba(175, 82, 222, 0.12);
+      --bg-base: #eff3f9;
+      --bg-mesh-1: rgba(0, 122, 255, 0.17);
+      --bg-mesh-2: rgba(94, 92, 230, 0.14);
+      --bg-mesh-3: rgba(52, 199, 89, 0.12);
 
       --glass-surface: rgba(255, 255, 255, 0.80);
       --glass-card: rgba(255, 255, 255, 0.84);
       --glass-card-hover: rgba(255, 255, 255, 0.94);
       --glass-pill: rgba(255, 255, 255, 0.88);
-      --glass-inset: rgba(255, 255, 255, 0.68);
-      --glass-nav: rgba(246, 248, 252, 0.82);
+      --glass-inset: rgba(255, 255, 255, 0.62);
+      --glass-nav: rgba(246, 249, 253, 0.76);
 
-      --border-hairline: rgba(0, 0, 0, 0.095);
-      --border-strong: rgba(0, 0, 0, 0.13);
+      --border-hairline: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(15, 23, 42, 0.14);
       --specular-top: rgba(255, 255, 255, 0.96);
+      --specular-glow: rgba(0, 122, 255, 0.14);
+      --specular-rim: rgba(255, 255, 255, 0.92);
 
-      --text-primary: #171a21;
+      --text-primary: #14171f;
       --text-secondary: #474f5e;
       --text-muted: #667085;
+      --headline-grad: linear-gradient(135deg, #14171f 0%, #263147 52%, #0062e6 100%);
 
       --accent-start: #007aff;
       --accent-end: #0062e6;
       --accent-solid: #007aff;
       --accent-soft: rgba(0, 122, 255, 0.11);
-      --accent-glow: rgba(0, 122, 255, 0.25);
+      --accent-glow: rgba(0, 122, 255, 0.26);
 
       --green: #16a34a;
       --green-soft: rgba(22, 163, 74, 0.12);
       --orange: #d97706;
       --orange-soft: rgba(217, 119, 6, 0.12);
-      --purple: #7c3aed;
-      --purple-soft: rgba(124, 58, 237, 0.11);
+      --purple: #6d28d9;
+      --purple-soft: rgba(109, 40, 217, 0.11);
+      --teal: #0d9488;
+      --teal-soft: rgba(13, 148, 136, 0.11);
 
-      --shadow-card: 0 4px 18px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
-      --shadow-elevated: 0 16px 40px rgba(15, 23, 42, 0.09), 0 2px 8px rgba(15, 23, 42, 0.06);
-      --shadow-btn: 0 2px 6px rgba(15, 23, 42, 0.07);
-      --code-bg: rgba(23, 26, 33, 0.065);
+      --shadow-card: 0 6px 24px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
+      --shadow-elevated: 0 28px 70px rgba(15, 23, 42, 0.11), 0 4px 14px rgba(15, 23, 42, 0.06);
+      --shadow-btn: 0 2px 7px rgba(15, 23, 42, 0.07);
+      --code-bg: rgba(20, 23, 31, 0.065);
+      --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg-base: #0b0e14;
-        --bg-orb-1: rgba(10, 132, 255, 0.22);
-        --bg-orb-2: rgba(48, 209, 88, 0.13);
-        --bg-orb-3: rgba(191, 90, 242, 0.15);
+        --bg-base: #070a10;
+        --bg-mesh-1: rgba(10, 132, 255, 0.24);
+        --bg-mesh-2: rgba(191, 90, 242, 0.16);
+        --bg-mesh-3: rgba(48, 209, 88, 0.12);
 
-        --glass-surface: rgba(24, 28, 38, 0.68);
-        --glass-card: rgba(255, 255, 255, 0.06);
-        --glass-card-hover: rgba(255, 255, 255, 0.095);
+        --glass-surface: rgba(22, 27, 38, 0.66);
+        --glass-card: rgba(255, 255, 255, 0.055);
+        --glass-card-hover: rgba(255, 255, 255, 0.09);
         --glass-pill: rgba(255, 255, 255, 0.085);
-        --glass-inset: rgba(0, 0, 0, 0.24);
-        --glass-nav: rgba(14, 18, 26, 0.78);
+        --glass-inset: rgba(0, 0, 0, 0.28);
+        --glass-nav: rgba(11, 15, 23, 0.72);
 
         --border-hairline: rgba(255, 255, 255, 0.11);
-        --border-strong: rgba(255, 255, 255, 0.18);
-        --specular-top: rgba(255, 255, 255, 0.26);
+        --border-strong: rgba(255, 255, 255, 0.19);
+        --specular-top: rgba(255, 255, 255, 0.24);
+        --specular-glow: rgba(10, 132, 255, 0.22);
+        --specular-rim: rgba(255, 255, 255, 0.34);
 
-        --text-primary: #f3f6fc;
-        --text-secondary: #a8b2c5;
-        --text-muted: #7c879b;
+        --text-primary: #f5f7fc;
+        --text-secondary: #a5b0c4;
+        --text-muted: #78849a;
+        --headline-grad: linear-gradient(135deg, #ffffff 0%, #dce7ff 56%, #5ac8fa 100%);
 
         --accent-start: #0a84ff;
         --accent-end: #006de6;
         --accent-solid: #0a84ff;
         --accent-soft: rgba(10, 132, 255, 0.18);
-        --accent-glow: rgba(10, 132, 255, 0.36);
+        --accent-glow: rgba(10, 132, 255, 0.38);
 
         --green: #30d158;
         --green-soft: rgba(48, 209, 88, 0.16);
@@ -103,40 +111,45 @@
         --orange-soft: rgba(255, 159, 10, 0.16);
         --purple: #bf5af2;
         --purple-soft: rgba(191, 90, 242, 0.16);
+        --teal: #5ac8fa;
+        --teal-soft: rgba(90, 200, 250, 0.15);
 
-        --shadow-card: 0 8px 26px rgba(0, 0, 0, 0.34);
-        --shadow-elevated: 0 24px 56px rgba(0, 0, 0, 0.52);
-        --shadow-btn: 0 3px 10px rgba(0, 0, 0, 0.30);
+        --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.38);
+        --shadow-elevated: 0 32px 80px rgba(0, 0, 0, 0.60);
+        --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.32);
         --code-bg: rgba(255, 255, 255, 0.09);
       }
     }
 
     :root[data-theme="dark"] {
-      --bg-base: #0b0e14;
-      --bg-orb-1: rgba(10, 132, 255, 0.22);
-      --bg-orb-2: rgba(48, 209, 88, 0.13);
-      --bg-orb-3: rgba(191, 90, 242, 0.15);
+      --bg-base: #070a10;
+      --bg-mesh-1: rgba(10, 132, 255, 0.24);
+      --bg-mesh-2: rgba(191, 90, 242, 0.16);
+      --bg-mesh-3: rgba(48, 209, 88, 0.12);
 
-      --glass-surface: rgba(24, 28, 38, 0.68);
-      --glass-card: rgba(255, 255, 255, 0.06);
-      --glass-card-hover: rgba(255, 255, 255, 0.095);
+      --glass-surface: rgba(22, 27, 38, 0.66);
+      --glass-card: rgba(255, 255, 255, 0.055);
+      --glass-card-hover: rgba(255, 255, 255, 0.09);
       --glass-pill: rgba(255, 255, 255, 0.085);
-      --glass-inset: rgba(0, 0, 0, 0.24);
-      --glass-nav: rgba(14, 18, 26, 0.78);
+      --glass-inset: rgba(0, 0, 0, 0.28);
+      --glass-nav: rgba(11, 15, 23, 0.72);
 
       --border-hairline: rgba(255, 255, 255, 0.11);
-      --border-strong: rgba(255, 255, 255, 0.18);
-      --specular-top: rgba(255, 255, 255, 0.26);
+      --border-strong: rgba(255, 255, 255, 0.19);
+      --specular-top: rgba(255, 255, 255, 0.24);
+      --specular-glow: rgba(10, 132, 255, 0.22);
+      --specular-rim: rgba(255, 255, 255, 0.34);
 
-      --text-primary: #f3f6fc;
-      --text-secondary: #a8b2c5;
-      --text-muted: #7c879b;
+      --text-primary: #f5f7fc;
+      --text-secondary: #a5b0c4;
+      --text-muted: #78849a;
+      --headline-grad: linear-gradient(135deg, #ffffff 0%, #dce7ff 56%, #5ac8fa 100%);
 
       --accent-start: #0a84ff;
       --accent-end: #006de6;
       --accent-solid: #0a84ff;
       --accent-soft: rgba(10, 132, 255, 0.18);
-      --accent-glow: rgba(10, 132, 255, 0.36);
+      --accent-glow: rgba(10, 132, 255, 0.38);
 
       --green: #30d158;
       --green-soft: rgba(48, 209, 88, 0.16);
@@ -144,10 +157,12 @@
       --orange-soft: rgba(255, 159, 10, 0.16);
       --purple: #bf5af2;
       --purple-soft: rgba(191, 90, 242, 0.16);
+      --teal: #5ac8fa;
+      --teal-soft: rgba(90, 200, 250, 0.15);
 
-      --shadow-card: 0 8px 26px rgba(0, 0, 0, 0.34);
-      --shadow-elevated: 0 24px 56px rgba(0, 0, 0, 0.52);
-      --shadow-btn: 0 3px 10px rgba(0, 0, 0, 0.30);
+      --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.38);
+      --shadow-elevated: 0 32px 80px rgba(0, 0, 0, 0.60);
+      --shadow-btn: 0 4px 12px rgba(0, 0, 0, 0.32);
       --code-bg: rgba(255, 255, 255, 0.09);
     }
 
@@ -164,16 +179,16 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background-color: var(--bg-base);
       color: var(--text-primary);
-      line-height: 1.6;
+      line-height: 1.62;
       overflow-x: hidden;
       min-height: 100vh;
-      transition: background-color 0.25s ease, color 0.25s ease;
+      transition: background-color 0.3s ease, color 0.3s ease;
     }
 
-    /* Ambient luminous macOS wallpaper backdrop */
+    /* Ambient floating macOS wallpaper aura */
     .ambient-backdrop {
       position: fixed;
       inset: 0;
@@ -185,44 +200,52 @@
     .orb {
       position: absolute;
       border-radius: 50%;
-      filter: blur(88px);
-      opacity: 0.9;
+      filter: blur(96px);
+      will-change: transform;
     }
 
     .orb-1 {
-      width: 560px;
-      height: 560px;
-      top: -180px;
-      left: -120px;
-      background: var(--bg-orb-1);
+      width: 640px;
+      height: 640px;
+      top: -220px;
+      left: -140px;
+      background: var(--bg-mesh-1);
+      animation: floatSlow 20s ease-in-out infinite alternate;
     }
 
     .orb-2 {
-      width: 480px;
-      height: 480px;
-      top: 120px;
-      right: -140px;
-      background: var(--bg-orb-3);
+      width: 560px;
+      height: 560px;
+      top: 12%;
+      right: -180px;
+      background: var(--bg-mesh-2);
+      animation: floatSlow 24s ease-in-out infinite alternate-reverse;
     }
 
     .orb-3 {
-      width: 520px;
-      height: 520px;
-      bottom: -200px;
-      left: 30%;
-      background: var(--bg-orb-2);
+      width: 600px;
+      height: 600px;
+      bottom: -240px;
+      left: 28%;
+      background: var(--bg-mesh-3);
+      animation: floatSlow 22s ease-in-out infinite alternate;
+    }
+
+    @keyframes floatSlow {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(32px, 24px, 0) scale(1.06); }
     }
 
     .container {
       width: 100%;
-      max-width: 1060px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 0 22px;
+      padding: 0 24px;
     }
 
     code {
       font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.88em;
+      font-size: 0.87em;
       background: var(--code-bg);
       padding: 2px 6px;
       border-radius: 6px;
@@ -230,16 +253,28 @@
     }
 
     /* =====================================================================
-       Sticky Liquid Glass Navigation Bar
+       Sticky Frosted Glass Top Bar + Scroll Progress Indicator
        ===================================================================== */
     .site-header {
       position: sticky;
       top: 0;
-      z-index: 40;
-      backdrop-filter: blur(22px) saturate(160%);
-      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      z-index: 50;
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
       background: var(--glass-nav);
       border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .scroll-progress {
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      height: 2px;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-start), #5ac8fa);
+      box-shadow: 0 0 10px var(--accent-glow);
+      transition: width 0.06s linear;
+      pointer-events: none;
     }
 
     .nav-inner {
@@ -258,7 +293,7 @@
       color: var(--text-primary);
       font-weight: 700;
       font-size: 17px;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
     }
 
     .brand-icon {
@@ -277,7 +312,7 @@
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       padding: 4px;
       border-radius: 999px;
       background: var(--glass-pill);
@@ -290,7 +325,7 @@
       color: var(--text-secondary);
       font-size: 13.5px;
       font-weight: 500;
-      padding: 6px 13px;
+      padding: 6px 14px;
       border-radius: 999px;
       transition: background 0.16s ease, color 0.16s ease;
     }
@@ -311,18 +346,18 @@
       border: 1px solid var(--border-hairline);
       background: var(--glass-pill);
       color: var(--text-primary);
-      height: 36px;
+      height: 34px;
       padding: 0 12px;
       border-radius: 999px;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       font-size: 13px;
       font-weight: 500;
       font-family: inherit;
       cursor: pointer;
       box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
-      transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease;
+      transition: transform 0.15s var(--ease-apple), background 0.18s ease, border-color 0.18s ease;
     }
 
     .theme-toggle:hover {
@@ -331,11 +366,11 @@
     }
 
     .theme-toggle:active {
-      transform: scale(0.96);
+      transform: scale(0.95);
     }
 
     /* =====================================================================
-       Buttons (Apple Blue Primary Pill + Frosted Glass Secondary Pill)
+       Tactile Liquid Glass Buttons
        ===================================================================== */
     .btn {
       display: inline-flex;
@@ -345,29 +380,30 @@
       text-decoration: none;
       font-family: inherit;
       font-weight: 600;
-      font-size: 15px;
-      padding: 12px 22px;
+      font-size: 15.5px;
+      padding: 13px 24px;
       border-radius: 999px;
       cursor: pointer;
       border: 1px solid transparent;
-      transition: transform 0.15s ease, box-shadow 0.18s ease, filter 0.18s ease, background 0.18s ease;
+      transition: transform 0.18s var(--ease-apple), box-shadow 0.22s ease, filter 0.18s ease, background 0.18s ease;
       white-space: nowrap;
     }
 
     .btn:active {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
 
     .btn-primary {
       color: #ffffff;
       background: linear-gradient(180deg, var(--accent-start) 0%, var(--accent-end) 100%);
-      border-color: rgba(255, 255, 255, 0.24);
-      box-shadow: 0 8px 22px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      border-color: rgba(255, 255, 255, 0.28);
+      box-shadow: 0 10px 26px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
     }
 
     .btn-primary:hover {
-      filter: brightness(1.06);
-      transform: translateY(-1px);
+      filter: brightness(1.07);
+      transform: translateY(-1.5px);
+      box-shadow: 0 14px 32px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.55);
     }
 
     .btn-glass {
@@ -375,47 +411,65 @@
       background: var(--glass-pill);
       border-color: var(--border-strong);
       box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
     }
 
     .btn-glass:hover {
       background: var(--glass-card-hover);
-      transform: translateY(-1px);
+      transform: translateY(-1.5px);
     }
 
     .btn-sm {
       font-size: 13px;
-      padding: 7px 14px;
+      padding: 7px 15px;
     }
 
     /* =====================================================================
-       Hero Section + Live Liquid Glass Popover Mockup
+       Scroll-Reveal Cascade (IntersectionObserver)
        ===================================================================== */
-    .hero {
-      padding: 64px 0 42px;
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px) scale(0.97);
+      transition:
+        opacity 0.72s var(--ease-apple) var(--delay, 0ms),
+        transform 0.78s var(--ease-apple) var(--delay, 0ms);
+      will-change: opacity, transform;
     }
 
-    .hero-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-      gap: 36px;
-      align-items: center;
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* =====================================================================
+       Hero — Apple Product Page Scale & Interactive 3D Liquid Glass Mockup
+       ===================================================================== */
+    .hero {
+      padding: 84px 0 64px;
+    }
+
+    .hero-top {
+      text-align: center;
+      max-width: 820px;
+      margin: 0 auto 48px;
     }
 
     .eyebrow {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 5px 12px;
+      padding: 6px 14px;
       border-radius: 999px;
       background: var(--glass-pill);
       border: 1px solid var(--border-hairline);
       box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
-      font-size: 12.5px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      font-size: 13px;
       font-weight: 600;
       color: var(--text-secondary);
-      margin-bottom: 18px;
+      margin-bottom: 22px;
     }
 
     .status-dot {
@@ -427,31 +481,29 @@
     }
 
     .hero h1 {
-      font-size: clamp(34px, 5vw, 50px);
-      line-height: 1.08;
-      letter-spacing: -0.032em;
+      font-size: clamp(2.4rem, 5.5vw, 4.4rem);
+      line-height: 1.05;
+      letter-spacing: -0.035em;
       font-weight: 800;
-      margin-bottom: 16px;
-    }
-
-    .hero-accent {
-      background: linear-gradient(135deg, var(--accent-start), #5856d6);
+      background: var(--headline-grad);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
+      margin-bottom: 20px;
     }
 
     .hero-lead {
-      font-size: 17.5px;
-      line-height: 1.6;
+      font-size: clamp(1.05rem, 1.8vw, 1.25rem);
+      line-height: 1.58;
       color: var(--text-secondary);
-      margin-bottom: 26px;
-      max-width: 52ch;
+      max-width: 60ch;
+      margin: 0 auto 30px;
     }
 
     .hero-cta {
       display: flex;
       flex-wrap: wrap;
+      justify-content: center;
       gap: 12px;
       margin-bottom: 22px;
     }
@@ -459,38 +511,142 @@
     .hero-meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px 18px;
-      font-size: 13px;
+      justify-content: center;
+      gap: 10px 22px;
+      font-size: 13.5px;
       color: var(--text-muted);
     }
 
-    .hero-meta span {
+    /* Interactive 3D-Tilt Liquid Glass Showcase Stage */
+    .showcase-stage {
+      max-width: 860px;
+      margin: 0 auto;
+      perspective: 1100px;
+    }
+
+    .demo-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .demo-track {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--glass-pill);
+      border: 1px solid var(--border-hairline);
+      box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+    }
+
+    .demo-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+    }
+
+    .demo-tab:hover {
+      color: var(--text-primary);
+      background: var(--code-bg);
+    }
+
+    .demo-tab.active {
+      color: #ffffff;
+      background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
+      box-shadow: 0 4px 12px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .demo-replay-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--glass-pill);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 15px;
+      border-radius: 999px;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
+      transition: transform 0.15s var(--ease-apple), background 0.18s ease;
     }
 
-    /* macOS Liquid Glass Interactive Preview Window */
-    .preview-shell {
-      border-radius: 20px;
+    .demo-replay-btn:hover {
+      background: var(--glass-card-hover);
+      transform: translateY(-1px);
+    }
+
+    .demo-replay-btn:active {
+      transform: scale(0.95);
+    }
+
+    .tilt-wrapper {
+      transform-style: preserve-3d;
+      transition: transform 0.22s var(--ease-apple);
+      will-change: transform;
+    }
+
+    /* MacRay Popover Glass Shell */
+    .popover-mockup {
+      position: relative;
+      border-radius: 22px;
       background: var(--glass-surface);
-      backdrop-filter: blur(28px) saturate(160%);
-      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
       border: 1px solid var(--border-strong);
       box-shadow: var(--shadow-elevated), inset 0 1px 0 var(--specular-top);
+      overflow: visible;
+    }
+
+    .popover-caret {
+      position: absolute;
+      top: -8px;
+      left: 50%;
+      width: 16px;
+      height: 16px;
+      transform: translateX(-50%) rotate(45deg);
+      background: var(--glass-surface);
+      border-left: 1px solid var(--border-strong);
+      border-top: 1px solid var(--border-strong);
+      border-top-left-radius: 3px;
+      pointer-events: none;
+    }
+
+    .popover-inner {
+      border-radius: 22px;
       overflow: hidden;
     }
 
-    .preview-topbar {
+    .mock-topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 10px;
-      padding: 12px 14px;
+      padding: 12px 16px;
       border-bottom: 1px solid var(--border-hairline);
     }
 
-    .pill-track {
+    .mock-pill-track {
       display: inline-flex;
       align-items: center;
       gap: 2px;
@@ -501,218 +657,440 @@
       box-shadow: inset 0 1px 0 var(--specular-top);
     }
 
-    .pill-item {
-      font-size: 12px;
+    .mock-pill {
+      font-size: 12.5px;
       font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 999px;
+      color: var(--text-secondary);
+      transition: all 0.2s var(--ease-apple);
+    }
+
+    .mock-pill.active {
+      color: #ffffff;
+      background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
+      box-shadow: 0 3px 10px var(--accent-glow);
+    }
+
+    .mock-cluster {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       padding: 4px 10px;
       border-radius: 999px;
+      background: var(--glass-pill);
+      border: 1px solid var(--border-hairline);
+      font-size: 12px;
       color: var(--text-secondary);
     }
 
-    .pill-item.active {
-      color: #ffffff;
-      background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
-      box-shadow: 0 2px 8px var(--accent-glow);
-    }
-
-    .preview-split {
+    .mock-split {
       position: relative;
       display: grid;
       grid-template-columns: 1fr 1fr;
-      min-height: 172px;
+      min-height: 210px;
     }
 
-    .preview-pane {
-      padding: 16px 18px;
+    .mock-pane {
+      padding: 22px 24px 18px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 12px;
+      gap: 16px;
+      position: relative;
     }
 
-    .preview-pane.left {
+    .mock-pane.left {
       background: var(--glass-card);
       border-right: 1px solid var(--border-hairline);
-      padding-right: 26px;
+      padding-right: 34px;
     }
 
-    .preview-pane.right {
+    .mock-pane.right {
       background: var(--glass-inset);
-      padding-left: 26px;
+      padding-left: 34px;
     }
 
-    .preview-text {
-      font-size: 14.5px;
-      line-height: 1.5;
+    .mock-text {
+      font-size: 16px;
+      line-height: 1.56;
+      color: var(--text-primary);
+      min-height: 62px;
+    }
+
+    .mock-text.output {
+      font-size: 17px;
+      font-weight: 450;
+    }
+
+    .typing-caret {
+      display: inline-block;
+      width: 2px;
+      height: 1.05em;
+      background: var(--accent-solid);
+      vertical-align: -0.15em;
+      margin-left: 2px;
+      animation: blinkCaret 0.9s steps(1) infinite;
+    }
+
+    @keyframes blinkCaret {
+      50% { opacity: 0; }
+    }
+
+    .spell-word {
+      position: relative;
+      display: inline-block;
+      text-decoration: underline wavy #ef4444;
+      text-underline-offset: 4px;
+      cursor: pointer;
+    }
+
+    .spell-bubble {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 8px);
+      transform: translateX(-50%) translateY(6px) scale(0.95);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 7px;
+      border-radius: 999px;
+      background: var(--glass-surface);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-card), inset 0 1px 0 var(--specular-top);
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s var(--ease-apple), transform 0.24s var(--ease-apple);
+      z-index: 10;
+    }
+
+    .spell-bubble.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    .spell-guess {
+      appearance: none;
+      border: none;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      color: #ffffff;
+      background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
+      transition: transform 0.12s ease, filter 0.14s ease;
+    }
+
+    .spell-guess:hover {
+      filter: brightness(1.08);
+    }
+
+    .spell-guess:active {
+      transform: scale(0.94);
+    }
+
+    .spell-guess.secondary {
+      background: var(--code-bg);
       color: var(--text-primary);
     }
 
-    .spell-error {
-      text-decoration: underline wavy #ef4444;
-      text-underline-offset: 3px;
-      position: relative;
-      cursor: help;
-    }
-
-    .preview-swap {
+    .swap-lens {
       position: absolute;
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      width: 34px;
-      height: 34px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
-      background: var(--glass-pill);
       border: 1px solid var(--border-strong);
+      background: var(--glass-pill);
       box-shadow: var(--shadow-card), inset 0 1px 0 var(--specular-top);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 700;
       display: grid;
       place-items: center;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text-primary);
+      cursor: pointer;
+      transition: transform 0.36s var(--ease-apple), background 0.18s ease, box-shadow 0.2s ease;
+      z-index: 5;
     }
 
-    .engine-badge {
+    .swap-lens:hover {
+      background: var(--glass-card-hover);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12), inset 0 1px 0 var(--specular-top);
+    }
+
+    .swap-lens:active {
+      transform: translate(-50%, -50%) scale(0.92);
+    }
+
+    .mock-badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .engine-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      align-self: flex-start;
-      padding: 3px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--accent-solid);
       background: var(--accent-soft);
       border: 1px solid rgba(0, 122, 255, 0.22);
     }
 
-    .preview-footer {
+    .engine-pill.green {
+      color: var(--green);
+      background: var(--green-soft);
+      border-color: rgba(22, 163, 74, 0.24);
+    }
+
+    .engine-pill.neutral {
+      color: var(--text-secondary);
+      background: var(--glass-pill);
+      border-color: var(--border-hairline);
+    }
+
+    .mock-bottombar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 11px 14px;
+      gap: 12px;
+      padding: 12px 16px;
       border-top: 1px solid var(--border-hairline);
       background: var(--glass-card);
-      font-size: 12px;
-      color: var(--text-secondary);
     }
 
-    .switch-demo {
+    .mock-action-group {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      font-family: "SF Mono", ui-monospace, Menlo, monospace;
-      font-size: 11.5px;
+      gap: 8px;
     }
 
-    .switch-demo .bad {
-      color: var(--orange);
-      background: var(--orange-soft);
-      padding: 2px 7px;
-      border-radius: 6px;
-    }
-
-    .switch-demo .good {
-      color: var(--green);
-      background: var(--green-soft);
-      padding: 2px 7px;
-      border-radius: 6px;
+    .mock-mini-btn {
+      font-size: 12.5px;
       font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--glass-pill);
+      color: var(--text-primary);
+      box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
+    }
+
+    .mock-mini-btn.primary {
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.24);
+      background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
+      box-shadow: 0 5px 14px var(--accent-glow);
+    }
+
+    .switched-flash {
+      display: inline-block;
+      padding: 0 5px;
+      border-radius: 6px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-weight: 600;
+      animation: popFlash 0.45s var(--ease-apple);
+    }
+
+    @keyframes popFlash {
+      0% { transform: scale(1.12); opacity: 0.6; }
+      100% { transform: scale(1); opacity: 1; }
     }
 
     /* =====================================================================
-       Sections & Glass Cards
+       Generous Section Pacing + Glass Cards with Cursor Specular Glow
        ===================================================================== */
     section {
-      padding: 40px 0;
+      padding: 76px 0;
     }
 
     .section-head {
-      margin-bottom: 24px;
+      max-width: 700px;
+      margin-bottom: 36px;
     }
 
     .section-tag {
       display: inline-block;
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.09em;
       color: var(--accent-solid);
-      margin-bottom: 6px;
+      margin-bottom: 10px;
     }
 
     .section-head h2 {
-      font-size: clamp(24px, 3.2vw, 32px);
-      letter-spacing: -0.025em;
-      font-weight: 750;
-      line-height: 1.18;
-      margin-bottom: 8px;
+      font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+      letter-spacing: -0.03em;
+      font-weight: 800;
+      line-height: 1.12;
+      margin-bottom: 12px;
     }
 
     .section-head p {
       color: var(--text-secondary);
-      font-size: 15.5px;
-      max-width: 66ch;
+      font-size: 16.5px;
+      line-height: 1.6;
     }
 
+    /* Glass Card with Dynamic Specular Cursor Shimmer (--mouse-x, --mouse-y) */
     .glass-card {
-      border-radius: 18px;
+      position: relative;
+      border-radius: 22px;
       background: var(--glass-card);
-      backdrop-filter: blur(22px) saturate(150%);
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
       border: 1px solid var(--border-hairline);
       box-shadow: var(--shadow-card), inset 0 1px 0 var(--specular-top);
-      padding: 22px;
-      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+      padding: 28px;
+      overflow: hidden;
+      transition: transform 0.25s var(--ease-apple), border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .glass-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(
+        420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        var(--specular-glow),
+        transparent 62%
+      );
+      opacity: 0;
+      transition: opacity 0.32s ease;
+      pointer-events: none;
+    }
+
+    .glass-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: radial-gradient(
+        260px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        var(--specular-rim),
+        transparent 70%
+      );
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0;
+      transition: opacity 0.32s ease;
+      pointer-events: none;
     }
 
     .glass-card:hover {
       border-color: var(--border-strong);
+      transform: translateY(-2px);
     }
 
-    .features-grid {
+    .glass-card:hover::before,
+    .glass-card:hover::after {
+      opacity: 1;
+    }
+
+    .glass-card > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Asymmetric Apple Bento Grid (12 Columns) */
+    .bento-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 18px;
     }
 
-    .feature-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
+    .bento-7 { grid-column: span 7; }
+    .bento-5 { grid-column: span 5; }
+    .bento-4 { grid-column: span 4; }
+
+    .bento-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
       display: grid;
       place-items: center;
-      font-size: 19px;
-      margin-bottom: 14px;
+      font-size: 20px;
+      margin-bottom: 16px;
       border: 1px solid var(--border-hairline);
+      box-shadow: inset 0 1px 0 var(--specular-top);
     }
 
     .icon-blue { background: var(--accent-soft); color: var(--accent-solid); }
     .icon-purple { background: var(--purple-soft); color: var(--purple); }
     .icon-green { background: var(--green-soft); color: var(--green); }
+    .icon-orange { background: var(--orange-soft); color: var(--orange); }
+    .icon-teal { background: var(--teal-soft); color: var(--teal); }
 
     .glass-card h3 {
-      font-size: 17px;
+      font-size: 19px;
       font-weight: 700;
-      letter-spacing: -0.015em;
-      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
     }
 
     .glass-card p {
-      font-size: 14.5px;
+      font-size: 14.8px;
       color: var(--text-secondary);
-      line-height: 1.58;
+      line-height: 1.6;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .micro-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: var(--glass-pill);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+    }
+
+    .micro-chip .muted {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .micro-chip .ok {
+      color: var(--green);
     }
 
     .feature-list {
       list-style: none;
-      margin-top: 12px;
+      margin-top: 14px;
       display: flex;
       flex-direction: column;
-      gap: 7px;
-      font-size: 13.5px;
+      gap: 8px;
+      font-size: 13.8px;
       color: var(--text-secondary);
     }
 
@@ -729,82 +1107,87 @@
       font-weight: 700;
     }
 
-    /* Vibe Coding & Research Story */
+    /* =====================================================================
+       Vibe Coding & Hands-On Research Story
+       ===================================================================== */
     .story-grid {
       display: grid;
       grid-template-columns: 1.25fr 0.75fr;
-      gap: 16px;
+      gap: 18px;
+      align-items: stretch;
     }
 
-    .story-card p + p {
-      margin-top: 12px;
+    .story-body p + p {
+      margin-top: 14px;
     }
 
     .story-pillars {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
 
-    .pillar {
-      padding: 15px 16px;
-      border-radius: 14px;
-      background: var(--glass-inset);
-      border: 1px solid var(--border-hairline);
+    .pillar-card {
+      padding: 20px 22px;
+      flex: 1;
     }
 
-    .pillar strong {
-      display: block;
-      font-size: 14px;
-      margin-bottom: 3px;
+    .pillar-card h4 {
+      font-size: 15.5px;
+      font-weight: 700;
+      margin-bottom: 5px;
       color: var(--text-primary);
     }
 
-    .pillar span {
-      font-size: 13px;
-      color: var(--text-secondary);
+    .pillar-card p {
+      font-size: 13.8px;
     }
 
-    /* Installation Steps */
+    /* =====================================================================
+       4-Step Installation Timeline
+       ===================================================================== */
     .steps-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
+      gap: 16px;
     }
 
     .step-card {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
+      padding: 24px;
     }
 
     .step-num {
-      width: 28px;
-      height: 28px;
+      width: 32px;
+      height: 32px;
       border-radius: 50%;
       background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
       color: #ffffff;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 700;
       display: grid;
       place-items: center;
-      box-shadow: 0 3px 10px var(--accent-glow);
+      box-shadow: 0 5px 14px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
     }
 
     .step-card h3 {
-      font-size: 15.5px;
+      font-size: 16px;
       margin-bottom: 2px;
     }
 
     .step-card p {
-      font-size: 13.5px;
+      font-size: 14px;
     }
 
-    /* Support & Contact */
+    /* =====================================================================
+       Support & Contacts (1-Click Copy Pills)
+       ===================================================================== */
     .support-grid {
       display: grid;
       grid-template-columns: 1.25fr 0.75fr;
-      gap: 16px;
+      gap: 18px;
       align-items: start;
     }
 
@@ -812,7 +1195,7 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      margin-top: 14px;
+      margin-top: 16px;
     }
 
     .donation-row {
@@ -820,10 +1203,15 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 11px 13px;
-      border-radius: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
       background: var(--glass-pill);
       border: 1px solid var(--border-hairline);
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .donation-row:hover {
+      border-color: var(--border-strong);
     }
 
     .donation-info {
@@ -857,17 +1245,19 @@
       background: var(--glass-card);
       border: 1px solid var(--border-strong);
       border-radius: 999px;
-      padding: 6px 12px;
+      padding: 6px 13px;
       cursor: pointer;
-      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+      box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
+      transition: transform 0.14s var(--ease-apple), background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
     }
 
     .copy-btn:hover {
       background: var(--glass-card-hover);
+      transform: translateY(-1px);
     }
 
     .copy-btn:active {
-      transform: scale(0.95);
+      transform: scale(0.94);
     }
 
     .copy-btn.copied {
@@ -880,15 +1270,15 @@
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
-      margin-top: 16px;
+      margin-top: 18px;
     }
 
     /* Footer */
     .site-footer {
-      padding: 28px 0 46px;
+      padding: 32px 0 54px;
       border-top: 1px solid var(--border-hairline);
-      margin-top: 26px;
-      font-size: 13px;
+      margin-top: 24px;
+      font-size: 13.5px;
       color: var(--text-muted);
     }
 
@@ -897,41 +1287,42 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
     }
 
     .footer-links {
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 18px;
     }
 
     .footer-links a {
       color: var(--text-secondary);
       text-decoration: none;
+      transition: color 0.15s ease;
     }
 
     .footer-links a:hover {
       color: var(--accent-solid);
     }
 
-    /* Toast Notification */
+    /* Toast */
     .toast {
       position: fixed;
-      bottom: 22px;
+      bottom: 24px;
       left: 50%;
       transform: translateX(-50%) translateY(16px);
-      background: rgba(23, 26, 33, 0.92);
+      background: rgba(20, 23, 31, 0.92);
       color: #ffffff;
-      padding: 9px 18px;
+      padding: 10px 20px;
       border-radius: 999px;
       font-size: 13.5px;
       font-weight: 500;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      z-index: 60;
+      transition: opacity 0.22s ease, transform 0.24s var(--ease-apple);
+      z-index: 70;
     }
 
     .toast.visible {
@@ -939,15 +1330,16 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Responsive Breakpoints */
-    @media (max-width: 920px) {
-      .hero-grid,
-      .story-grid,
-      .support-grid {
-        grid-template-columns: 1fr;
+    /* =====================================================================
+       Responsive & Accessibility (prefers-reduced-motion)
+       ===================================================================== */
+    @media (max-width: 960px) {
+      .bento-7, .bento-5, .bento-4 {
+        grid-column: span 12;
       }
 
-      .features-grid {
+      .story-grid,
+      .support-grid {
         grid-template-columns: 1fr;
       }
 
@@ -960,29 +1352,31 @@
       }
     }
 
-    @media (max-width: 560px) {
+    @media (max-width: 640px) {
       .hero {
-        padding-top: 40px;
+        padding: 52px 0 42px;
+      }
+
+      section {
+        padding: 52px 0;
       }
 
       .steps-grid {
         grid-template-columns: 1fr;
       }
 
-      .preview-split {
+      .mock-split {
         grid-template-columns: 1fr;
       }
 
-      .preview-pane.left {
+      .mock-pane.left {
         border-right: none;
         border-bottom: 1px solid var(--border-hairline);
-        padding-right: 18px;
-        padding-bottom: 24px;
+        padding: 18px 18px 28px;
       }
 
-      .preview-pane.right {
-        padding-left: 18px;
-        padding-top: 24px;
+      .mock-pane.right {
+        padding: 28px 18px 18px;
       }
 
       .donation-row {
@@ -1000,6 +1394,31 @@
         align-self: flex-end;
       }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      .orb,
+      .typing-caret,
+      .switched-flash {
+        animation: none !important;
+      }
+
+      .reveal {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+
+      .tilt-wrapper,
+      .glass-card,
+      .btn,
+      .swap-lens {
+        transition: none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1009,7 +1428,7 @@
     <div class="orb orb-3"></div>
   </div>
 
-  <!-- Header -->
+  <!-- Sticky Frosted Glass Top Bar + Scroll Progress Line -->
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand" href="#top">
@@ -1019,7 +1438,7 @@
 
       <nav class="nav-links" aria-label="Навигация по странице">
         <a href="#features">Возможности</a>
-        <a href="#story">Как делалось</a>
+        <a href="#story">Как создавался</a>
         <a href="#install">Установка</a>
         <a href="#support">Поддержка</a>
       </nav>
@@ -1032,27 +1451,28 @@
         <a class="btn btn-primary btn-sm" href="https://github.com/KingKemal/MacRay/releases/latest">Скачать</a>
       </div>
     </div>
+    <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
   </header>
 
   <main id="top">
-    <!-- 1. Hero -->
+    <!-- 1. Hero & Interactive 3D Liquid Glass Showcase -->
     <section class="hero">
-      <div class="container hero-grid">
-        <div>
+      <div class="container">
+        <div class="hero-top reveal" style="--delay: 0ms;">
           <div class="eyebrow">
             <span class="status-dot" aria-hidden="true"></span>
-            <span id="releaseBadge">v2.2.0 · Apple Silicon (arm64) · 100% Open Source</span>
+            <span>MacRay v2.2.0 · Apple Silicon (arm64) · 100% Open Source</span>
           </div>
 
-          <h1>Умная раскладка и переводчик для <span class="hero-accent">macOS</span></h1>
+          <h1>Умная раскладка и переводчик для macOS</h1>
 
           <p class="hero-lead">
-            <strong>MacRay</strong> — это вайбкодинг-утилита для macOS, выросшая из личных экспериментов, исследования системных API и ежедневной практики. Автопереключение раскладки <code>RU ↔ EN</code>, двухколоночный переводчик в строке меню, офлайн-орфография и чистый интерфейс Liquid Glass — без подписок, рекламы и телеметрии.
+            <strong>MacRay</strong> — вайбкодинг-утилита для macOS, выросшая из личных экспериментов, исследования системных API и ежедневной практики. Мгновенное автопереключение <code>RU ↔ EN</code>, двухколоночный переводчик, офлайн-орфография и чистый интерфейс Liquid Glass.
           </p>
 
           <div class="hero-cta">
             <a class="btn btn-primary" href="https://github.com/KingKemal/MacRay/releases/latest">
-              <span>⬇</span>
+              <span aria-hidden="true">⬇</span>
               <span>Скачать MacRay (.dmg)</span>
             </a>
             <a class="btn btn-glass" href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">
@@ -1064,143 +1484,185 @@
           <div class="hero-meta">
             <span>✓ Swift 6 · Нативный AppKit + SwiftUI</span>
             <span>✓ Только «Универсальный доступ»</span>
-            <span>✓ Нулевая телеметрия</span>
+            <span>✓ Без подписок и телеметрии</span>
           </div>
         </div>
 
-        <!-- Visual Liquid Glass Preview -->
-        <div class="preview-shell" aria-label="Превью интерфейса MacRay">
-          <div class="preview-topbar">
-            <div class="pill-track">
-              <span class="pill-item active">Auto · Русский</span>
-              <span class="pill-item">English</span>
+        <!-- Interactive 3D-Tilt Liquid Glass Popover Showcase -->
+        <div class="showcase-stage reveal" style="--delay: 140ms;">
+          <div class="demo-controls">
+            <div class="demo-track" role="tablist" aria-label="Примеры работы MacRay">
+              <button class="demo-tab active" type="button" role="tab" aria-selected="true" data-demo="translate">RU ↔ TH + Орфография</button>
+              <button class="demo-tab" type="button" role="tab" aria-selected="false" data-demo="short">Ye → Ну</button>
+              <button class="demo-tab" type="button" role="tab" aria-selected="false" data-demo="punct">,eltn → будет</button>
             </div>
-            <div class="pill-track">
-              <span class="pill-item active">ไทย</span>
-              <span class="pill-item">Русский</span>
-              <span class="pill-item">English</span>
-            </div>
+            <button id="replayDemoBtn" class="demo-replay-btn" type="button">
+              <span aria-hidden="true">▶</span>
+              <span>Показать в действии</span>
+            </button>
           </div>
 
-          <div class="preview-split">
-            <div class="preview-pane left">
-              <div class="preview-text">
-                Привет! Как дела? Сегодня всё работает <span class="spell-error" title="Офлайн-проверка орфографии NSSpellChecker">комфртно</span> и быстро.
+          <div id="tiltWrapper" class="tilt-wrapper">
+            <div class="popover-mockup" aria-label="Интерактивное превью окна MacRay">
+              <div class="popover-caret" aria-hidden="true"></div>
+              <div class="popover-inner">
+                <div class="mock-topbar">
+                  <div class="mock-pill-track" id="leftLangTrack">
+                    <span class="mock-pill active" id="leftLangActive">Auto · Русский</span>
+                    <span class="mock-pill">English</span>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <div class="mock-pill-track" id="rightLangTrack">
+                      <span class="mock-pill active" id="rightLangActive">ไทย</span>
+                      <span class="mock-pill">Русский</span>
+                      <span class="mock-pill">English</span>
+                    </div>
+                    <div class="mock-cluster" aria-hidden="true">
+                      <span>📌</span>
+                      <span>⚙</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mock-split">
+                  <div class="mock-pane left">
+                    <div id="demoSourceText" class="mock-text"></div>
+                    <div class="mock-badge-row">
+                      <span id="demoLeftBadge" class="engine-pill neutral">⌥T · Орфография macOS</span>
+                    </div>
+                  </div>
+
+                  <button id="demoSwapBtn" class="swap-lens" type="button" title="Поменять языки местами" aria-label="Поменять языки местами">⇄</button>
+
+                  <div class="mock-pane right">
+                    <div id="demoOutputText" class="mock-text output"></div>
+                    <div class="mock-badge-row">
+                      <span id="demoRightBadge" class="engine-pill">✦ Groq · Apple Offline Fallback</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mock-bottombar">
+                  <div class="mock-action-group">
+                    <span class="mock-mini-btn">📋</span>
+                    <span class="mock-mini-btn primary">Перевести</span>
+                  </div>
+                  <div class="mock-action-group">
+                    <span class="mock-mini-btn">Копировать</span>
+                    <span class="mock-mini-btn primary">Вставить</span>
+                  </div>
+                </div>
               </div>
-              <span class="engine-badge" style="color: var(--text-secondary); background: var(--glass-pill); border-color: var(--border-hairline);">
-                ⌥T · Орфография macOS
-              </span>
             </div>
-
-            <div class="preview-swap" aria-hidden="true">⇄</div>
-
-            <div class="preview-pane right">
-              <div class="preview-text">
-                สวัสดี! สบายดีไหม วันนี้ทุกอย่างทำงานได้สะดวกและรวดเร็วมาก
-              </div>
-              <span class="engine-badge">✦ Groq / Apple Offline</span>
-            </div>
-          </div>
-
-          <div class="preview-footer">
-            <span>Автопереключение <code>CGEventTap</code></span>
-            <span class="switch-demo">
-              <span class="bad">Ye</span> → <span class="good">Ну</span>
-              &nbsp;·&nbsp;
-              <span class="bad">ghbdtn</span> → <span class="good">привет</span>
-            </span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 2. Features -->
+    <!-- 2. Apple-Style Bento Grid for Core Features -->
     <section id="features">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <span class="section-tag">Ключевые возможности</span>
-          <h2>Всё нужное для текста — прямо в строке меню</h2>
-          <p>Собрано из задач, с которыми сталкиваешься каждый день при переписке на нескольких языках и работе в коде.</p>
+          <h2>Продумано до мелочей — прямо в строке меню</h2>
+          <p>Каждая функция решает конкретную ежедневную боль при переписке на нескольких языках и работе с кодом на macOS.</p>
         </div>
 
-        <div class="features-grid">
-          <article class="glass-card">
-            <div class="feature-icon icon-blue" aria-hidden="true">⌨️</div>
+        <div class="bento-grid">
+          <!-- Card 1: Span 7 -->
+          <article class="glass-card bento-7 reveal" style="--delay: 0ms;">
+            <div class="bento-icon icon-blue" aria-hidden="true">⌨️</div>
             <h3>Автопереключение раскладки (<code>CGEventTap</code>)</h3>
             <p>
-              Динамический маппинг клавиш через системный <code>UCKeyTranslate</code> без костылей. Набрали слово не в той раскладке — после пробела оно аккуратно исправляется само.
+              Строгая FIFO-очередь событий и системный <code>UCKeyTranslate</code> без костылей. Набрали слово не в той раскладке — после пробела оно мгновенно и точно исправляется, не задевая код и пароли.
+            </p>
+            <div class="chip-row">
+              <span class="micro-chip"><span class="muted">Ye</span> → <span class="ok">Ну</span></span>
+              <span class="micro-chip"><span class="muted">Lf</span> → <span class="ok">Да</span></span>
+              <span class="micro-chip"><span class="muted">,eltn</span> → <span class="ok">будет</span></span>
+              <span class="micro-chip"><span class="muted">ПРивет</span> → <span class="ok">Привет</span></span>
+              <span class="micro-chip"><span class="muted">ok · git · camelCase</span> → не трогает</span>
+            </div>
+          </article>
+
+          <!-- Card 2: Span 5 -->
+          <article class="glass-card bento-5 reveal" style="--delay: 90ms;">
+            <div class="bento-icon icon-purple" aria-hidden="true">🌐</div>
+            <h3>Переводчик: Apple Offline + ИИ</h3>
+            <p>
+              Двухколоночный поповер по <code>⌥T</code> с изменением размера, закреплением поверх чатов и мгновенной вставкой перевода.
             </p>
             <ul class="feature-list">
-              <li>Поддержка коротких русских слов (<code>Ye → Ну</code>, <code>Lf → Да</code>, <code>Yt → Не</code>, <code>Rfr → Как</code>) и букв на пунктуации (<code>,eltn → будет</code>).</li>
-              <li>Защита кода (<code>camelCase</code>, <code>snake_case</code>), URL, коротких английских слов (<code>ok</code>, <code>in</code>, <code>on</code>, <code>no</code>) и автоматический обход полей паролей.</li>
-              <li>Ручное исправление и откат по <code>⌥Space</code>, фикс «залипшего Shift» (<code>ПРивет → Привет</code>), память раскладки по приложениям.</li>
+              <li><strong>Apple Offline</strong> по умолчанию — 100% бесплатно и без интернета.</li>
+              <li>Опционально <strong>Groq</strong>, <strong>OpenRouter</strong>, <strong>Local Ollama</strong> и <strong>Gemini</strong> с проверкой ключа и автоматическим фоллбеком.</li>
             </ul>
           </article>
 
-          <article class="glass-card">
-            <div class="feature-icon icon-purple" aria-hidden="true">🌐</div>
-            <h3>Переводчик + офлайн-орфография</h3>
+          <!-- Card 3: Span 4 -->
+          <article class="glass-card bento-4 reveal" style="--delay: 160ms;">
+            <div class="bento-icon icon-orange" aria-hidden="true">✍️</div>
+            <h3>Офлайн-орфография с подсказками</h3>
             <p>
-              Двухколоночный поповер под иконкой в Menu Bar (<code>⌥T</code>) с изменением размера, закреплением поверх окон и мгновенной вставкой перевода в активный чат.
+              Встроенный <code>NSSpellChecker</code> прямо в поле ввода переводчика подчёркивает опечатки и открывает всплывающее меню с до 5 вариантами замены, «Запомнить» и «Пропустить» по клику.
             </p>
-            <ul class="feature-list">
-              <li><strong>Apple Offline</strong> по умолчанию — 100% бесплатно и локально, без отправки данных в сеть.</li>
-              <li>Опциональные ИИ-провайдеры: <strong>Groq</strong>, <strong>OpenRouter</strong>, <strong>Local Ollama</strong> и <strong>Google Gemini</strong> (ключи хранятся только в macOS Keychain) с проверкой ключа и тихим фоллбеком на Apple Offline.</li>
-              <li>Встроенная проверка орфографии <code>NSSpellChecker</code>: подчёркивает опечатки и показывает всплывающие варианты замены прямо над словом по клику.</li>
-            </ul>
           </article>
 
-          <article class="glass-card">
-            <div class="feature-icon icon-green" aria-hidden="true">✨</div>
-            <h3>Liquid Glass, 1-клик обновления и диагностика</h3>
+          <!-- Card 4: Span 4 -->
+          <article class="glass-card bento-4 reveal" style="--delay: 240ms;">
+            <div class="bento-icon icon-teal" aria-hidden="true">✨</div>
+            <h3>1-клик обновления и подпись</h3>
             <p>
-              Интерфейс на нативном AppKit и SwiftUI с контрастной светлой и сбалансированной тёмной темой, тактильной отдачей Force Touch и прозрачной диагностикой.
+              Ежедневная проверка GitHub Releases, список «Что нового» внутри настроек и обновление в 1 клик. Постоянная подпись сохраняет разрешение «Универсальный доступ» между версиями.
             </p>
-            <ul class="feature-list">
-              <li>Обновление в 1 клик прямо из <em>Настройки → Основные</em> через GitHub Releases с сохранением прав «Универсальный доступ».</li>
-              <li>Уведомления о новых версиях и раскрываемый список «Что нового» внутри приложения.</li>
-              <li>Приватный технический лог (<code>~/Library/Logs/MacRay/macray.log</code>) — никогда не записывает тексты, пароли или API-ключи.</li>
-            </ul>
+          </article>
+
+          <!-- Card 5: Span 4 -->
+          <article class="glass-card bento-4 reveal" style="--delay: 320ms;">
+            <div class="bento-icon icon-green" aria-hidden="true">🔒</div>
+            <h3>Локальная приватность и диагностика</h3>
+            <p>
+              Нулевая телеметрия. Парольные поля обходятся системно, ключи хранятся только в Keychain, а технический лог <code>~/Library/Logs/MacRay/macray.log</code> никогда не пишет вводимый текст.
+            </p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 3. Vibe Coding & Research Story -->
+    <!-- 3. Vibe Coding & Practical Research Story -->
     <section id="story">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <span class="section-tag">Исследование и вайбкодинг</span>
-          <h2>Как это делалось — честно и без прикрас</h2>
-          <p>MacRay не начинался с «идеальной спецификации на 100 страниц». Это живой эксперимент и исследование того, как далеко можно зайти с вайбкодингом в системной разработке под macOS.</p>
+          <h2>Как создавался MacRay — честно и без глянца</h2>
+          <p>MacRay не начинался с «идеального ТЗ на сто страниц». Это практическое исследование того, как через вайбкодинг и живую ежедневную обкатку вырастить надёжную системную утилиту для macOS.</p>
         </div>
 
         <div class="story-grid">
-          <div class="glass-card story-card">
-            <h3>От реальных багов и видеозаписей — к рабочему инструменту</h3>
+          <article class="glass-card story-body reveal" style="--delay: 0ms;">
+            <h3>От видеозаписей реальных багов — к стабильному инструменту</h3>
             <p>
-              Большинство решений в MacRay проверялось не в теории, а в живой ежедневной работе: в мессенджерах, браузере, терминале и заметках. Когда что-то шло не так — «съедалась» буква при автопереключении, подвисал буфер после <code>Backspace</code>, ИИ-провайдер отвечал лишними фразами или светлая тема становилась блёклой на тёмных обоях — проблема записывалась на видео, разбиралась и правилась «на ходу» вместе с ИИ-ассистентами.
+              Почти каждое решение в MacRay проверялось не в теории, а в реальной переписке, браузере, терминале и заметках. Если что-то сбоило — «съедалась» буква при быстром вводе, буфер путался после <code>Backspace</code>, модель отвечала лишним комментарием или светлое стекло становилось тусклым на тёмных обоях — это записывалось на видео, разбиралось и чинилось «на ходу» вместе с ИИ-ассистентами.
             </p>
             <p>
-              Так постепенно появились строгая FIFO-очередь событий <code>CGEventTap</code>, атомарная замена текста внутри собственного <code>NSTextView</code>, защита коротких английских слов и белый список для «ну / да / не», кликабельные подсказки орфографии поверх слова, 1-клик автообновление и переработанная светлая тема Liquid Glass.
+              Из десятков таких живых итераций родились атомарная замена текста внутри собственного <code>NSTextView</code>, белый список 2-буквенных русских слов (<code>Ye → Ну</code>, <code>Lf → Да</code>), защита коротких английских слов, точная валидация орфографии и высококонтрастная светлая тема Liquid Glass.
             </p>
             <p>
-              Проект остаётся открытым: весь исходный код на GitHub можно изучать, форкать, дорабатывать под себя или присылать замечания по багам.
+              Весь исходный код открыт на GitHub: можно смотреть, как всё устроено внутри, предлагать идеи или собирать свои версии.
             </p>
-          </div>
+          </article>
 
           <div class="story-pillars">
-            <div class="pillar">
-              <strong>🔬 Практика вместо догадок</strong>
-              <span>Каждая фича обкатывалась на реальных сценариях ввода, переписки RU/EN/TH и системных ограничениях macOS TCC.</span>
+            <div class="glass-card pillar-card reveal" style="--delay: 90ms;">
+              <h4>🔬 Ежедневная обкатка</h4>
+              <p>Проверка каждого изменения в живой переписке RU / EN / TH и реальных ограничениях macOS TCC.</p>
             </div>
-            <div class="pillar">
-              <strong>⚡ Итерации «на ходу» с ИИ</strong>
-              <span>Быстрые циклы «проверил в деле → нашёл крайний случай → покрыл unit-тестом → выпустил релиз».</span>
+            <div class="glass-card pillar-card reveal" style="--delay: 170ms;">
+              <h4>⚡ Быстрые итерации с ИИ</h4>
+              <p>Короткий цикл: нашёл краевой случай → покрыл unit-тестом → проверил сборку → выпустил релиз.</p>
             </div>
-            <div class="pillar">
-              <strong>🔒 Приватность по умолчанию</strong>
-              <span>Никакой аналитики, скрытых серверов и сбора нажатий клавиш. Всё, что вводится, остаётся только на вашем Mac.</span>
+            <div class="glass-card pillar-card reveal" style="--delay: 250ms;">
+              <h4>🧭 Честный Open Source</h4>
+              <p>Никаких платных подписок, скрытой аналитики и искусственных ограничений.</p>
             </div>
           </div>
         </div>
@@ -1210,35 +1672,35 @@
     <!-- 4. Installation & First Launch -->
     <section id="install">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <span class="section-tag">Установка и первый запуск</span>
-          <h2>Запуск за одну минуту</h2>
-          <p>Требуется Mac на Apple Silicon (<code>M1 / M2 / M3 / M4+</code>) и macOS 26/27+.</p>
+          <h2>Настройка за одну минуту</h2>
+          <p>Для Mac на Apple Silicon (<code>M1 / M2 / M3 / M4+</code>) под управлением macOS 26/27+.</p>
         </div>
 
         <div class="steps-grid">
-          <div class="glass-card step-card">
+          <div class="glass-card step-card reveal" style="--delay: 0ms;">
             <div class="step-num">1</div>
-            <h3>Скачайте <code>MacRay.dmg</code></h3>
-            <p>Загрузите последний релиз со страницы GitHub Releases по кнопке выше.</p>
+            <h3>Скачайте <code>.dmg</code></h3>
+            <p>Загрузите свежий <code>MacRay.dmg</code> с GitHub Releases по кнопке «Скачать».</p>
           </div>
 
-          <div class="glass-card step-card">
+          <div class="glass-card step-card reveal" style="--delay: 90ms;">
             <div class="step-num">2</div>
             <h3>Перенесите в «Программы»</h3>
-            <p>Откройте образ <code>.dmg</code>, перетащите <code>MacRay.app</code> в папку <code>Applications</code> и запустите приложение.</p>
+            <p>Откройте образ, перетащите <code>MacRay.app</code> в папку <code>Applications</code> и запустите его.</p>
           </div>
 
-          <div class="glass-card step-card">
+          <div class="glass-card step-card reveal" style="--delay: 180ms;">
             <div class="step-num">3</div>
-            <h3>Выдайте «Универсальный доступ»</h3>
-            <p><em>Системные настройки → Конфиденциальность и безопасность → Универсальный доступ</em> → включите <code>MacRay</code>. Микрофон и камера не требуются.</p>
+            <h3>Универсальный доступ</h3>
+            <p><em>Системные настройки → Конфиденциальность и безопасность → Универсальный доступ</em> → включите <code>MacRay</code>.</p>
           </div>
 
-          <div class="glass-card step-card">
+          <div class="glass-card step-card reveal" style="--delay: 270ms;">
             <div class="step-num">4</div>
-            <h3>Диагностика при необходимости</h3>
-            <p>Если что-то работает не так, откройте <em>Настройки (⚙) → Основные</em> — там есть кнопки «Открыть лог ошибок» и «Скопировать отчёт».</p>
+            <h3>Лог и обновления</h3>
+            <p>В <em>Настройки (⚙) → Основные</em> доступны обновление в 1 клик, просмотр лога и копирование отчёта.</p>
           </div>
         </div>
       </div>
@@ -1247,16 +1709,16 @@
     <!-- 5. Support & Contacts -->
     <section id="support">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <span class="section-tag">Поддержка и контакты</span>
           <h2>Обратная связь и благодарность автору</h2>
-          <p>MacRay — 100% бесплатный проект с открытым исходным кодом. Если утилита экономит вам время каждый день, вы можете поддержать разработку или просто написать идею на почту.</p>
+          <p>MacRay полностью бесплатен. Если утилита помогает вам каждый день, можно поддержать дальнейшие эксперименты или написать отзыв на почту.</p>
         </div>
 
         <div class="support-grid">
-          <div class="glass-card">
+          <div class="glass-card reveal" style="--delay: 0ms;">
             <h3>Реквизиты поддержки</h3>
-            <p>Автор: <strong>ELNUR KULIEV (KingKemal)</strong>. Нажмите «Копировать» рядом с удобным способом.</p>
+            <p>Разработчик: <strong>ELNUR KULIEV (KingKemal)</strong>. Копирование реквизитов — в один клик.</p>
 
             <div class="donation-list">
               <div class="donation-row">
@@ -1301,9 +1763,9 @@
             </div>
           </div>
 
-          <div class="glass-card">
-            <h3>Связаться с разработчиком</h3>
-            <p>Нашли баг, есть идея по раскладкам, языкам или интерфейсу? Пишите напрямую на почту или открывайте Issue на GitHub.</p>
+          <div class="glass-card reveal" style="--delay: 110ms;">
+            <h3>Написать автору</h3>
+            <p>Заметили баг, есть идея по языкам, шорткатам или интерфейсу? Пишите на почту или создавайте Issue в репозитории.</p>
 
             <div class="donation-list">
               <div class="donation-row">
@@ -1340,47 +1802,349 @@
 
   <script>
     (function () {
+      var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // -------------------------------------------------------------------
+      // 1. Light / Dark Theme Toggle (Auto + Persisted in localStorage)
+      // -------------------------------------------------------------------
       var root = document.documentElement;
       var toggleBtn = document.getElementById('themeToggle');
       var themeIcon = document.getElementById('themeIcon');
       var themeLabel = document.getElementById('themeLabel');
-      var mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      var darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
 
       function effectiveTheme() {
         var explicit = root.getAttribute('data-theme');
-        if (explicit === 'light' || explicit === 'dark') {
-          return explicit;
-        }
-        return mediaQuery.matches ? 'dark' : 'light';
+        if (explicit === 'light' || explicit === 'dark') return explicit;
+        return darkMedia.matches ? 'dark' : 'light';
       }
 
-      function renderThemeButton() {
+      function renderThemeToggle() {
         var isDark = effectiveTheme() === 'dark';
         themeIcon.textContent = isDark ? '☀️' : '🌙';
         themeLabel.textContent = isDark ? 'Светлая' : 'Тёмная';
       }
 
-      renderThemeButton();
-
+      renderThemeToggle();
       toggleBtn.addEventListener('click', function () {
         var next = effectiveTheme() === 'dark' ? 'light' : 'dark';
         root.setAttribute('data-theme', next);
-        try {
-          localStorage.setItem('macray-theme', next);
-        } catch (e) {}
-        renderThemeButton();
+        try { localStorage.setItem('macray-theme', next); } catch (e) {}
+        renderThemeToggle();
       });
-
-      if (typeof mediaQuery.addEventListener === 'function') {
-        mediaQuery.addEventListener('change', renderThemeButton);
+      if (typeof darkMedia.addEventListener === 'function') {
+        darkMedia.addEventListener('change', renderThemeToggle);
       }
 
-      // Copy-to-clipboard buttons with toast notification
+      // -------------------------------------------------------------------
+      // 2. Top Hairline Scroll Progress Bar
+      // -------------------------------------------------------------------
+      var progressEl = document.getElementById('scrollProgress');
+      function updateScrollProgress() {
+        var docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        var pct = docHeight > 0 ? Math.min(100, Math.max(0, (window.scrollY / docHeight) * 100)) : 0;
+        progressEl.style.width = pct.toFixed(2) + '%';
+      }
+      window.addEventListener('scroll', updateScrollProgress, { passive: true });
+      window.addEventListener('resize', updateScrollProgress, { passive: true });
+      updateScrollProgress();
+
+      // -------------------------------------------------------------------
+      // 3. Smooth Scroll-Reveal Cascade (IntersectionObserver)
+      // -------------------------------------------------------------------
+      var revealEls = document.querySelectorAll('.reveal');
+      if (reducedMotion || typeof IntersectionObserver === 'undefined') {
+        for (var r = 0; r < revealEls.length; r++) {
+          revealEls[r].classList.add('is-visible');
+        }
+      } else {
+        var observer = new IntersectionObserver(function (entries) {
+          for (var i = 0; i < entries.length; i++) {
+            if (entries[i].isIntersecting) {
+              entries[i].target.classList.add('is-visible');
+              observer.unobserve(entries[i].target);
+            }
+          }
+        }, { threshold: 0.12, rootMargin: '0px 0px -36px 0px' });
+        for (var k = 0; k < revealEls.length; k++) {
+          observer.observe(revealEls[k]);
+        }
+      }
+
+      // -------------------------------------------------------------------
+      // 4. Cursor-Following Specular Glow on Liquid Glass Cards
+      // -------------------------------------------------------------------
+      if (!reducedMotion) {
+        var cards = document.querySelectorAll('.glass-card');
+        for (var c = 0; c < cards.length; c++) {
+          (function (card) {
+            card.addEventListener('pointermove', function (e) {
+              var rect = card.getBoundingClientRect();
+              card.style.setProperty('--mouse-x', (e.clientX - rect.left) + 'px');
+              card.style.setProperty('--mouse-y', (e.clientY - rect.top) + 'px');
+            });
+          })(cards[c]);
+        }
+      }
+
+      // -------------------------------------------------------------------
+      // 5. Subtle 3D Pointer Tilt on Hero Liquid Glass Popover
+      // -------------------------------------------------------------------
+      var tiltWrapper = document.getElementById('tiltWrapper');
+      if (!reducedMotion && tiltWrapper && window.matchMedia('(hover: hover)').matches) {
+        tiltWrapper.addEventListener('pointermove', function (e) {
+          var rect = tiltWrapper.getBoundingClientRect();
+          var x = (e.clientX - rect.left) / rect.width - 0.5;
+          var y = (e.clientY - rect.top) / rect.height - 0.5;
+          var rotX = (-y * 7).toFixed(2);
+          var rotY = (x * 8).toFixed(2);
+          tiltWrapper.style.transform = 'rotateX(' + rotX + 'deg) rotateY(' + rotY + 'deg)';
+        });
+        tiltWrapper.addEventListener('pointerleave', function () {
+          tiltWrapper.style.transform = 'rotateX(0deg) rotateY(0deg)';
+        });
+      }
+
+      // -------------------------------------------------------------------
+      // 6. Interactive Hero Live Demo (Typing + Spellcheck Bubble + Swap)
+      // -------------------------------------------------------------------
+      var demoSourceEl = document.getElementById('demoSourceText');
+      var demoOutputEl = document.getElementById('demoOutputText');
+      var leftLangEl = document.getElementById('leftLangActive');
+      var rightLangEl = document.getElementById('rightLangActive');
+      var leftBadgeEl = document.getElementById('demoLeftBadge');
+      var rightBadgeEl = document.getElementById('demoRightBadge');
+      var swapBtn = document.getElementById('demoSwapBtn');
+      var replayBtn = document.getElementById('replayDemoBtn');
+      var demoTabs = document.querySelectorAll('.demo-tab');
+
+      var activeDemoKey = 'translate';
+      var isSwapped = false;
+      var swapDegrees = 0;
+      var demoRunToken = 0;
+
+      function clearEl(el) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+      }
+
+      function setActiveTabUI(key) {
+        for (var i = 0; i < demoTabs.length; i++) {
+          var match = demoTabs[i].getAttribute('data-demo') === key;
+          demoTabs[i].classList.toggle('active', match);
+          demoTabs[i].setAttribute('aria-selected', match ? 'true' : 'false');
+        }
+      }
+
+      function renderTranslateStatic(fixedSpell) {
+        clearEl(demoSourceEl);
+        clearEl(demoOutputEl);
+        rightBadgeEl.className = 'engine-pill';
+
+        if (!isSwapped) {
+          leftLangEl.textContent = 'Auto · Русский';
+          rightLangEl.textContent = 'ไทย';
+          leftBadgeEl.textContent = '⌥T · Орфография macOS';
+          rightBadgeEl.textContent = '✦ Groq · Apple Offline Fallback';
+
+          if (fixedSpell) {
+            demoSourceEl.textContent = 'Привет! Сегодня всё работает ';
+            var okSpan = document.createElement('span');
+            okSpan.className = 'switched-flash';
+            okSpan.textContent = 'комфортно';
+            demoSourceEl.appendChild(okSpan);
+            demoSourceEl.appendChild(document.createTextNode(' и быстро.'));
+            demoOutputEl.textContent = 'สวัสดี! วันนี้ทุกอย่างทำงานได้อย่างสะดวกสบายและรวดเร็วมาก';
+          } else {
+            demoSourceEl.appendChild(document.createTextNode('Привет! Сегодня всё работает '));
+            var spellSpan = document.createElement('span');
+            spellSpan.className = 'spell-word';
+            spellSpan.textContent = 'комфртно';
+
+            var bubble = document.createElement('span');
+            bubble.className = 'spell-bubble visible';
+
+            var g1 = document.createElement('button');
+            g1.type = 'button';
+            g1.className = 'spell-guess';
+            g1.textContent = 'комфортно';
+            g1.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              renderTranslateStatic(true);
+            });
+
+            var g2 = document.createElement('button');
+            g2.type = 'button';
+            g2.className = 'spell-guess secondary';
+            g2.textContent = 'комфорта';
+            g2.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              renderTranslateStatic(true);
+            });
+
+            bubble.appendChild(g1);
+            bubble.appendChild(g2);
+            spellSpan.appendChild(bubble);
+            spellSpan.addEventListener('click', function () {
+              bubble.classList.toggle('visible');
+            });
+
+            demoSourceEl.appendChild(spellSpan);
+            demoSourceEl.appendChild(document.createTextNode(' и быстро.'));
+            demoOutputEl.textContent = 'สวัสดี! วันนี้ทุกอย่างทำงานได้สะดวกและรวดเร็วมาก';
+          }
+        } else {
+          leftLangEl.textContent = 'ไทย';
+          rightLangEl.textContent = 'Русский';
+          leftBadgeEl.textContent = '⇄ Направление переключено';
+          rightBadgeEl.textContent = '✦ Groq · Разговорный стиль';
+          demoSourceEl.textContent = 'สวัสดี! วันนี้ทุกอย่างทำงานได้อย่างสะดวกสบายและรวดเร็วมาก';
+          demoOutputEl.textContent = 'Привет! Сегодня всё работает комфортно и очень быстро.';
+        }
+      }
+
+      function runAutoSwitchDemo(typed, converted, sentenceRest, translatedOut, token) {
+        clearEl(demoSourceEl);
+        clearEl(demoOutputEl);
+        leftLangEl.textContent = 'EN → RU (CGEventTap)';
+        rightLangEl.textContent = 'ไทย';
+        leftBadgeEl.textContent = '⚡ Автопереключение после пробела';
+        rightBadgeEl.className = 'engine-pill green';
+        rightBadgeEl.textContent = '✓ Исправлено без задержки';
+
+        if (reducedMotion) {
+          var badge = document.createElement('span');
+          badge.className = 'switched-flash';
+          badge.textContent = converted;
+          demoSourceEl.appendChild(badge);
+          demoSourceEl.appendChild(document.createTextNode(sentenceRest));
+          demoOutputEl.textContent = translatedOut;
+          return;
+        }
+
+        var idx = 0;
+        var caret = document.createElement('span');
+        caret.className = 'typing-caret';
+        demoOutputEl.textContent = 'Набираем в английской раскладке…';
+
+        function stepWrong() {
+          if (token !== demoRunToken) return;
+          if (idx <= typed.length) {
+            clearEl(demoSourceEl);
+            demoSourceEl.appendChild(document.createTextNode(typed.slice(0, idx)));
+            demoSourceEl.appendChild(caret);
+            idx++;
+            setTimeout(stepWrong, 95);
+          } else {
+            setTimeout(function () {
+              if (token !== demoRunToken) return;
+              clearEl(demoSourceEl);
+              var fixed = document.createElement('span');
+              fixed.className = 'switched-flash';
+              fixed.textContent = converted;
+              demoSourceEl.appendChild(fixed);
+              var restIdx = 0;
+              function stepRest() {
+                if (token !== demoRunToken) return;
+                if (restIdx <= sentenceRest.length) {
+                  clearEl(demoSourceEl);
+                  demoSourceEl.appendChild(fixed);
+                  demoSourceEl.appendChild(document.createTextNode(sentenceRest.slice(0, restIdx)));
+                  demoSourceEl.appendChild(caret);
+                  restIdx++;
+                  setTimeout(stepRest, 38);
+                } else {
+                  if (caret.parentNode) caret.parentNode.removeChild(caret);
+                  demoOutputEl.textContent = translatedOut;
+                }
+              }
+              stepRest();
+            }, 340);
+          }
+        }
+        stepWrong();
+      }
+
+      function playDemo(key) {
+        demoRunToken++;
+        var token = demoRunToken;
+        activeDemoKey = key;
+        setActiveTabUI(key);
+
+        if (key === 'translate') {
+          isSwapped = false;
+          if (reducedMotion) {
+            renderTranslateStatic(false);
+            return;
+          }
+          clearEl(demoSourceEl);
+          clearEl(demoOutputEl);
+          leftLangEl.textContent = 'Auto · Русский';
+          rightLangEl.textContent = 'ไทย';
+          leftBadgeEl.textContent = '⌥T · Орфография macOS';
+          rightBadgeEl.className = 'engine-pill';
+          rightBadgeEl.textContent = '✦ Groq · Apple Offline Fallback';
+
+          var phrase = 'Привет! Сегодня всё работает комфртно и быстро.';
+          var i = 0;
+          var caret = document.createElement('span');
+          caret.className = 'typing-caret';
+          demoOutputEl.textContent = 'Переводим…';
+
+          function typeTick() {
+            if (token !== demoRunToken) return;
+            if (i <= phrase.length) {
+              clearEl(demoSourceEl);
+              demoSourceEl.appendChild(document.createTextNode(phrase.slice(0, i)));
+              demoSourceEl.appendChild(caret);
+              i++;
+              setTimeout(typeTick, 24);
+            } else {
+              renderTranslateStatic(false);
+            }
+          }
+          typeTick();
+        } else if (key === 'short') {
+          runAutoSwitchDemo('Ye ', 'Ну', ' как тебе обновлённый MacRay?', 'เป็นไงบ้าง MacRay เวอร์ชันใหม่?', token);
+        } else if (key === 'punct') {
+          runAutoSwitchDemo(',eltn ', 'будет', ' работать быстро и плавно!', 'จะทำงานได้อย่างรวดเร็วและลื่นไหล!', token);
+        }
+      }
+
+      for (var t = 0; t < demoTabs.length; t++) {
+        demoTabs[t].addEventListener('click', function () {
+          playDemo(this.getAttribute('data-demo'));
+        });
+      }
+
+      replayBtn.addEventListener('click', function () {
+        playDemo(activeDemoKey);
+      });
+
+      swapBtn.addEventListener('click', function () {
+        swapDegrees += 180;
+        swapBtn.style.transform = 'translate(-50%, -50%) rotate(' + swapDegrees + 'deg)';
+        if (activeDemoKey !== 'translate') {
+          activeDemoKey = 'translate';
+          setActiveTabUI('translate');
+          isSwapped = true;
+        } else {
+          isSwapped = !isSwapped;
+        }
+        demoRunToken++;
+        renderTranslateStatic(true);
+      });
+
+      // Render crisp initial state immediately on load
+      renderTranslateStatic(false);
+
+      // -------------------------------------------------------------------
+      // 7. 1-Click Copy Pills & Toast Feedback
+      // -------------------------------------------------------------------
       var toast = document.getElementById('toast');
       var toastTimer = null;
 
-      function showToast(message) {
-        toast.textContent = message;
+      function showToast(msg) {
+        toast.textContent = msg;
         toast.classList.add('visible');
         if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(function () {
@@ -1388,24 +2152,24 @@
         }, 1800);
       }
 
-      function copyText(value, button) {
-        function markCopied() {
-          var original = button.textContent;
+      function copyValue(value, button) {
+        function done() {
+          var prev = button.textContent;
           button.textContent = 'Скопировано ✓';
           button.classList.add('copied');
           showToast('Скопировано в буфер обмена');
           setTimeout(function () {
-            button.textContent = original;
+            button.textContent = prev;
             button.classList.remove('copied');
           }, 1600);
         }
 
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(value).then(markCopied).catch(function () {
-            fallbackCopy(value, markCopied);
+          navigator.clipboard.writeText(value).then(done).catch(function () {
+            fallbackCopy(value, done);
           });
         } else {
-          fallbackCopy(value, markCopied);
+          fallbackCopy(value, done);
         }
       }
 
@@ -1425,9 +2189,9 @@
       }
 
       var copyButtons = document.querySelectorAll('[data-copy]');
-      for (var i = 0; i < copyButtons.length; i++) {
-        copyButtons[i].addEventListener('click', function () {
-          copyText(this.getAttribute('data-copy'), this);
+      for (var b = 0; b < copyButtons.length; b++) {
+        copyButtons[b].addEventListener('click', function () {
+          copyValue(this.getAttribute('data-copy'), this);
         });
       }
     })();
