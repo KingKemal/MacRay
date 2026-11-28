@@ -17,14 +17,36 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate {
     private weak var appState: MacRayAppState?
     private var currentContentSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
     private var isClosingWithAnimation: Bool = false
+    private var themeObserver: NSObjectProtocol?
 
     private override init() {
         self.popover = NSPopover()
         super.init()
+        popover.appearance = nil // Dynamically follow macOS Light/Dark mode & wallpaper appearance
         popover.animates = true
         popover.behavior = .transient
         popover.contentSize = Self.defaultTranslatorSize
         popover.delegate = self
+
+        themeObserver = DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.refreshPopoverAppearanceImmediately()
+            }
+        }
+    }
+
+    private func refreshPopoverAppearanceImmediately() {
+        popover.appearance = nil
+        guard let view = popover.contentViewController?.view else { return }
+        view.appearance = nil
+        view.needsLayout = true
+        view.needsDisplay = true
+        view.layoutSubtreeIfNeeded()
+        view.window?.invalidateShadow()
     }
 
     public var isShown: Bool {

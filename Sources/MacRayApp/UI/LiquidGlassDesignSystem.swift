@@ -3,6 +3,17 @@ import SwiftUI
 
 // MARK: - 1. True Translucent macOS Liquid Glass Window Backing (NSVisualEffectView)
 
+/// Custom `NSVisualEffectView` subclass that immediately redraws and refreshes vibrancy
+/// whenever macOS switches Light/Dark mode or changes wallpaper appearance.
+final class DynamicLiquidGlassEffectView: NSVisualEffectView {
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsLayout = true
+        needsDisplay = true
+        layer?.setNeedsDisplay()
+    }
+}
+
 /// Genuine AppKit translucent vibrancy backing (`NSVisualEffectView`) so wallpaper and windows
 /// beneath MacRay subtly refract through the popover in both Light and Dark modes.
 public struct LiquidGlassVisualEffectBackground: NSViewRepresentable {
@@ -18,7 +29,8 @@ public struct LiquidGlassVisualEffectBackground: NSViewRepresentable {
     }
 
     public func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
+        let view = DynamicLiquidGlassEffectView()
+        view.appearance = nil // Dynamically inherit system Light / Dark appearance
         view.material = material
         view.blendingMode = blendingMode
         view.state = .active
@@ -27,6 +39,7 @@ public struct LiquidGlassVisualEffectBackground: NSViewRepresentable {
     }
 
     public func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        nsView.appearance = nil
         if nsView.material != material {
             nsView.material = material
         }
@@ -34,6 +47,7 @@ public struct LiquidGlassVisualEffectBackground: NSViewRepresentable {
             nsView.blendingMode = blendingMode
         }
         nsView.state = .active
+        nsView.needsDisplay = true
     }
 }
 
@@ -646,29 +660,57 @@ private struct AppleSwapLensButtonBody: View {
     var body: some View {
         let pressed = configuration.isPressed
         let hovered = isHovered && !pressed
-        let blue = AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
 
         configuration.label
-            .foregroundStyle(hovered ? blue : Color.primary.opacity(colorScheme == .dark ? 0.88 : 0.74))
+            .foregroundStyle(
+                hovered
+                    ? Color.primary.opacity(colorScheme == .dark ? 0.98 : 0.92)
+                    : Color.primary.opacity(colorScheme == .dark ? 0.84 : 0.70)
+            )
             .frame(width: diameter, height: diameter, alignment: .center)
             .background {
-                AppleFrostedGlassSurface(
-                    shape: Circle(),
-                    tint: hovered ? blue : nil,
-                    isHovered: hovered,
-                    isPressed: pressed,
-                    rimWidth: 0.75
-                )
+                ZStack {
+                    AppleFrostedGlassSurface(
+                        shape: Circle(),
+                        tint: nil,
+                        isHovered: hovered,
+                        isPressed: pressed,
+                        rimWidth: 0.75
+                    )
+                    // Soft diffused optical highlight on hover (never a harsh solid blue ring)
+                    if hovered {
+                        Circle()
+                            .fill(
+                                RadialGradient(
+                                    colors: [
+                                        Color.white.opacity(colorScheme == .dark ? 0.14 : 0.42),
+                                        Color.clear,
+                                    ],
+                                    center: .topLeading,
+                                    startRadius: 2,
+                                    endRadius: diameter * 0.72
+                                )
+                            )
+                    } else if pressed {
+                        Circle()
+                            .fill(
+                                colorScheme == .dark
+                                    ? Color.white.opacity(0.06)
+                                    : Color.black.opacity(0.04)
+                            )
+                    }
+                }
             }
             .shadow(
                 color: AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme),
-                radius: pressed ? 2 : (hovered ? 10 : 8),
+                radius: pressed ? 2 : (hovered ? 9.5 : 8),
                 x: 0,
-                y: pressed ? 1 : 3
+                y: pressed ? 1 : (hovered ? 3.5 : 3)
             )
-            .scaleEffect(pressed ? 0.94 : (hovered ? 1.03 : 1.0))
+            .scaleEffect(pressed ? 0.95 : (hovered ? 1.02 : 1.0))
             .contentShape(Circle())
-            .animation(.spring(response: 0.22, dampingFraction: 0.68), value: pressed)
+            .focusEffectDisabled()
+            .animation(.spring(response: 0.22, dampingFraction: 0.70), value: pressed)
             .animation(.easeOut(duration: 0.14), value: hovered)
             .onHover { isHovered = $0 }
     }

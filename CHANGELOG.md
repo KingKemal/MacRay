@@ -2,6 +2,19 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.0.1] — 2026-11-28
+
+### Fixed
+- **Softened Centered Swap Button (`⇄`) Liquid Glass Styling (`LiquidGlassDesignSystem.swift`)**:
+  - Removed the harsh solid blue ring/tint on hover and disabled default macOS focus ring (`.focusEffectDisabled()`).
+  - Replaced with pure Apple Liquid Glass (`0.75pt` diagonal white specular rim), soft diffused optical highlight on hover, gentle `0.95` press-down response, spring `180°` rotation, and Force Touch haptic tick.
+- **Eliminated Stale / False Spellcheck Suggestion Bubbles (`TranslatorSpellHelper.swift`, `SpellCheckingTextView.swift`)**:
+  - Immediately dismisses the suggestion popover on `shouldChangeTextIn`, `textDidChange`, non-empty selection change, `Esc`, outside click, focus loss, and popover close.
+  - Always expands to complete full-word boundaries and validates the full word token against `NSSpellChecker` — valid completed words (e.g., `комфортно`, `comfortable`) never display stale prefix suggestions (such as `комар`).
+- **Instant macOS Light / Dark Mode & Wallpaper Appearance Sync (`LiquidGlassDesignSystem.swift`, `SpellCheckingTextView.swift`, `FloatingOverlays.swift`)**:
+  - Added `viewDidChangeEffectiveAppearance()` overrides on both `DynamicLiquidGlassEffectView` (`NSVisualEffectView`) and `MacRayTranslatorNSTextView` (`NSTextView`) to refresh dynamic `.labelColor` / `.controlAccentColor` / `.clear` text & vibrancy immediately.
+  - Kept `popover.appearance = nil` and added `AppleInterfaceThemeChangedNotification` refresh so Liquid Glass surfaces update instantaneously on macOS Light/Dark switches.
+
 ## [2.0.0] — 2026-11-28
 
 ### Changed

@@ -29,6 +29,7 @@ struct SpellCheckingTextView: NSViewRepresentable {
 
         let textView = MacRayTranslatorNSTextView()
         textView.delegate = context.coordinator
+        textView.appearance = nil
         textView.drawsBackground = false
         textView.backgroundColor = .clear
         textView.isRichText = false
@@ -45,18 +46,7 @@ struct SpellCheckingTextView: NSViewRepresentable {
         textView.textContainer?.containerSize = NSSize(width: 260, height: CGFloat.greatestFiniteMagnitude)
         textView.textContainerInset = NSSize(width: 14, height: 14)
 
-        let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.lineSpacing = 4
-        let font = NSFont.systemFont(ofSize: 15.5, weight: .regular)
-        textView.font = font
-        textView.textColor = .labelColor
-        textView.insertionPointColor = .controlAccentColor
-        textView.typingAttributes = [
-            .font: font,
-            .foregroundColor: NSColor.labelColor,
-            .paragraphStyle: paragraphStyle,
-        ]
-        textView.defaultParagraphStyle = paragraphStyle
+        textView.applyDynamicAppearanceColors()
 
         // Keep translation text clean from smart quotes/dashes while enabling native spellchecking
         textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -101,6 +91,7 @@ struct SpellCheckingTextView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? MacRayTranslatorNSTextView else { return }
         MacRayTranslatorNSTextView.registerActive(textView)
 
+        textView.applyDynamicAppearanceColors()
         applySpellConfiguration(to: textView)
 
         if textView.string != text {
@@ -197,11 +188,29 @@ struct SpellCheckingTextView: NSViewRepresentable {
             observers.removeAll()
         }
 
-        func textDidChange(_ notification: Notification) {
-            guard !isProgrammaticUpdate, let textView else { return }
+        func textView(
+            _ textView: NSTextView,
+            shouldChangeTextIn affectedCharRange: NSRange,
+            replacementString: String?
+        ) -> Bool {
+            // Immediately dismiss any open suggestion bubble the instant editing begins
             dismissSuggestions()
+            return true
+        }
+
+        func textDidChange(_ notification: Notification) {
+            dismissSuggestions()
+            guard !isProgrammaticUpdate, let textView else { return }
             if parent.text != textView.string {
                 parent.text = textView.string
+            }
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard bubbleController.isVisible, let textView else { return }
+            let sel = textView.selectedRange()
+            if sel.length > 0 {
+                dismissSuggestions()
             }
         }
 
@@ -366,6 +375,36 @@ final class MacRayTranslatorNSTextView: NSTextView {
     var onTypingWillBegin: (() -> Void)?
     var onLeftClickAtIndex: ((Int, Int, NSRange?) -> Void)?
     var onTextMutatedExternally: ((String) -> Void)?
+
+    /// Immediately refreshes dynamic system colors on macOS Light/Dark theme changes
+    /// (never leaves stale resolved CGColor/NSColor text attributes behind).
+    func applyDynamicAppearanceColors() {
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.lineSpacing = 4
+        let font = NSFont.systemFont(ofSize: 15.5, weight: .regular)
+
+        drawsBackground = false
+        backgroundColor = .clear
+        self.font = font
+        textColor = .labelColor
+        insertionPointColor = .controlAccentColor
+        defaultParagraphStyle = paragraphStyle
+        typingAttributes = [
+            .font: font,
+            .foregroundColor: NSColor.labelColor,
+            .paragraphStyle: paragraphStyle,
+        ]
+        if let storage = textStorage, storage.length > 0 {
+            let fullRange = NSRange(location: 0, length: storage.length)
+            storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: fullRange)
+        }
+        needsDisplay = true
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyDynamicAppearanceColors()
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)

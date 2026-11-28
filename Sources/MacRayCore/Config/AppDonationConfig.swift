@@ -25,7 +25,7 @@ public struct AppDonationConfig: Sendable {
     public static let btcAddress: String = "bc1qjed0gzh7ajs7mvhxxtsuns9rz099mq48jzrzfa"
 
     public static let feedbackEmail: String = "kulievelnur1986@gmail.com"
-    public static let feedbackSubject: String = "MacRay v2.0.0 — отзыв или ошибка"
+    public static let feedbackSubject: String = "MacRay v2.0.1 — отзыв или ошибка"
 
     public static var cryptoAddresses: [CryptoDonationAddress] {
         [

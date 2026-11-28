@@ -452,16 +452,16 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v2.0.0, 2.1, 2.10, and v1.5.0 accurately")
+    @Test("SemanticVersion compares v2.0.1, 2.1, 2.10, and v2.0.0 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "2.0.0")
-        #expect(AppUpdateConfig.currentBuild == "18")
-        #expect(SemanticVersion("1.5.0") < SemanticVersion("2.0.0"))
-        #expect(SemanticVersion("2.0.0") < SemanticVersion("2.1"))
-        #expect(SemanticVersion("2.0.0") < SemanticVersion("2.10"))
+        #expect(AppUpdateConfig.currentVersion == "2.0.1")
+        #expect(AppUpdateConfig.currentBuild == "19")
+        #expect(SemanticVersion("2.0.0") < SemanticVersion("2.0.1"))
+        #expect(SemanticVersion("2.0.1") < SemanticVersion("2.1"))
+        #expect(SemanticVersion("2.0.1") < SemanticVersion("2.10"))
         #expect(SemanticVersion("v2.0") == SemanticVersion("2.0.0"))
         #expect(!(SemanticVersion("2.0") < SemanticVersion("v2.0.0")))
-        #expect(SemanticVersion("1.4.1") < SemanticVersion("1.5.0"))
+        #expect(SemanticVersion("1.5.0") < SemanticVersion("2.0.0"))
     }
 
     @Test("Auto-flip flips locked source when target language pasted, history rejects identical entries, and buffer resets cleanly after slash punctuation")
@@ -529,6 +529,23 @@ struct UpdateDonationLocalizationTests {
             #expect(ruMatch.word == "Приввет")
             #expect(!ruMatch.guesses.isEmpty)
         }
+
+        // 5. Full-word validation rejects stale partial-prefix underlines (e.g. valid completed `комфортно` / `comfortable`)
+        let validRuSentence = "Мне здесь очень комфортно"
+        let ruValidOffset = (validRuSentence as NSString).range(of: "комфортно").location + 3
+        let staleRuPrefix = NSRange(location: (validRuSentence as NSString).range(of: "комфортно").location, length: 4)
+        #expect(TranslatorSpellHelper.inspectMisspelledWord(at: ruValidOffset, in: validRuSentence, spellDocumentTag: tag, forcedRange: staleRuPrefix) == nil)
+
+        let validEnSentence = "Everything feels very comfortable today"
+        let enValidOffset = (validEnSentence as NSString).range(of: "comfortable").location + 3
+        let staleEnPrefix = NSRange(location: (validEnSentence as NSString).range(of: "comfortable").location, length: 4)
+        #expect(TranslatorSpellHelper.inspectMisspelledWord(at: enValidOffset, in: validEnSentence, spellDocumentTag: tag, forcedRange: staleEnPrefix) == nil)
+
+        let badEnSentence = "Everything feels comfrtable today"
+        let enBadOffset = (badEnSentence as NSString).range(of: "comfrtable").location + 3
+        let badEnMatch = TranslatorSpellHelper.inspectMisspelledWord(at: enBadOffset, in: badEnSentence, spellDocumentTag: tag, maxSuggestions: 5)
+        #expect(badEnMatch != nil)
+        #expect(badEnMatch?.guesses.isEmpty == false)
     }
 
     @Test("Language swap promotes active pill cleanly, history merges progressive keystrokes, and haptic setting persists")

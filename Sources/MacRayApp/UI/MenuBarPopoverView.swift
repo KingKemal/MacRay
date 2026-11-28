@@ -805,6 +805,7 @@ private struct CircularSwapButton: View {
                 .rotationEffect(.degrees(rotation))
         }
         .buttonStyle(TactileCircularDiscButtonStyle(diameter: 36))
+        .focusEffectDisabled()
     }
 }
 
