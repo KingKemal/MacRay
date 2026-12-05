@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Privacy Policy — MacRay (macOS &amp; iOS)</title>
-  <meta name="description" content="Политика конфиденциальности (Privacy Policy) для приложений MacRay (macOS) и MacRay Mobile (iOS): нулевая телеметрия, локальное хранение API-ключей в Apple Keychain, офлайн-перевод на устройстве.">
+  <meta name="description" content="Политика конфиденциальности (Privacy Policy) MacRay и MacRay Mobile: нулевая аналитика и реклама, локальное хранение API-ключей в Apple Keychain, офлайн-перевод на устройстве.">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23007AFF'/%3E%3Cstop offset='100%25' stop-color='%230052CC'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 44V20h6.4l9.6 14.5L41.6 20H48v24h-5.8V29.4L33.6 42h-3.2l-8.6-12.6V44H16z' fill='%23fff'/%3E%3C/svg%3E">
   <script>
@@ -312,60 +312,60 @@
       <article id="langRu" class="doc-card lang-block">
         <span class="doc-meta">MacRay (macOS) &amp; MacRay Mobile (iOS)</span>
         <h1>Политика конфиденциальности (Privacy Policy)</h1>
-        <p class="updated">Последнее обновление: 5 декабря 2026 г. · Разработчик: Elnur Kuliev (KingKemal)</p>
+        <p class="updated">Последнее обновление: 5 декабря 2026 г. · Издатель: MacRay Team</p>
 
         <div class="summary-box">
-          <strong>Коротко и честно:</strong> MacRay не собирает аналитику, не использует рекламные трекеры и не продаёт ваши данные. Ваши API-ключи хранятся только локально в Apple Keychain, офлайн-перевод выполняется на устройстве, а при использовании сторонних ИИ-провайдеров (BYOK) текст отправляется напрямую выбранному вами провайдеру без участия серверов MacRay.
+          <strong>Главное:</strong> MacRay не использует собственную аналитику, рекламные SDK и трекеры, а также не продаёт пользовательские данные. Ваши API-ключи хранятся исключительно локально в Apple Keychain, офлайн-перевод Apple работает полностью на устройстве, а при использовании BYOK текст отправляется напрямую выбранному вами ИИ-провайдеру без серверов MacRay.
         </div>
 
         <h2>1. Область действия</h2>
-        <p>Настоящая Политика конфиденциальности распространяется на настольное приложение <strong>MacRay для macOS</strong>, мобильное приложение <strong>MacRay Mobile для iOS</strong> (включая Share Extension, Live Activity / Dynamic Island и App Intents), а также официальный веб-сайт <code>https://kingkemal.github.io/MacRay/</code>.</p>
+        <p>Настоящая Политика конфиденциальности распространяется на настольное приложение <strong>MacRay для macOS</strong>, мобильное приложение <strong>MacRay Mobile для iOS</strong> (включая Share Extension, режим «Диалог» и личный словарь), а также официальную документацию и сайт <code>https://kingkemal.github.io/MacRay/</code>.</p>
 
-        <h2>2. Отсутствие сбора персональных данных и трекинга</h2>
+        <h2>2. Отсутствие аналитики, рекламы и сбора персональных данных</h2>
         <ul>
-          <li>Мы <strong>не используем</strong> сторонние SDK аналитики, рекламные сети, профилирование или межсайтовое отслеживание (в <code>PrivacyInfo.xcprivacy</code> заявлено <code>NSPrivacyTracking = false</code> и пустой список собираемых типов данных).</li>
-          <li>Мы <strong>не храним</strong> ваши тексты, историю переводов, словарь, содержимое буфера обмена или API-ключи на каких-либо серверах разработчика.</li>
-          <li>Мы не требуем создания учётной записи MacRay для работы приложения.</li>
+          <li>MacRay <strong>не содержит</strong> сторонних SDK аналитики, рекламных сетей, инструментов профилирования или межприложенческого отслеживания (в системном манифесте <code>PrivacyInfo.xcprivacy</code> заявлено <code>NSPrivacyTracking = false</code> и пустой список собираемых типов данных).</li>
+          <li><strong>MacRay Team</strong> не управляет серверами, собирающими ваши сообщения, переводы, личные словари, буфер обмена или API-ключи.</li>
+          <li>Для использования приложений не требуется регистрация отдельной учётной записи MacRay.</li>
         </ul>
 
-        <h2>3. Локальное хранение API-ключей (BYOK) и данных на устройстве</h2>
+        <h2>3. Локальное хранение данных и API-ключей в Apple Keychain</h2>
         <ul>
-          <li><strong>Apple Keychain</strong>: если вы подключаете собственные API-ключи (Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek или совместимый endpoint), они сохраняются исключительно локально в защищённом системном хранилище <strong>Apple Keychain</strong> на вашем Mac или iPhone и никогда не передаются разработчику MacRay.</li>
-          <li><strong>Настройки, словарь и история</strong>: предпочтения, личный словарь исключений/терминов, избранное и история переводов (отключена по умолчанию на macOS) хранятся локально на вашем устройстве. При включённом iCloud синхронизация выполняется средствами вашего личного Apple iCloud.</li>
-          <li><strong>Офлайн-перевод и орфография</strong>: встроенный перевод <strong>Apple Offline Translation</strong> и системная проверка орфографии <code>NSSpellChecker</code> выполняются полностью на устройстве без передачи текста в сеть.</li>
+          <li><strong>API-ключи (BYOK) в Apple Keychain</strong>: когда вы подключаете собственные ключи сторонних ИИ-провайдеров (Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek или совместимый endpoint), ключи сохраняются исключительно локально в защищённом системном хранилище <strong>Apple Keychain</strong> на вашем Mac или iPhone и никогда не передаются издателю MacRay.</li>
+          <li><strong>Локальные данные приложения</strong>: настройки, личный словарь, избранное и история переводов (на macOS выключена по умолчанию) хранятся локально на вашем устройстве. При использовании синхронизации iCloud (если включена в системе) данные синхронизируются исключительно внутри вашего личного хранилища Apple iCloud.</li>
+          <li><strong>Офлайн-перевод и орфография</strong>: встроенный перевод <strong>Apple Translation</strong> (офлайн-режим) и проверка орфографии <code>NSSpellChecker</code> на macOS выполняются полностью на устройстве без отправки текста по сети.</li>
         </ul>
 
-        <h2>4. Работа со сторонними ИИ-провайдерами (BYOK)</h2>
-        <p>Когда вы добровольно активируете стороннего ИИ-провайдера и отправляете текст на перевод, этот текст передаётся <strong>напрямую с вашего устройства</strong> на API выбранного вами провайдера (например, Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek или ваш локальный/пользовательский сервер) по защищённому соединению HTTPS.</p>
-        <p>Обработка данных на стороне такого провайдера регулируется его собственной политикой конфиденциальности и условиями обслуживания. MacRay не выступает прокси-сервером, не логирует запросы и не взимает наценку на токены.</p>
+        <h2>4. Прямая передача текста выбранному ИИ-провайдеру (BYOK)</h2>
+        <p>Если вы самостоятельно включаете и настраиваете стороннего ИИ-провайдера (BYOK) и отправляете текст на перевод или доработку, этот текст передаётся <strong>напрямую с вашего устройства</strong> на API выбранного вами провайдера по защищённому протоколу HTTPS.</p>
+        <p>Дальнейшая обработка переданного текста регулируется исключительно политикой конфиденциальности и условиями выбранного вами провайдера. MacRay не выступает прокси-сервером, не перехватывает запросы, не сохраняет их на внешних серверах и не взимает наценку на токены.</p>
 
         <h2>5. Системные разрешения (macOS и iOS)</h2>
         <ul>
-          <li><strong>Универсальный доступ (Accessibility) на macOS</strong>: используется исключительно локально для автопереключения раскладки клавиатуры (<code>CGEventTap</code>) и вставки перевода. Буфер текущего слова существует только в оперативной памяти (volatile), никогда не сохраняется на диск и автоматически очищается и отключается при вводе в защищённые поля паролей (<code>SecureEventInput</code> / <code>AXSecureTextField</code>).</li>
-          <li><strong>Микрофон и распознавание речи на iOS</strong>: запрашиваются только если вы запускаете голосовой режим диалога в MacRay Mobile; аудио используется исключительно для распознавания вашей речи системными средствами Apple и не отправляется разработчику. На macOS микрофон и камера не запрашиваются.</li>
+          <li><strong>Универсальный доступ (Accessibility) на macOS</strong>: используется исключительно локально на устройстве для автопереключения раскладки клавиатуры (<code>CGEventTap</code>) и вставки перевода. Активный буфер слова хранится только в оперативной памяти (volatile), никогда не записывается на диск и автоматически очищается и приостанавливается при вводе в защищённые поля паролей (<code>SecureEventInput</code> / <code>AXSecureTextField</code>).</li>
+          <li><strong>Микрофон и распознавание речи на iOS</strong>: запрашиваются только при использовании двустороннего голосового режима «Диалог» в MacRay Mobile. Аудио обрабатывается системными фреймворками Apple для распознавания речи и никогда не отправляется издателю MacRay. Версия для macOS не запрашивает доступ к микрофону и камере.</li>
         </ul>
 
         <h2>6. Покупки и подписки через Apple App Store</h2>
-        <p>Оплата, биллинг, продление, возврат средств и «Семейный доступ» для подписки <strong>MacRay Pro</strong> полностью обрабатываются компанией Apple через StoreKit и ваш аккаунт Apple ID. Разработчик MacRay не имеет доступа к данным вашей банковской карты или платёжным реквизитам Apple ID.</p>
+        <p>Оплата, продление, Family Sharing и возвраты по подписке <strong>MacRay Pro</strong> в MacRay Mobile (iOS) обрабатываются исключительно компанией Apple через StoreKit и ваш Apple ID. MacRay Team не получает доступа к номерам банковских карт или платёжным данным Apple ID.</p>
 
         <h2>7. Диагностические логи и проверка обновлений</h2>
         <ul>
-          <li><strong>Технический лог</strong>: локальный журнал диагностики (<code>~/Library/Logs/MacRay/macray.log</code> на macOS и экран диагностики на iOS) записывает только технические события и коды ошибок. Вводимый текст, переводы, буфер обмена, пароли и API-ключи строго исключены и редактируются (redacted). Лог отправляется только если вы сами решите переслать его в поддержку.</li>
-          <li><strong>Обновления на macOS</strong>: при включённой проверке обновлений приложение делает анонимный запрос к публичному GitHub Releases API (<code>api.github.com/repos/KingKemal/MacRay/releases/latest</code>) без передачи персональных идентификаторов.</li>
+          <li><strong>Локальные диагностические логи</strong>: технический журнал ошибок (<code>~/Library/Logs/MacRay/macray.log</code> на macOS и раздел диагностики в iOS) фиксирует только технические события и коды ошибок. Вводимый текст, переводы, содержимое буфера обмена, пароли и API-ключи никогда не логируются и дополнительно маскируются. Логи остаются локально и могут быть переданы в поддержку только по инициативе пользователя.</li>
+          <li><strong>Проверка обновлений на macOS</strong>: при включённой опции выполняется анонимный запрос к публичному API GitHub Releases без передачи персональных идентификаторов.</li>
         </ul>
 
-        <h2>8. Удаление данных и права пользователя</h2>
-        <p>Поскольку все данные хранятся локально на вашем устройстве, вы можете в любой момент удалить сохранённые API-ключи, очистить историю и словарь в настройках приложения или удалить приложение целиком (что полностью удаляет локальный контейнер данных).</p>
+        <h2>8. Контроль и удаление данных</h2>
+        <p>Поскольку ваши ключи, словарь и история хранятся локально на устройстве, вы можете в любой момент удалить API-ключи из Keychain, очистить словарь и историю в настройках приложения или удалить приложение с устройства для полного удаления локального контейнера данных.</p>
 
-        <h2>9. Контакты</h2>
-        <p>По любым вопросам, связанным с конфиденциальностью, пишите разработчику:</p>
+        <h2>9. Поддержка и контакты</h2>
+        <p>По вопросам конфиденциальности и обработки данных вы можете обратиться через официальный трекер поддержки:</p>
         <ul>
-          <li>Email: <a href="mailto:kulievelnur1986@gmail.com">kulievelnur1986@gmail.com</a></li>
-          <li>GitHub: <a href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">https://github.com/KingKemal/MacRay</a></li>
+          <li>GitHub Issues: <a href="https://github.com/KingKemal/MacRay/issues" target="_blank" rel="noopener noreferrer">https://github.com/KingKemal/MacRay/issues</a></li>
+          <li>Репозиторий проекта: <a href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">https://github.com/KingKemal/MacRay</a></li>
         </ul>
 
         <footer>
-          <span>© 2026 MacRay · Elnur Kuliev</span>
+          <span>© 2026 MacRay Team</span>
           <div class="footer-links">
             <a href="index.html">Главная</a>
             <a href="terms.html">Terms of Use</a>
@@ -374,63 +374,64 @@
         </footer>
       </article>
 
-      <!-- ENGLISH VERSION (For App Store Review & International Users) -->
+      <!-- ENGLISH VERSION (App Store Review & International Users) -->
       <article id="langEn" class="doc-card lang-block" hidden>
         <span class="doc-meta">MacRay (macOS) &amp; MacRay Mobile (iOS)</span>
         <h1>Privacy Policy</h1>
-        <p class="updated">Last updated: December 5, 2026 · Developer: Elnur Kuliev (KingKemal)</p>
+        <p class="updated">Last updated: December 5, 2026 · Publisher: MacRay Team</p>
 
         <div class="summary-box">
-          <strong>Summary:</strong> MacRay collects zero analytics, uses zero advertising trackers, and never sells your data. Your BYOK API keys are stored exclusively in local Apple Keychain, Apple Offline Translation runs completely on-device, and optional AI translation requests go directly from your device to the provider you choose without passing through MacRay servers.
+          <strong>Summary:</strong> MacRay includes zero analytics, zero advertising SDKs, and zero trackers, and never sells user data. Your BYOK API keys are stored strictly on-device in Apple Keychain, Apple Offline Translation runs completely locally, and optional BYOK AI requests are sent directly from your device to your chosen provider without passing through any MacRay servers.
         </div>
 
         <h2>1. Scope</h2>
-        <p>This Privacy Policy applies to <strong>MacRay for macOS</strong>, <strong>MacRay Mobile for iOS</strong> (including Share/Translate Extension, Live Activities / Dynamic Island, and App Intents), and the official website at <code>https://kingkemal.github.io/MacRay/</code>.</p>
+        <p>This Privacy Policy governs <strong>MacRay for macOS</strong>, <strong>MacRay Mobile for iOS</strong> (including Share Extension, two-way Conversation Mode, and Personal Dictionary), and the official documentation site at <code>https://kingkemal.github.io/MacRay/</code>.</p>
 
-        <h2>2. Zero Data Collection &amp; Zero Tracking</h2>
+        <h2>2. Zero Analytics, Zero Advertising &amp; Zero Data Collection</h2>
         <ul>
-          <li>MacRay does <strong>not</strong> include third-party analytics SDKs, advertising networks, behavioral profiling, or cross-app tracking (declared in <code>PrivacyInfo.xcprivacy</code> as <code>NSPrivacyTracking = false</code> with an empty collected data types list).</li>
-          <li>We do <strong>not</strong> operate backend servers that store your text, translations, personal dictionary, clipboard contents, or API keys.</li>
-          <li>No MacRay account registration is required.</li>
+          <li>MacRay does <strong>not</strong> integrate third-party analytics SDKs, advertising networks, behavioral profiling, or cross-app tracking (declared in <code>PrivacyInfo.xcprivacy</code> as <code>NSPrivacyTracking = false</code> with an empty collected data types array).</li>
+          <li><strong>MacRay Team</strong> does not operate backend servers that collect or store your messages, translations, personal dictionary, clipboard contents, or API keys.</li>
+          <li>No MacRay account registration is required to use the apps.</li>
         </ul>
 
         <h2>3. Local Storage &amp; Apple Keychain (BYOK)</h2>
         <ul>
-          <li><strong>API Keys in Apple Keychain</strong>: When you connect your own API keys (Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek, or a custom OpenAI-compatible endpoint), keys are stored strictly on-device in <strong>Apple Keychain</strong> and are never transmitted to the MacRay developer.</li>
-          <li><strong>On-Device Settings, Dictionary &amp; History</strong>: Preferences, personal dictionaries, favorites, and optional translation history remain locally on your device. If you enable iCloud sync, synchronization uses your personal Apple iCloud container.</li>
-          <li><strong>On-Device Offline Translation &amp; Spellcheck</strong>: Built-in <strong>Apple Offline Translation</strong> and macOS <code>NSSpellChecker</code> run entirely on-device without sending text over the network.</li>
+          <li><strong>API Keys in Apple Keychain</strong>: When you configure your own API keys for third-party AI providers (Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek, or a compatible endpoint), keys are stored exclusively on-device in <strong>Apple Keychain</strong> and are never transmitted to MacRay Team.</li>
+          <li><strong>On-Device App Data</strong>: Settings, personal dictionaries, favorites, and translation history (disabled by default on macOS) stay locally on your device. Where iCloud synchronization is enabled, it operates strictly within your personal Apple iCloud container.</li>
+          <li><strong>On-Device Offline Translation &amp; Spellcheck</strong>: Built-in <strong>Apple Translation</strong> (offline mode) and macOS <code>NSSpellChecker</code> run completely on-device without transmitting text over the network.</li>
         </ul>
 
         <h2>4. Direct Requests to User-Selected AI Providers (BYOK)</h2>
-        <p>If you explicitly configure and choose a third-party AI provider, text you submit for translation is transmitted <strong>directly from your device</strong> to that provider's API over HTTPS. Data handling by any third-party provider is governed solely by that provider's own privacy policy and terms. MacRay does not proxy, inspect, log, or mark up your requests.</p>
+        <p>When you voluntarily enable a third-party AI provider (BYOK) and submit text for translation or refinement, that text is transmitted <strong>directly from your device</strong> over HTTPS to the API endpoint of the provider you selected.</p>
+        <p>Any processing performed by that provider is governed exclusively by that third party's own privacy policy and terms. MacRay does not proxy requests, log request payloads on external servers, or charge any markup on tokens.</p>
 
-        <h2>5. System Permissions</h2>
+        <h2>5. System Permissions (macOS &amp; iOS)</h2>
         <ul>
-          <li><strong>macOS Accessibility Permission</strong>: Used exclusively on-device for automatic keyboard layout switching (<code>CGEventTap</code>) and pasting translations. The active word buffer exists strictly in volatile RAM, is never persisted to disk, and automatically clears and pauses inside secure password fields (<code>SecureEventInput</code> / <code>AXSecureTextField</code>).</li>
-          <li><strong>iOS Microphone &amp; Speech Recognition</strong>: Requested only if you use voice conversation mode in MacRay Mobile. Audio is processed via Apple's speech frameworks solely to transcribe your speech and is never sent to the developer. macOS MacRay never requests microphone or camera access.</li>
+          <li><strong>macOS Accessibility Permission</strong>: Used strictly on-device for automatic keyboard layout switching (<code>CGEventTap</code>) and pasting translations. The active typing buffer exists solely in volatile RAM, is never persisted to disk, and automatically clears and pauses inside secure password fields (<code>SecureEventInput</code> / <code>AXSecureTextField</code>).</li>
+          <li><strong>iOS Microphone &amp; Speech Recognition</strong>: Requested only when you use two-way voice Conversation Mode in MacRay Mobile. Audio is processed through Apple's speech frameworks solely to transcribe speech and is never sent to MacRay Team. MacRay for macOS never requests microphone or camera access.</li>
         </ul>
 
-        <h2>6. App Store Subscriptions &amp; Payments</h2>
-        <p>All <strong>MacRay Pro</strong> subscription billing, renewals, Family Sharing, and refund requests are processed directly by Apple via StoreKit and your Apple ID. The developer never receives your credit card or payment account details.</p>
+        <h2>6. App Store Subscriptions &amp; Billing</h2>
+        <p>All payments, renewals, Family Sharing, and refund requests for the <strong>MacRay Pro</strong> subscription in MacRay Mobile (iOS) are handled directly by Apple via StoreKit and your Apple ID. MacRay Team never receives your payment card or Apple ID billing details.</p>
 
-        <h2>7. Diagnostics &amp; Update Checks</h2>
+        <h2>7. Diagnostic Logs &amp; Update Checks</h2>
         <ul>
-          <li><strong>Local Diagnostic Logs</strong>: Optional local diagnostic logs (<code>~/Library/Logs/MacRay/macray.log</code> on macOS and in-app Diagnostics on iOS) store only technical error metadata. User keystrokes, translations, clipboard data, passwords, and API keys are never logged and are actively redacted. Logs remain on-device unless you explicitly send them to support.</li>
-          <li><strong>macOS Update Checks</strong>: When enabled, MacRay queries the public GitHub Releases API (<code>api.github.com/repos/KingKemal/MacRay/releases/latest</code>) anonymously without personal identifiers.</li>
+          <li><strong>Local Diagnostic Logs</strong>: Technical error logs (<code>~/Library/Logs/MacRay/macray.log</code> on macOS and the in-app Diagnostics view on iOS) record only technical error codes and status events. Typed text, translations, clipboard contents, passwords, and API keys are never logged and are actively redacted. Logs remain on-device unless you explicitly share them when opening a support issue.</li>
+          <li><strong>macOS Update Checks</strong>: When enabled, MacRay sends an anonymous request to the public GitHub Releases API without personal identifiers.</li>
         </ul>
 
         <h2>8. Data Control &amp; Deletion</h2>
-        <p>Because your data stays on your device, you can remove stored API keys, clear history or dictionaries inside Settings at any time, or delete the app to remove all local app data.</p>
+        <p>Because your keys, dictionary, and history remain locally on your device, you can delete stored API keys from Keychain, clear your dictionary or history in Settings at any time, or uninstall the app to permanently remove all local app data.</p>
 
-        <h2>9. Contact</h2>
-        <p>If you have any privacy questions or requests, please contact the developer:</p>
+        <h2>9. Support &amp; Contact</h2>
+        <p>For privacy questions or support requests, please open an issue on our public support tracker:</p>
         <ul>
-          <li>Email: <a href="mailto:kulievelnur1986@gmail.com">kulievelnur1986@gmail.com</a></li>
-          <li>GitHub: <a href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">https://github.com/KingKemal/MacRay</a></li>
+          <li>GitHub Issues: <a href="https://github.com/KingKemal/MacRay/issues" target="_blank" rel="noopener noreferrer">https://github.com/KingKemal/MacRay/issues</a></li>
+          <li>Project Repository: <a href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">https://github.com/KingKemal/MacRay</a></li>
         </ul>
 
         <footer>
-          <span>© 2026 MacRay · Elnur Kuliev</span>
+          <span>© 2026 MacRay Team</span>
           <div class="footer-links">
             <a href="index.html">Home</a>
             <a href="terms.html">Terms of Use</a>

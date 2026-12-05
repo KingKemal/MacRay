@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MacRay — macOS &amp; iOS · Автопереключение раскладки, переводчик и BYOK без наценок</title>
-  <meta name="description" content="Официальный сайт MacRay для macOS (Apple Silicon) и MacRay Mobile для iOS (iPhone). Бесплатный офлайн-перевод Apple, подключение своих API-ключей (BYOK) с 0% наценки, единая подписка MacRay Pro, Privacy Policy и Terms of Use.">
+  <title>MacRay — macOS &amp; MacRay Mobile (iOS) · Переводчик, раскладка и BYOK без наценок</title>
+  <meta name="description" content="Официальный сайт MacRay для macOS (Apple Silicon) и MacRay Mobile для iOS (iPhone). Бесплатный офлайн-перевод Apple, подключение собственных API-ключей (BYOK) в Apple Keychain с 0% наценки, Privacy Policy и Terms of Use.">
   <meta name="color-scheme" content="light dark">
   <meta property="og:title" content="MacRay — macOS &amp; MacRay Mobile (iOS)">
-  <meta property="og:description" content="Умная раскладка и переводчик для Mac и iPhone: бесплатный офлайн-режим Apple, свои API-ключи (BYOK) без наценки на токены и единая подписка MacRay Pro.">
+  <meta property="og:description" content="Переводчик и текстовые инструменты для Mac и iPhone: бесплатный офлайн-режим Apple Translation, BYOK-каскад ИИ в Apple Keychain без наценки на токены, режим «Диалог» и Share Extension.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://kingkemal.github.io/MacRay/">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23007AFF'/%3E%3Cstop offset='100%25' stop-color='%230052CC'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 44V20h6.4l9.6 14.5L41.6 20H48v24h-5.8V29.4L33.6 42h-3.2l-8.6-12.6V44H16z' fill='%23fff'/%3E%3C/svg%3E">
@@ -1100,10 +1100,10 @@
       border-color: rgba(109, 40, 217, 0.22);
     }
 
-    /* Unified Subscription Highlight Banner */
+    /* Subscription & Distribution Clarity Banner */
     .pro-banner {
       display: grid;
-      grid-template-columns: 1.35fr 0.65fr;
+      grid-template-columns: 1.3fr 0.7fr;
       gap: 24px;
       align-items: center;
       border-color: rgba(0, 122, 255, 0.28);
@@ -1134,11 +1134,6 @@
       color: var(--green);
     }
 
-    .micro-chip .muted {
-      color: var(--text-muted);
-      font-weight: 500;
-    }
-
     .pro-side-box {
       padding: 18px 20px;
       border-radius: 16px;
@@ -1158,7 +1153,7 @@
       list-style: none;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
       font-size: 13.5px;
       color: var(--text-secondary);
     }
@@ -1207,7 +1202,7 @@
       color: var(--text-primary);
     }
 
-    /* Bento Grid (Offline + BYOK + Features) */
+    /* Bento Grid */
     .bento-grid {
       display: grid;
       grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -1215,8 +1210,6 @@
     }
 
     .bento-6 { grid-column: span 6; }
-    .bento-7 { grid-column: span 7; }
-    .bento-5 { grid-column: span 5; }
     .bento-4 { grid-column: span 4; }
 
     .chip-row {
@@ -1226,7 +1219,7 @@
       margin-top: 16px;
     }
 
-    /* Legal Cards & Summary */
+    /* Legal Cards */
     .legal-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1279,62 +1272,9 @@
     /* Support Section */
     .support-grid {
       display: grid;
-      grid-template-columns: 1.1fr 0.9fr;
+      grid-template-columns: 1.05fr 0.95fr;
       gap: 18px;
       align-items: stretch;
-    }
-
-    .contact-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 14px;
-      border-radius: 14px;
-      background: var(--glass-pill);
-      border: 1px solid var(--border-hairline);
-      margin-top: 14px;
-    }
-
-    .contact-label {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 2px;
-    }
-
-    .contact-value {
-      font-family: "SF Mono", ui-monospace, Menlo, monospace;
-      font-size: 13.5px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    .copy-btn {
-      flex-shrink: 0;
-      appearance: none;
-      font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--text-primary);
-      background: var(--glass-card);
-      border: 1px solid var(--border-strong);
-      border-radius: 999px;
-      padding: 6px 13px;
-      cursor: pointer;
-      box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
-      transition: transform 0.14s var(--ease-apple), background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
-    }
-
-    .copy-btn:hover {
-      background: var(--glass-card-hover);
-      transform: translateY(-1px);
-    }
-
-    .copy-btn.copied {
-      color: var(--green);
-      border-color: var(--green);
-      background: var(--green-soft);
     }
 
     /* Footer */
@@ -1403,7 +1343,7 @@
         grid-template-columns: 1fr;
       }
 
-      .bento-7, .bento-6, .bento-5, .bento-4 {
+      .bento-6, .bento-4 {
         grid-column: span 12;
       }
 
@@ -1441,11 +1381,6 @@
 
       .mock-pane.right {
         padding: 28px 18px 18px;
-      }
-
-      .contact-row {
-        flex-direction: column;
-        align-items: flex-start;
       }
     }
 
@@ -1485,7 +1420,7 @@
           <span id="themeIcon" aria-hidden="true">◐</span>
           <span id="themeLabel">Тема</span>
         </button>
-        <a class="btn btn-primary btn-sm" href="https://github.com/KingKemal/MacRay/releases/latest">Скачать</a>
+        <a class="btn btn-primary btn-sm" href="https://github.com/KingKemal/MacRay/releases/latest">Скачать macOS</a>
       </div>
     </div>
     <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
@@ -1498,33 +1433,35 @@
         <div class="hero-top reveal" style="--delay: 0ms;">
           <div class="eyebrow">
             <span class="status-dot" aria-hidden="true"></span>
-            <span>MacRay (macOS v2.2.1) &amp; MacRay Mobile (iOS) · Единая экосистема</span>
+            <span>MacRay (macOS v2.2.1) &amp; MacRay Mobile (iOS) · Официальный сайт</span>
           </div>
 
           <h1>Умный текст и перевод для Mac и iPhone</h1>
 
           <p class="hero-lead">
-            <strong>MacRay</strong> объединяет два нативных приложения в стиле Apple Liquid Glass: <strong>MacRay для macOS</strong> (автопереключение раскладки <code>RU ↔ EN</code>, переводчик в Menu Bar и офлайн-орфография) и <strong>MacRay Mobile для iOS</strong> (быстрый перевод в мессенджерах, голосовой диалог, Dynamic Island и Share Extension). Работает бесплатно офлайн через Apple Translation и поддерживает ваши собственные API-ключи (BYOK) с <strong>0% наценки на токены</strong>.
+            <strong>MacRay</strong> — два нативных приложения для экосистемы Apple: <strong>MacRay для macOS</strong> (автопереключение раскладки <code>RU ↔ EN</code>, переводчик в строке меню и офлайн-орфография) и <strong>MacRay Mobile для iOS</strong> (переводчик с тонами и доработками, двусторонний режим «Диалог», личный словарь и Share Extension). Оба приложения работают бесплатно офлайн через Apple Translation и поддерживают ваши собственные API-ключи (BYOK) в Apple Keychain с <strong>0% наценки на токены</strong>.
           </p>
 
           <div class="hero-cta">
             <a class="btn btn-primary" href="https://github.com/KingKemal/MacRay/releases/latest">
               <span aria-hidden="true">⬇</span>
-              <span>Скачать для macOS (.dmg)</span>
+              <span>Скачать MacRay для macOS (.dmg)</span>
             </a>
             <a class="btn btn-glass" href="#platforms">
               <span>Сравнить macOS и iOS</span>
             </a>
-            <a class="btn btn-glass" href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">
-              <span>GitHub</span>
-              <span aria-hidden="true">↗</span>
+            <a class="btn btn-glass" href="privacy.html">
+              <span>Privacy Policy</span>
+            </a>
+            <a class="btn btn-glass" href="terms.html">
+              <span>Terms of Use</span>
             </a>
           </div>
 
           <div class="hero-meta">
             <span>✓ Бесплатный офлайн-перевод Apple</span>
-            <span>✓ Свои API-ключи (BYOK) в Apple Keychain</span>
-            <span>✓ Единая подписка MacRay Pro на Mac и iPhone</span>
+            <span>✓ BYOK API-ключи локально в Apple Keychain</span>
+            <span>✓ Подписка MacRay Pro в iOS App Store</span>
             <span>✓ Ноль рекламы и трекеров</span>
           </div>
         </div>
@@ -1602,30 +1539,30 @@
       </div>
     </section>
 
-    <!-- 2. MacRay (macOS) vs MacRay Mobile (iOS) + Unified Subscription -->
+    <!-- 2. MacRay (macOS) vs MacRay Mobile (iOS) & Transparent Subscription Model -->
     <section id="platforms">
       <div class="container">
         <div class="section-head reveal">
-          <span class="section-tag">Две платформы — одна экосистема</span>
+          <span class="section-tag">Две платформы — общий подход</span>
           <h2>MacRay (macOS) и MacRay Mobile (iOS)</h2>
-          <p>Каждое приложение создано нативно под свою платформу Apple — без тяжёлых веб-обёрток — и дополняет другое в течение дня на Mac и iPhone.</p>
+          <p>Каждое приложение разработано нативно под свою платформу Apple и распространяется по прозрачной модели: open-source релиз для macOS на GitHub и мобильное приложение MacRay Mobile в App Store.</p>
         </div>
 
         <div class="compare-grid">
           <article class="glass-card reveal" style="--delay: 0ms;">
             <div class="platform-header">
               <div class="bento-icon icon-blue" style="margin-bottom:0;" aria-hidden="true">💻</div>
-              <span class="platform-badge">macOS · Apple Silicon (arm64)</span>
+              <span class="platform-badge">macOS · Отдельный релиз GitHub (.dmg)</span>
             </div>
-            <h3>MacRay для macOS</h3>
+            <h3>MacRay для macOS (Apple Silicon)</h3>
             <p>
-              Незаметный помощник в строке меню для быстрого набора, автоматического исправления раскладки и мгновенного перевода за компьютером.
+              Лёгкая утилита в строке меню для ежедневной работы с текстом за Mac: автопереключение раскладки, быстрый переводчик и офлайн-орфография.
             </p>
             <ul class="feature-list">
-              <li><strong>Автопереключение раскладки (<code>CGEventTap</code> + <code>UCKeyTranslate</code>)</strong>: исправляет <code>ghbdtn → привет</code>, короткие слова (<code>Ye → Ну</code>, <code>ye, → ну,</code>, <code>Lf → Да</code>) и буквы на пунктуации (<code>,eltn → будет</code>).</li>
-              <li><strong>Защита кода и паролей</strong>: не трогает <code>camelCase</code>, <code>snake_case</code>, URL, <code>ok/in/on/no</code> и системно обходит поля паролей.</li>
-              <li><strong>Двухколоночный переводчик (<code>⌥T</code>)</strong>: поповер под Menu Bar с закреплением поверх окон, офлайн-орфографией <code>NSSpellChecker</code> и подсказками над словом.</li>
-              <li><strong>BYOK + Local Ollama</strong>: Apple Offline по умолчанию + Groq, OpenRouter, Gemini, OpenAI-совместимые серверы и локальная Ollama.</li>
+              <li><strong>Автопереключение раскладки (<code>CGEventTap</code> + <code>UCKeyTranslate</code>)</strong>: исправляет <code>ghbdtn → привет</code>, 2-буквенные слова (<code>Ye → Ну</code>, <code>ye, → ну,</code>, <code>Lf → Да</code>) и буквы на пунктуации (<code>,eltn → будет</code>).</li>
+              <li><strong>Защита кода и паролей</strong>: не трогает <code>camelCase</code>, <code>snake_case</code>, URL, короткие английские слова (<code>ok</code>, <code>in</code>, <code>on</code>, <code>no</code>) и автоматически обходит поля паролей.</li>
+              <li><strong>Двухколоночный переводчик (<code>⌥T</code>)</strong>: поповер под Menu Bar с закреплением поверх окон, проверкой орфографии <code>NSSpellChecker</code> и всплывающими подсказками над словом.</li>
+              <li><strong>Офлайн + BYOK + Local Ollama</strong>: Apple Offline по умолчанию плюс подключение Groq, OpenRouter, Google Gemini, OpenAI-совместимых серверов и локальной Ollama.</li>
             </ul>
           </article>
 
@@ -1636,39 +1573,42 @@
             </div>
             <h3>MacRay Mobile для iOS</h3>
             <p>
-              Карманный переводчик для живого общения, переписки в мессенджерах и путешествий с глубокой интеграцией в iOS.
+              Нативный мобильный переводчик для переписки в мессенджерах, живых разговоров и поездок с поддержкой офлайн-перевода Apple и каскада ваших ИИ-ключей.
             </p>
             <ul class="feature-list">
-              <li><strong>Перевод в мессенджерах через Share Extension</strong>: переводите выделенный текст и сообщения из Telegram, WhatsApp и Safari без переключения контекста.</li>
-              <li><strong>Режим живого диалога с голосом</strong>: удобный двухсторонний экран общения, озвучка и распознавание речи.</li>
-              <li><strong>Dynamic Island, Live Activity и Action Button</strong>: быстрый перевод текста из буфера обмена (Shortcuts / App Intents) в одно касание.</li>
-              <li><strong>Расширенный ИИ-каскад и словарь</strong>: выбор стиля и тона сообщения, проверка обратного смысла, личный словарь и синхронизация через iCloud.</li>
+              <li><strong>Переводчик с тонами и доработками</strong>: выбор стиля сообщения (разговорный, вежливый, деловой и др.), быстрая доработка текста и проверка обратного смысла.</li>
+              <li><strong>Двусторонний режим «Диалог»</strong>: удобный экран живого общения двух собеседников с голосовым вводом и озвучкой.</li>
+              <li><strong>Share Extension</strong>: быстрый перевод выделенного текста из мессенджеров и других приложений через системное меню «Поделиться».</li>
+              <li><strong>Личный словарь, Apple Offline и BYOK-каскад</strong>: собственный словарь терминов, бесплатный офлайн-перевод Apple и каскад ваших API-ключей в Apple Keychain с автоматическим фоллбеком.</li>
             </ul>
           </article>
         </div>
 
-        <!-- Unified Subscription Benefit Banner -->
+        <!-- Honest Subscription & Platform Distribution Card -->
         <div class="glass-card pro-banner reveal" style="--delay: 160ms;">
           <div>
-            <span class="section-tag" style="margin-bottom:6px;">Единая подписка MacRay Pro</span>
-            <h3>Одна подписка на Apple ID — сразу для Mac и iPhone</h3>
+            <span class="section-tag" style="margin-bottom:6px;">Подписка MacRay Pro (iOS) и связь с macOS</span>
+            <h3>Прозрачная модель без скрытых платежей и наценок</h3>
             <p>
-              Не нужно покупать два отдельных тарифа для компьютера и смартфона. Подписка <strong>MacRay Pro</strong> привязана к вашему Apple ID и открывает Pro-возможности на обоих устройствах (с поддержкой «Семейного доступа» Apple): мульти-ИИ каскад с авто-фоллбеком, адаптацию стиля и тона перевода, проверку обратного смысла, безлимитный личный словарь и синхронизацию настроек через iCloud.
+              В <strong>MacRay Mobile (iOS)</strong> базовый офлайн-перевод Apple работает бесплатно. Подписка <strong>MacRay Pro</strong> оформляется через Apple App Store внутри iOS-приложения и открывает расширенные функции iOS: мульти-ИИ каскад с авто-фоллбеком, выбор стиля и тона перевода, проверку обратного смысла и безлимитный личный словарь (с поддержкой Apple Family Sharing на iPhone).
+            </p>
+            <p style="margin-top:10px;">
+              Настольная версия <strong>MacRay для macOS</strong> сейчас распространяется отдельно как бесплатный open-source релиз через GitHub Releases (<code>.dmg</code>) и не требует подписки — оба приложения не продаются общим бандлом в одном магазине, но идеально дополняют друг друга за счёт единого подхода: бесплатный Apple Offline и ваши собственные BYOK-ключи в Apple Keychain.
             </p>
             <div class="pro-meta-pills">
-              <span class="micro-chip"><span class="ok">✓</span> Mac + iPhone без двойной оплаты</span>
-              <span class="micro-chip"><span class="ok">✓</span> Месячный и выгодный годовой план</span>
-              <span class="micro-chip"><span class="ok">✓</span> Family Sharing</span>
-              <span class="micro-chip"><span class="ok">✓</span> Оплата и отмена в настройках Apple ID</span>
+              <span class="micro-chip"><span class="ok">✓</span> MacRay Pro: месяц или год в iOS App Store</span>
+              <span class="micro-chip"><span class="ok">✓</span> Поддержка Family Sharing (iOS)</span>
+              <span class="micro-chip"><span class="ok">✓</span> MacRay macOS — бесплатный релиз на GitHub</span>
+              <span class="micro-chip"><span class="ok">✓</span> 0% наценки на токены BYOK</span>
             </div>
           </div>
 
           <div class="pro-side-box">
-            <h4>Прозрачные условия App Store</h4>
+            <h4>Условия подписки в App Store</h4>
             <ul>
-              <li>• Актуальная цена в вашей валюте всегда отображается на экране покупки и в App Store до подтверждения.</li>
-              <li>• Автопродление отключается в любой момент минимум за 24 часа до конца периода.</li>
-              <li>• Базовый офлайн-перевод Apple работает бесплатно без подписки.</li>
+              <li>• Актуальная цена в вашей местной валюте всегда отображается на экране покупки и в App Store до подтверждения.</li>
+              <li>• Автопродление можно отключить в любой момент минимум за 24 часа до конца периода в настройках Apple ID.</li>
+              <li>• Восстановление покупок и возврат средств обрабатываются напрямую Apple.</li>
             </ul>
           </div>
         </div>
@@ -1685,34 +1625,34 @@
             </thead>
             <tbody>
               <tr>
+                <td>Распространение и доступ</td>
+                <td>Бесплатный open-source релиз (GitHub Releases, <code>.dmg</code>)</td>
+                <td>App Store (бесплатный офлайн + подписка MacRay Pro)</td>
+              </tr>
+              <tr>
                 <td>Бесплатный офлайн-перевод Apple</td>
                 <td>✓ Нативно на Mac</td>
                 <td>✓ Нативно на iPhone</td>
               </tr>
               <tr>
-                <td>Подключение своих API-ключей (BYOK, 0% наценки)</td>
-                <td>✓ Keychain + Local Ollama</td>
-                <td>✓ Keychain (Groq, Gemini, OpenRouter, Mistral, OpenAI, DeepSeek)</td>
+                <td>BYOK-ключи в Apple Keychain (0% наценки)</td>
+                <td>✓ Groq, Gemini, OpenRouter, Custom + Local Ollama</td>
+                <td>✓ BYOK-каскад: Groq, Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek</td>
               </tr>
               <tr>
-                <td>Автопереключение раскладки RU ↔ EN</td>
-                <td>✓ <code>CGEventTap</code> + <code>UCKeyTranslate</code></td>
-                <td>— (системное ограничение iOS)</td>
+                <td>Стили/тона, доработки и обратный смысл</td>
+                <td>Перевод в двухколоночном поповере <code>⌥T</code></td>
+                <td>✓ Выбор тона, быстрые доработки и проверка обратного смысла</td>
               </tr>
               <tr>
-                <td>Перевод в мессенджерах и диалогах</td>
-                <td>✓ Menu Bar поповер (<code>⌥T</code>) + авто-вставка</td>
-                <td>✓ Share Extension + режим диалога с голосом</td>
+                <td>Двусторонний режим «Диалог»</td>
+                <td>—</td>
+                <td>✓ Живой диалог с голосом и озвучкой</td>
               </tr>
               <tr>
-                <td>Системные фишки платформы</td>
-                <td>Офлайн-орфография, 1-клик обновления, Force Touch</td>
-                <td>Dynamic Island, Live Activity, Action Button / Shortcuts</td>
-              </tr>
-              <tr>
-                <td>Единая подписка MacRay Pro</td>
-                <td>✓ Общий доступ через Apple ID</td>
-                <td>✓ Общий доступ через Apple ID + iCloud</td>
+                <td>Интеграция с системой</td>
+                <td>Автопереключение раскладки <code>CGEventTap</code>, офлайн-орфография</td>
+                <td>Share Extension (перевод через «Поделиться»), личный словарь</td>
               </tr>
             </tbody>
           </table>
@@ -1725,29 +1665,29 @@
       <div class="container">
         <div class="section-head reveal">
           <span class="section-tag">Честная архитектура</span>
-          <h2>Бесплатный офлайн-режим и свои API-ключи (BYOK) с 0% наценки</h2>
-          <p>Мы не перепродаём чужие токены с наценкой и не пропускаем ваши сообщения через свои серверы. Вы сами решаете — оставаться полностью офлайн или подключить любого ИИ-провайдера напрямую.</p>
+          <h2>Бесплатный офлайн-режим и свои API-ключи (BYOK) без наценки на токены</h2>
+          <p>MacRay не перепродаёт чужие токены с наценкой и не пропускает ваши тексты через собственные серверы. Вы сами выбираете — работать полностью офлайн или подключить любого поддерживаемого ИИ-провайдера напрямую.</p>
         </div>
 
         <div class="bento-grid">
           <article class="glass-card bento-6 reveal" style="--delay: 0ms;">
             <div class="bento-icon icon-green" aria-hidden="true">✈️</div>
-            <h3>100% бесплатный офлайн-режим (Apple Offline)</h3>
+            <h3>Бесплатный офлайн-режим (Apple Translation)</h3>
             <p>
-              По умолчанию MacRay на macOS и iOS использует встроенный системный фреймворк <strong>Apple Translation</strong>. Перевод выполняется локально на процессоре Apple Silicon — без интернета, без регистрации и без отправки текста в облако.
+              Базовый перевод на macOS и iOS работает через встроенный системный фреймворк <strong>Apple Translation</strong>. Перевод выполняется локально на устройстве — без интернета, без регистрации и без отправки текста в облако.
             </p>
             <ul class="feature-list">
-              <li>Работает в самолёте, роуминге и при нестабильной сети.</li>
-              <li>Автоматически служит резервным движком (fallback), если у внешнего ИИ пропала сеть или закончился лимит.</li>
-              <li>Языковые пакеты скачиваются бесплатно в системных настройках Apple.</li>
+              <li>Работает в поездках, роуминге и при отсутствии сети.</li>
+              <li>Служит автоматическим резервным движком (fallback), если у внешнего ИИ нет связи или исчерпан лимит.</li>
+              <li>Языковые пакеты загружаются бесплатно средствами macOS и iOS.</li>
             </ul>
           </article>
 
           <article class="glass-card bento-6 reveal" style="--delay: 100ms;">
             <div class="bento-icon icon-teal" aria-hidden="true">🔑</div>
-            <h3>Свои API-ключи (BYOK) — 0% наценки на токены</h3>
+            <h3>BYOK-каскад — свои API-ключи с 0% наценки</h3>
             <p>
-              Нужен максимально живой, естественный перевод для чатов с учётом контекста и тона? Вставьте собственный API-ключ выбранного провайдера — вы платите напрямую провайдеру (или пользуетесь его бесплатным тарифом), а <strong>MacRay не берёт ни цента комиссии за токены</strong>.
+              Для максимально естественного перевода с учётом тона и контекста подключите собственные API-ключи. Вы пользуетесь бесплатными квотами или тарифами выбранного провайдера напрямую — <strong>MacRay не берёт комиссию за токены</strong>.
             </p>
             <div class="chip-row">
               <span class="micro-chip">Groq</span>
@@ -1759,32 +1699,32 @@
               <span class="micro-chip">Local Ollama (macOS)</span>
             </div>
             <ul class="feature-list">
-              <li>Ключи сохраняются <strong>исключительно локально в Apple Keychain</strong> на вашем устройстве.</li>
-              <li>Запросы уходят напрямую с вашего Mac или iPhone на API выбранного вами провайдера — без промежуточных серверов MacRay.</li>
+              <li>API-ключи хранятся <strong>исключительно локально в Apple Keychain</strong> на вашем устройстве.</li>
+              <li>Запросы уходят напрямую с устройства на API выбранного провайдера по HTTPS — без промежуточных серверов MacRay.</li>
             </ul>
           </article>
 
           <article class="glass-card bento-4 reveal" style="--delay: 160ms;">
             <div class="bento-icon icon-blue" aria-hidden="true">🛡️</div>
-            <h3>Ноль трекеров и рекламы</h3>
+            <h3>Ноль рекламы и аналитики</h3>
             <p>
-              Согласно <code>PrivacyInfo.xcprivacy</code>, MacRay не собирает аналитику, не использует рекламные SDK и не продаёт пользовательские данные.
+              В <code>PrivacyInfo.xcprivacy</code> заявлены <code>NSPrivacyTracking = false</code> и пустой список собираемых типов данных — никаких рекламных SDK и трекеров.
             </p>
           </article>
 
           <article class="glass-card bento-4 reveal" style="--delay: 230ms;">
-            <div class="bento-icon icon-orange" aria-hidden="true">✍️</div>
-            <h3>Орфография и словарь</h3>
+            <div class="bento-icon icon-orange" aria-hidden="true">📚</div>
+            <h3>Личный словарь и орфография</h3>
             <p>
-              Офлайн-проверка орфографии на macOS и личный словарь терминов/исключений хранятся локально и под полным контролем пользователя.
+              Личный словарь в MacRay Mobile и офлайн-проверка орфографии на macOS хранятся локально на вашем устройстве и полностью под вашим контролем.
             </p>
           </article>
 
           <article class="glass-card bento-4 reveal" style="--delay: 300ms;">
-            <div class="bento-icon icon-purple" aria-hidden="true">🔬</div>
-            <h3>Открытая практика на macOS</h3>
+            <div class="bento-icon icon-purple" aria-hidden="true">🧪</div>
+            <h3>Прозрачная диагностика</h3>
             <p>
-              MacRay вырос из реальной ежедневной работы и итераций с ИИ-ассистентами: каждый баг разбирался на живых примерах и закреплялся тестами.
+              Локальные журналы ошибок фиксируют только технические коды и никогда не сохраняют тексты, переводы, пароли или API-ключи.
             </p>
           </article>
         </div>
@@ -1797,7 +1737,7 @@
         <div class="section-head reveal">
           <span class="section-tag">Правовая информация и приватность</span>
           <h2>Privacy Policy и Terms of Use (RU / EN)</h2>
-          <p>Полные, прозрачные документы для пользователей и модерации App Store: обработка данных, локальное хранение API-ключей, условия подписки <strong>MacRay Pro</strong>, автопродление и отмена в настройках Apple ID.</p>
+          <p>Полные, читаемые документы на русском и английском языках для пользователей и модерации App Store (Guidelines 2.1, 3.1.2, 5.1).</p>
         </div>
 
         <div class="legal-grid">
@@ -1805,15 +1745,16 @@
             <div class="bento-icon icon-green" aria-hidden="true">🔒</div>
             <h3>Политика конфиденциальности (Privacy Policy)</h3>
             <p>
-              Подробно описывает нулевую телеметрию, локальное хранение BYOK-ключей в Apple Keychain, прямую отправку текста выбранному вами ИИ-провайдеру, работу офлайн-перевода на устройстве, защиту полей паролей и состав диагностического лога.
+              Подробно раскрывает отсутствие собственной аналитики и рекламы, локальное хранение BYOK-ключей в Apple Keychain, работу Apple Offline Translation на устройстве и прямую отправку текста выбранному ИИ-провайдеру.
             </p>
             <ul class="feature-list">
-              <li>Ключи API никогда не передаются разработчику MacRay.</li>
-              <li>Офлайн-перевод Apple и словарь работают полностью локально.</li>
-              <li>Доступна на русском и английском языках (RU / EN).</li>
+              <li>Полные версии текста на русском и английском языках (RU / EN).</li>
+              <li>Явное описание системных разрешений macOS и iOS.</li>
+              <li>Прямая ссылка для App Store Connect и экрана настроек.</li>
             </ul>
             <div class="legal-actions">
               <a class="btn btn-primary btn-sm" href="privacy.html">Открыть Privacy Policy</a>
+              <a class="btn btn-glass btn-sm" href="privacy.html?lang=en">English version</a>
             </div>
           </article>
 
@@ -1821,15 +1762,16 @@
             <div class="bento-icon icon-blue" aria-hidden="true">📄</div>
             <h3>Условия использования (Terms of Use / EULA)</h3>
             <p>
-              Описывает правила использования MacRay (macOS) и MacRay Mobile (iOS), условия единой автопродлеваемой подписки <strong>MacRay Pro</strong> (оплата через Apple ID, автопродление, отмена за 24 часа в настройках Apple ID, возврат через Apple) и использование сторонних BYOK-провайдеров.
+              Полные условия использования MacRay (macOS) и MacRay Mobile (iOS), включая правила автопродлеваемой подписки <strong>MacRay Pro</strong> в iOS App Store, отмену за 24 часа в настройках Apple ID, восстановление покупок и возврат через Apple.
             </p>
             <ul class="feature-list">
-              <li>Соответствует требованиям Apple App Store (Guideline 3.1.2).</li>
-              <li>Прямые ссылки на управление подпиской Apple и возврат средств.</li>
-              <li>Доступна на русском и английском языках (RU / EN).</li>
+              <li>Полные версии текста на русском и английском языках (RU / EN).</li>
+              <li>Соответствует требованиям Apple App Store Guideline 3.1.2.</li>
+              <li>Прямые ссылки на <code>reportaproblem.apple.com</code> и Apple Standard EULA.</li>
             </ul>
             <div class="legal-actions">
               <a class="btn btn-primary btn-sm" href="terms.html">Открыть Terms of Use</a>
+              <a class="btn btn-glass btn-sm" href="terms.html?lang=en">English version</a>
             </div>
           </article>
         </div>
@@ -1842,73 +1784,64 @@
         <div class="section-head reveal">
           <span class="section-tag">Быстрый старт</span>
           <h2>Установка и первый запуск</h2>
-          <p>Для <strong>MacRay (macOS)</strong> требуется Apple Silicon (<code>M1–M4+</code>). Для <strong>MacRay Mobile (iOS)</strong> — iPhone с iOS 18+ из App Store.</p>
+          <p>Для <strong>MacRay (macOS)</strong> требуется Apple Silicon (<code>M1–M4+</code>). Для <strong>MacRay Mobile (iOS)</strong> — iPhone с iOS 18+.</p>
         </div>
 
         <div class="steps-grid">
           <div class="glass-card step-card reveal" style="--delay: 0ms;">
             <div class="step-num">1</div>
             <h3>Установите приложение</h3>
-            <p>Скачайте <code>MacRay.dmg</code> с GitHub Releases для Mac или установите MacRay Mobile из App Store на iPhone.</p>
+            <p>Для Mac загрузите <code>MacRay.dmg</code> с GitHub Releases и перенесите в «Программы». Для iPhone установите MacRay Mobile из App Store.</p>
           </div>
 
           <div class="glass-card step-card reveal" style="--delay: 80ms;">
             <div class="step-num">2</div>
-            <h3>Настройте доступ</h3>
-            <p>На Mac выдайте только <em>Универсальный доступ</em> для автопереключения раскладки. На iPhone — стандартные права голоса по желанию.</p>
+            <h3>Выдайте нужные права</h3>
+            <p>На Mac — только <em>Универсальный доступ</em> для раскладки. На iPhone — доступ к микрофону по запросу, только если используете режим «Диалог».</p>
           </div>
 
           <div class="glass-card step-card reveal" style="--delay: 160ms;">
             <div class="step-num">3</div>
             <h3>Офлайн или BYOK</h3>
-            <p>Переводите сразу бесплатно через Apple Offline или добавьте свой API-ключ (Groq / Gemini / OpenRouter и др.) в Keychain.</p>
+            <p>Начните переводить сразу офлайн через Apple Translation или добавьте собственный API-ключ в защищённый Apple Keychain.</p>
           </div>
 
           <div class="glass-card step-card reveal" style="--delay: 240ms;">
             <div class="step-num">4</div>
-            <h3>Управляйте подпиской</h3>
-            <p>Подписка <strong>MacRay Pro</strong> работает на одном Apple ID и управляется в <em>Настройки → Apple ID → Подписки</em>.</p>
+            <h3>Подписка и обновления</h3>
+            <p>Подписка MacRay Pro в iOS управляется в <em>Настройки → Apple ID → Подписки</em>. На Mac доступны обновления через GitHub Releases.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 6. Support & Contacts (App Store Support URL) -->
+    <!-- 6. Support & Feedback (Public GitHub Issues Only) -->
     <section id="support">
       <div class="container">
         <div class="section-head reveal">
-          <span class="section-tag">Поддержка и контакты</span>
-          <h2>Помощь, обратная связь и баг-репорты</h2>
-          <p>Нужна помощь с установкой, восстановлением покупки MacRay Pro, настройкой BYOK-ключей или раскладками? Напишите напрямую разработчику или создайте обращение на GitHub.</p>
+          <span class="section-tag">Поддержка и обратная связь</span>
+          <h2>Помощь по приложениям и баг-репорты</h2>
+          <p>Все обращения по работе MacRay (macOS) и MacRay Mobile (iOS), сообщения об ошибках и предложения принимаются через официальный трекер <strong>GitHub Issues</strong>.</p>
         </div>
 
         <div class="support-grid">
           <div class="glass-card reveal" style="--delay: 0ms;">
-            <h3>Связаться с поддержкой MacRay</h3>
-            <p>Разработчик: <strong>Elnur Kuliev (KingKemal)</strong>. Среднее время ответа по почте — 1–2 рабочих дня.</p>
-
-            <div class="contact-row">
-              <div>
-                <div class="contact-label">Email поддержки</div>
-                <div class="contact-value">kulievelnur1986@gmail.com</div>
-              </div>
-              <button class="copy-btn" type="button" data-copy="kulievelnur1986@gmail.com">Копировать</button>
-            </div>
+            <h3>Официальная поддержка — GitHub Issues</h3>
+            <p>Издатель: <strong>MacRay Team</strong>. Создайте обращение в GitHub Issues — укажите версию приложения, модель устройства и описание проблемы.</p>
 
             <div class="legal-actions">
-              <a class="btn btn-primary btn-sm" href="mailto:kulievelnur1986@gmail.com?subject=MacRay%20Support">Написать на почту</a>
-              <a class="btn btn-glass btn-sm" href="https://github.com/KingKemal/MacRay/issues" target="_blank" rel="noopener noreferrer">GitHub Issues ↗</a>
-              <a class="btn btn-glass btn-sm" href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">Репозиторий ↗</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/KingKemal/MacRay/issues" target="_blank" rel="noopener noreferrer">Открыть GitHub Issues ↗</a>
+              <a class="btn btn-glass btn-sm" href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">Репозиторий проекта ↗</a>
             </div>
           </div>
 
           <div class="glass-card reveal" style="--delay: 100ms;">
-            <h3>Вопросы по подписке и диагностике</h3>
+            <h3>Частые вопросы по подписке и диагностике</h3>
             <ul class="feature-list" style="margin-top:8px;">
-              <li><strong>Восстановление покупок</strong>: нажмите «Восстановить покупки» на экране MacRay Pro в приложении под тем же Apple ID.</li>
-              <li><strong>Отмена подписки</strong>: <em>Настройки iOS / Системные настройки macOS → Apple ID → Подписки → MacRay Pro</em>.</li>
+              <li><strong>Восстановление покупок (iOS)</strong>: нажмите «Восстановить покупки» на экране MacRay Pro под тем же Apple ID.</li>
+              <li><strong>Отмена подписки (iOS)</strong>: <em>Настройки → Apple ID → Подписки → MacRay Pro</em> (не позднее чем за 24 часа до продления).</li>
               <li><strong>Возврат средств</strong>: оформляется напрямую через Apple на <a href="https://reportaproblem.apple.com/" target="_blank" rel="noopener noreferrer" style="color:var(--accent-solid);">reportaproblem.apple.com</a>.</li>
-              <li><strong>Диагностика на Mac</strong>: <em>Настройки (⚙) → Основные → Скопировать отчёт об ошибке</em> (лог не содержит вводимых текстов и ключей).</li>
+              <li><strong>Диагностика</strong>: встроенный журнал ошибок содержит только технические коды без пользовательских текстов и API-ключей.</li>
             </ul>
           </div>
         </div>
@@ -1918,13 +1851,13 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <div>© 2026 MacRay · Elnur Kuliev (KingKemal) · macOS &amp; iOS</div>
+      <div>© 2026 MacRay Team · MacRay (macOS) &amp; MacRay Mobile (iOS)</div>
       <div class="footer-links">
         <a href="privacy.html">Privacy Policy</a>
         <a href="terms.html">Terms of Use</a>
         <a href="#support">Поддержка</a>
+        <a href="https://github.com/KingKemal/MacRay/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>
         <a href="https://github.com/KingKemal/MacRay/releases/latest">Релизы macOS</a>
-        <a href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </div>
   </footer>
@@ -2298,7 +2231,7 @@
 
       renderTranslateStatic(false);
 
-      // 7. Copy Buttons & Toast
+      // 7. Copy Utility & Toast (Used for Live Demo Output Copy)
       var toast = document.getElementById('toast');
       var toastTimer = null;
 
@@ -2345,13 +2278,6 @@
           onDone();
         } catch (e) {}
         document.body.removeChild(area);
-      }
-
-      var copyButtons = document.querySelectorAll('[data-copy]');
-      for (var b = 0; b < copyButtons.length; b++) {
-        copyButtons[b].addEventListener('click', function () {
-          copyValue(this.getAttribute('data-copy'), this);
-        });
       }
     })();
   </script>
