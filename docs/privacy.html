@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy — MacRay (macOS &amp; iOS)</title>
+  <meta name="description" content="Политика конфиденциальности (Privacy Policy) для приложений MacRay (macOS) и MacRay Mobile (iOS): нулевая телеметрия, локальное хранение API-ключей в Apple Keychain, офлайн-перевод на устройстве.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23007AFF'/%3E%3Cstop offset='100%25' stop-color='%230052CC'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 44V20h6.4l9.6 14.5L41.6 20H48v24h-5.8V29.4L33.6 42h-3.2l-8.6-12.6V44H16z' fill='%23fff'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('macray-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg-base: #eff3f9;
+      --glass-card: rgba(255, 255, 255, 0.86);
+      --glass-pill: rgba(255, 255, 255, 0.90);
+      --glass-nav: rgba(246, 249, 253, 0.82);
+      --border-hairline: rgba(15, 23, 42, 0.095);
+      --border-strong: rgba(15, 23, 42, 0.14);
+      --specular-top: rgba(255, 255, 255, 0.96);
+      --text-primary: #14171f;
+      --text-secondary: #474f5e;
+      --text-muted: #667085;
+      --accent-start: #007aff;
+      --accent-end: #0062e6;
+      --accent-solid: #007aff;
+      --accent-soft: rgba(0, 122, 255, 0.11);
+      --shadow-card: 0 6px 24px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
+      --code-bg: rgba(20, 23, 31, 0.065);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-base: #070a10;
+        --glass-card: rgba(255, 255, 255, 0.058);
+        --glass-pill: rgba(255, 255, 255, 0.085);
+        --glass-nav: rgba(11, 15, 23, 0.78);
+        --border-hairline: rgba(255, 255, 255, 0.11);
+        --border-strong: rgba(255, 255, 255, 0.19);
+        --specular-top: rgba(255, 255, 255, 0.24);
+        --text-primary: #f5f7fc;
+        --text-secondary: #a5b0c4;
+        --text-muted: #78849a;
+        --accent-start: #0a84ff;
+        --accent-end: #006de6;
+        --accent-solid: #0a84ff;
+        --accent-soft: rgba(10, 132, 255, 0.18);
+        --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.38);
+        --code-bg: rgba(255, 255, 255, 0.09);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-base: #070a10;
+      --glass-card: rgba(255, 255, 255, 0.058);
+      --glass-pill: rgba(255, 255, 255, 0.085);
+      --glass-nav: rgba(11, 15, 23, 0.78);
+      --border-hairline: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.19);
+      --specular-top: rgba(255, 255, 255, 0.24);
+      --text-primary: #f5f7fc;
+      --text-secondary: #a5b0c4;
+      --text-muted: #78849a;
+      --accent-start: #0a84ff;
+      --accent-end: #006de6;
+      --accent-solid: #0a84ff;
+      --accent-soft: rgba(10, 132, 255, 0.18);
+      --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.38);
+      --code-bg: rgba(255, 255, 255, 0.09);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.66;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    code {
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.87em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    a { color: var(--accent-solid); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :is(a, button):focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 2px; }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      background: var(--glass-nav);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .nav-inner {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 16.5px;
+      text-decoration: none;
+    }
+
+    .brand:hover { text-decoration: none; }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(145deg, var(--accent-start), var(--accent-end));
+      display: grid;
+      place-items: center;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-switch {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--glass-pill);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .pill-switch button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .pill-switch button.active {
+      color: #ffffff;
+      background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: 1px solid var(--border-hairline);
+      background: var(--glass-pill);
+      color: var(--text-primary);
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+    }
+
+    .nav-btn:hover { text-decoration: none; border-color: var(--border-strong); }
+
+    main { padding: 44px 0 64px; }
+
+    .doc-card {
+      border-radius: 22px;
+      background: var(--glass-card);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-card), inset 0 1px 0 var(--specular-top);
+      padding: 36px;
+    }
+
+    .doc-meta {
+      display: inline-block;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-solid);
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      margin-bottom: 10px;
+    }
+
+    .updated {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    .summary-box {
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(0, 122, 255, 0.22);
+      margin-bottom: 28px;
+      font-size: 14.5px;
+      color: var(--text-primary);
+    }
+
+    h2 {
+      font-size: 19px;
+      letter-spacing: -0.015em;
+      margin: 28px 0 10px;
+      color: var(--text-primary);
+    }
+
+    p {
+      font-size: 15px;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    ul {
+      margin: 8px 0 14px 20px;
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+
+    li { margin-bottom: 7px; }
+
+    .lang-block[hidden] { display: none; }
+
+    footer {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .doc-card { padding: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-icon" aria-hidden="true">M</span>
+        <span>MacRay</span>
+      </a>
+      <div class="nav-controls">
+        <div class="pill-switch" role="group" aria-label="Язык документа / Document language">
+          <button id="btnRu" class="active" type="button">RU</button>
+          <button id="btnEn" type="button">EN</button>
+        </div>
+        <button id="themeToggle" class="nav-btn" type="button" aria-label="Переключить тему">◐</button>
+        <a class="nav-btn" href="index.html">← На главную</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <!-- RUSSIAN VERSION -->
+      <article id="langRu" class="doc-card lang-block">
+        <span class="doc-meta">MacRay (macOS) &amp; MacRay Mobile (iOS)</span>
+        <h1>Политика конфиденциальности (Privacy Policy)</h1>
+        <p class="updated">Последнее обновление: 5 декабря 2026 г. · Разработчик: Elnur Kuliev (KingKemal)</p>
+
+        <div class="summary-box">
+          <strong>Коротко и честно:</strong> MacRay не собирает аналитику, не использует рекламные трекеры и не продаёт ваши данные. Ваши API-ключи хранятся только локально в Apple Keychain, офлайн-перевод выполняется на устройстве, а при использовании сторонних ИИ-провайдеров (BYOK) текст отправляется напрямую выбранному вами провайдеру без участия серверов MacRay.
+        </div>
+
+        <h2>1. Область действия</h2>
+        <p>Настоящая Политика конфиденциальности распространяется на настольное приложение <strong>MacRay для macOS</strong>, мобильное приложение <strong>MacRay Mobile для iOS</strong> (включая Share Extension, Live Activity / Dynamic Island и App Intents), а также официальный веб-сайт <code>https://kingkemal.github.io/MacRay/</code>.</p>
+
+        <h2>2. Отсутствие сбора персональных данных и трекинга</h2>
+        <ul>
+          <li>Мы <strong>не используем</strong> сторонние SDK аналитики, рекламные сети, профилирование или межсайтовое отслеживание (в <code>PrivacyInfo.xcprivacy</code> заявлено <code>NSPrivacyTracking = false</code> и пустой список собираемых типов данных).</li>
+          <li>Мы <strong>не храним</strong> ваши тексты, историю переводов, словарь, содержимое буфера обмена или API-ключи на каких-либо серверах разработчика.</li>
+          <li>Мы не требуем создания учётной записи MacRay для работы приложения.</li>
+        </ul>
+
+        <h2>3. Локальное хранение API-ключей (BYOK) и данных на устройстве</h2>
+        <ul>
+          <li><strong>Apple Keychain</strong>: если вы подключаете собственные API-ключи (Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek или совместимый endpoint), они сохраняются исключительно локально в защищённом системном хранилище <strong>Apple Keychain</strong> на вашем Mac или iPhone и никогда не передаются разработчику MacRay.</li>
+          <li><strong>Настройки, словарь и история</strong>: предпочтения, личный словарь исключений/терминов, избранное и история переводов (отключена по умолчанию на macOS) хранятся локально на вашем устройстве. При включённом iCloud синхронизация выполняется средствами вашего личного Apple iCloud.</li>
+          <li><strong>Офлайн-перевод и орфография</strong>: встроенный перевод <strong>Apple Offline Translation</strong> и системная проверка орфографии <code>NSSpellChecker</code> выполняются полностью на устройстве без передачи текста в сеть.</li>
+        </ul>
+
+        <h2>4. Работа со сторонними ИИ-провайдерами (BYOK)</h2>
+        <p>Когда вы добровольно активируете стороннего ИИ-провайдера и отправляете текст на перевод, этот текст передаётся <strong>напрямую с вашего устройства</strong> на API выбранного вами провайдера (например, Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek или ваш локальный/пользовательский сервер) по защищённому соединению HTTPS.</p>
+        <p>Обработка данных на стороне такого провайдера регулируется его собственной политикой конфиденциальности и условиями обслуживания. MacRay не выступает прокси-сервером, не логирует запросы и не взимает наценку на токены.</p>
+
+        <h2>5. Системные разрешения (macOS и iOS)</h2>
+        <ul>
+          <li><strong>Универсальный доступ (Accessibility) на macOS</strong>: используется исключительно локально для автопереключения раскладки клавиатуры (<code>CGEventTap</code>) и вставки перевода. Буфер текущего слова существует только в оперативной памяти (volatile), никогда не сохраняется на диск и автоматически очищается и отключается при вводе в защищённые поля паролей (<code>SecureEventInput</code> / <code>AXSecureTextField</code>).</li>
+          <li><strong>Микрофон и распознавание речи на iOS</strong>: запрашиваются только если вы запускаете голосовой режим диалога в MacRay Mobile; аудио используется исключительно для распознавания вашей речи системными средствами Apple и не отправляется разработчику. На macOS микрофон и камера не запрашиваются.</li>
+        </ul>
+
+        <h2>6. Покупки и подписки через Apple App Store</h2>
+        <p>Оплата, биллинг, продление, возврат средств и «Семейный доступ» для подписки <strong>MacRay Pro</strong> полностью обрабатываются компанией Apple через StoreKit и ваш аккаунт Apple ID. Разработчик MacRay не имеет доступа к данным вашей банковской карты или платёжным реквизитам Apple ID.</p>
+
+        <h2>7. Диагностические логи и проверка обновлений</h2>
+        <ul>
+          <li><strong>Технический лог</strong>: локальный журнал диагностики (<code>~/Library/Logs/MacRay/macray.log</code> на macOS и экран диагностики на iOS) записывает только технические события и коды ошибок. Вводимый текст, переводы, буфер обмена, пароли и API-ключи строго исключены и редактируются (redacted). Лог отправляется только если вы сами решите переслать его в поддержку.</li>
+          <li><strong>Обновления на macOS</strong>: при включённой проверке обновлений приложение делает анонимный запрос к публичному GitHub Releases API (<code>api.github.com/repos/KingKemal/MacRay/releases/latest</code>) без передачи персональных идентификаторов.</li>
+        </ul>
+
+        <h2>8. Удаление данных и права пользователя</h2>
+        <p>Поскольку все данные хранятся локально на вашем устройстве, вы можете в любой момент удалить сохранённые API-ключи, очистить историю и словарь в настройках приложения или удалить приложение целиком (что полностью удаляет локальный контейнер данных).</p>
+
+        <h2>9. Контакты</h2>
+        <p>По любым вопросам, связанным с конфиденциальностью, пишите разработчику:</p>
+        <ul>
+          <li>Email: <a href="mailto:kulievelnur1986@gmail.com">kulievelnur1986@gmail.com</a></li>
+          <li>GitHub: <a href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">https://github.com/KingKemal/MacRay</a></li>
+        </ul>
+
+        <footer>
+          <span>© 2026 MacRay · Elnur Kuliev</span>
+          <div class="footer-links">
+            <a href="index.html">Главная</a>
+            <a href="terms.html">Terms of Use</a>
+            <a href="index.html#support">Поддержка</a>
+          </div>
+        </footer>
+      </article>
+
+      <!-- ENGLISH VERSION (For App Store Review & International Users) -->
+      <article id="langEn" class="doc-card lang-block" hidden>
+        <span class="doc-meta">MacRay (macOS) &amp; MacRay Mobile (iOS)</span>
+        <h1>Privacy Policy</h1>
+        <p class="updated">Last updated: December 5, 2026 · Developer: Elnur Kuliev (KingKemal)</p>
+
+        <div class="summary-box">
+          <strong>Summary:</strong> MacRay collects zero analytics, uses zero advertising trackers, and never sells your data. Your BYOK API keys are stored exclusively in local Apple Keychain, Apple Offline Translation runs completely on-device, and optional AI translation requests go directly from your device to the provider you choose without passing through MacRay servers.
+        </div>
+
+        <h2>1. Scope</h2>
+        <p>This Privacy Policy applies to <strong>MacRay for macOS</strong>, <strong>MacRay Mobile for iOS</strong> (including Share/Translate Extension, Live Activities / Dynamic Island, and App Intents), and the official website at <code>https://kingkemal.github.io/MacRay/</code>.</p>
+
+        <h2>2. Zero Data Collection &amp; Zero Tracking</h2>
+        <ul>
+          <li>MacRay does <strong>not</strong> include third-party analytics SDKs, advertising networks, behavioral profiling, or cross-app tracking (declared in <code>PrivacyInfo.xcprivacy</code> as <code>NSPrivacyTracking = false</code> with an empty collected data types list).</li>
+          <li>We do <strong>not</strong> operate backend servers that store your text, translations, personal dictionary, clipboard contents, or API keys.</li>
+          <li>No MacRay account registration is required.</li>
+        </ul>
+
+        <h2>3. Local Storage &amp; Apple Keychain (BYOK)</h2>
+        <ul>
+          <li><strong>API Keys in Apple Keychain</strong>: When you connect your own API keys (Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek, or a custom OpenAI-compatible endpoint), keys are stored strictly on-device in <strong>Apple Keychain</strong> and are never transmitted to the MacRay developer.</li>
+          <li><strong>On-Device Settings, Dictionary &amp; History</strong>: Preferences, personal dictionaries, favorites, and optional translation history remain locally on your device. If you enable iCloud sync, synchronization uses your personal Apple iCloud container.</li>
+          <li><strong>On-Device Offline Translation &amp; Spellcheck</strong>: Built-in <strong>Apple Offline Translation</strong> and macOS <code>NSSpellChecker</code> run entirely on-device without sending text over the network.</li>
+        </ul>
+
+        <h2>4. Direct Requests to User-Selected AI Providers (BYOK)</h2>
+        <p>If you explicitly configure and choose a third-party AI provider, text you submit for translation is transmitted <strong>directly from your device</strong> to that provider's API over HTTPS. Data handling by any third-party provider is governed solely by that provider's own privacy policy and terms. MacRay does not proxy, inspect, log, or mark up your requests.</p>
+
+        <h2>5. System Permissions</h2>
+        <ul>
+          <li><strong>macOS Accessibility Permission</strong>: Used exclusively on-device for automatic keyboard layout switching (<code>CGEventTap</code>) and pasting translations. The active word buffer exists strictly in volatile RAM, is never persisted to disk, and automatically clears and pauses inside secure password fields (<code>SecureEventInput</code> / <code>AXSecureTextField</code>).</li>
+          <li><strong>iOS Microphone &amp; Speech Recognition</strong>: Requested only if you use voice conversation mode in MacRay Mobile. Audio is processed via Apple's speech frameworks solely to transcribe your speech and is never sent to the developer. macOS MacRay never requests microphone or camera access.</li>
+        </ul>
+
+        <h2>6. App Store Subscriptions &amp; Payments</h2>
+        <p>All <strong>MacRay Pro</strong> subscription billing, renewals, Family Sharing, and refund requests are processed directly by Apple via StoreKit and your Apple ID. The developer never receives your credit card or payment account details.</p>
+
+        <h2>7. Diagnostics &amp; Update Checks</h2>
+        <ul>
+          <li><strong>Local Diagnostic Logs</strong>: Optional local diagnostic logs (<code>~/Library/Logs/MacRay/macray.log</code> on macOS and in-app Diagnostics on iOS) store only technical error metadata. User keystrokes, translations, clipboard data, passwords, and API keys are never logged and are actively redacted. Logs remain on-device unless you explicitly send them to support.</li>
+          <li><strong>macOS Update Checks</strong>: When enabled, MacRay queries the public GitHub Releases API (<code>api.github.com/repos/KingKemal/MacRay/releases/latest</code>) anonymously without personal identifiers.</li>
+        </ul>
+
+        <h2>8. Data Control &amp; Deletion</h2>
+        <p>Because your data stays on your device, you can remove stored API keys, clear history or dictionaries inside Settings at any time, or delete the app to remove all local app data.</p>
+
+        <h2>9. Contact</h2>
+        <p>If you have any privacy questions or requests, please contact the developer:</p>
+        <ul>
+          <li>Email: <a href="mailto:kulievelnur1986@gmail.com">kulievelnur1986@gmail.com</a></li>
+          <li>GitHub: <a href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">https://github.com/KingKemal/MacRay</a></li>
+        </ul>
+
+        <footer>
+          <span>© 2026 MacRay · Elnur Kuliev</span>
+          <div class="footer-links">
+            <a href="index.html">Home</a>
+            <a href="terms.html">Terms of Use</a>
+            <a href="index.html#support">Support</a>
+          </div>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+      var themeToggle = document.getElementById('themeToggle');
+      function effectiveTheme() {
+        var explicit = root.getAttribute('data-theme');
+        if (explicit === 'light' || explicit === 'dark') return explicit;
+        return darkMedia.matches ? 'dark' : 'light';
+      }
+      function renderTheme() {
+        themeToggle.textContent = effectiveTheme() === 'dark' ? '☀️' : '🌙';
+      }
+      renderTheme();
+      themeToggle.addEventListener('click', function () {
+        var next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        try { localStorage.setItem('macray-theme', next); } catch (e) {}
+        renderTheme();
+      });
+
+      var btnRu = document.getElementById('btnRu');
+      var btnEn = document.getElementById('btnEn');
+      var langRu = document.getElementById('langRu');
+      var langEn = document.getElementById('langEn');
+
+      function setLang(code) {
+        var isEn = code === 'en';
+        langRu.hidden = isEn;
+        langEn.hidden = !isEn;
+        btnRu.classList.toggle('active', !isEn);
+        btnEn.classList.toggle('active', isEn);
+        document.documentElement.lang = isEn ? 'en' : 'ru';
+      }
+
+      btnRu.addEventListener('click', function () { setLang('ru'); });
+      btnEn.addEventListener('click', function () { setLang('en'); });
+
+      if (window.location.search.indexOf('lang=en') !== -1 || window.location.hash === '#en') {
+        setLang('en');
+      } else if (navigator.language && navigator.language.toLowerCase().indexOf('ru') !== 0 && window.location.search.indexOf('lang=ru') === -1) {
+        setLang('en');
+      }
+    })();
+  </script>
+</body>
+</html>

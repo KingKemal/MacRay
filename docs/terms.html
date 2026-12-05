@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terms of Use — MacRay (macOS &amp; iOS)</title>
+  <meta name="description" content="Условия использования (Terms of Use / EULA) для MacRay (macOS) и MacRay Mobile (iOS): подписка MacRay Pro, автопродление, отмена в настройках Apple ID, бесплатный офлайн-режим и BYOK.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23007AFF'/%3E%3Cstop offset='100%25' stop-color='%230052CC'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 44V20h6.4l9.6 14.5L41.6 20H48v24h-5.8V29.4L33.6 42h-3.2l-8.6-12.6V44H16z' fill='%23fff'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('macray-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg-base: #eff3f9;
+      --glass-card: rgba(255, 255, 255, 0.86);
+      --glass-pill: rgba(255, 255, 255, 0.90);
+      --glass-nav: rgba(246, 249, 253, 0.82);
+      --border-hairline: rgba(15, 23, 42, 0.095);
+      --border-strong: rgba(15, 23, 42, 0.14);
+      --specular-top: rgba(255, 255, 255, 0.96);
+      --text-primary: #14171f;
+      --text-secondary: #474f5e;
+      --text-muted: #667085;
+      --accent-start: #007aff;
+      --accent-end: #0062e6;
+      --accent-solid: #007aff;
+      --accent-soft: rgba(0, 122, 255, 0.11);
+      --shadow-card: 0 6px 24px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
+      --code-bg: rgba(20, 23, 31, 0.065);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-base: #070a10;
+        --glass-card: rgba(255, 255, 255, 0.058);
+        --glass-pill: rgba(255, 255, 255, 0.085);
+        --glass-nav: rgba(11, 15, 23, 0.78);
+        --border-hairline: rgba(255, 255, 255, 0.11);
+        --border-strong: rgba(255, 255, 255, 0.19);
+        --specular-top: rgba(255, 255, 255, 0.24);
+        --text-primary: #f5f7fc;
+        --text-secondary: #a5b0c4;
+        --text-muted: #78849a;
+        --accent-start: #0a84ff;
+        --accent-end: #006de6;
+        --accent-solid: #0a84ff;
+        --accent-soft: rgba(10, 132, 255, 0.18);
+        --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.38);
+        --code-bg: rgba(255, 255, 255, 0.09);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-base: #070a10;
+      --glass-card: rgba(255, 255, 255, 0.058);
+      --glass-pill: rgba(255, 255, 255, 0.085);
+      --glass-nav: rgba(11, 15, 23, 0.78);
+      --border-hairline: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.19);
+      --specular-top: rgba(255, 255, 255, 0.24);
+      --text-primary: #f5f7fc;
+      --text-secondary: #a5b0c4;
+      --text-muted: #78849a;
+      --accent-start: #0a84ff;
+      --accent-end: #006de6;
+      --accent-solid: #0a84ff;
+      --accent-soft: rgba(10, 132, 255, 0.18);
+      --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.38);
+      --code-bg: rgba(255, 255, 255, 0.09);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.66;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    code {
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 0.87em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    a { color: var(--accent-solid); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :is(a, button):focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 2px; }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      background: var(--glass-nav);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .nav-inner {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 16.5px;
+      text-decoration: none;
+    }
+
+    .brand:hover { text-decoration: none; }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(145deg, var(--accent-start), var(--accent-end));
+      display: grid;
+      place-items: center;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-switch {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--glass-pill);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .pill-switch button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .pill-switch button.active {
+      color: #ffffff;
+      background: linear-gradient(180deg, var(--accent-start), var(--accent-end));
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: 1px solid var(--border-hairline);
+      background: var(--glass-pill);
+      color: var(--text-primary);
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+    }
+
+    .nav-btn:hover { text-decoration: none; border-color: var(--border-strong); }
+
+    main { padding: 44px 0 64px; }
+
+    .doc-card {
+      border-radius: 22px;
+      background: var(--glass-card);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-card), inset 0 1px 0 var(--specular-top);
+      padding: 36px;
+    }
+
+    .doc-meta {
+      display: inline-block;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-solid);
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      margin-bottom: 10px;
+    }
+
+    .updated {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    .summary-box {
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(0, 122, 255, 0.22);
+      margin-bottom: 28px;
+      font-size: 14.5px;
+      color: var(--text-primary);
+    }
+
+    h2 {
+      font-size: 19px;
+      letter-spacing: -0.015em;
+      margin: 28px 0 10px;
+      color: var(--text-primary);
+    }
+
+    p {
+      font-size: 15px;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    ul {
+      margin: 8px 0 14px 20px;
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+
+    li { margin-bottom: 7px; }
+
+    .lang-block[hidden] { display: none; }
+
+    footer {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .doc-card { padding: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-icon" aria-hidden="true">M</span>
+        <span>MacRay</span>
+      </a>
+      <div class="nav-controls">
+        <div class="pill-switch" role="group" aria-label="Язык документа / Document language">
+          <button id="btnRu" class="active" type="button">RU</button>
+          <button id="btnEn" type="button">EN</button>
+        </div>
+        <button id="themeToggle" class="nav-btn" type="button" aria-label="Переключить тему">◐</button>
+        <a class="nav-btn" href="index.html">← На главную</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <!-- RUSSIAN VERSION -->
+      <article id="langRu" class="doc-card lang-block">
+        <span class="doc-meta">MacRay (macOS) &amp; MacRay Mobile (iOS)</span>
+        <h1>Условия использования (Terms of Use / EULA)</h1>
+        <p class="updated">Последнее обновление: 5 декабря 2026 г. · Разработчик: Elnur Kuliev (KingKemal)</p>
+
+        <div class="summary-box">
+          <strong>Главное о подписке MacRay Pro:</strong> единая автопродлеваемая подписка на аккаунт Apple ID для MacRay (macOS) и MacRay Mobile (iOS). Оплата списывается через Apple App Store; подписка продлевается автоматически, если не отключить её минимум за 24 часа до окончания текущего периода в настройках Apple ID. Сторонние API-ключи (BYOK) подключаются напрямую пользователем с 0% наценки MacRay.
+        </div>
+
+        <h2>1. Принятие условий и назначение</h2>
+        <p>Устанавливая или используя <strong>MacRay (macOS)</strong> либо <strong>MacRay Mobile (iOS)</strong>, вы соглашаетесь с настоящими Условиями использования и <a href="privacy.html">Политикой конфиденциальности</a>. Приложения предназначены для перевода текста и диалогов, проверки орфографии и (на macOS) помощи с переключением раскладки клавиатуры.</p>
+
+        <h2>2. Бесплатный офлайн-режим и подписка MacRay Pro</h2>
+        <ul>
+          <li><strong>Бесплатный офлайн-режим</strong>: базовый перевод на устройстве через системный фреймворк Apple Translation доступен бесплатно.</li>
+          <li><strong>Единая подписка MacRay Pro</strong>: открывает расширенные функции приложения (включая мульти-ИИ каскад с авто-фоллбеком, адаптацию стиля и тона, проверку обратного смысла, безлимитный личный словарь и синхронизацию настроек через iCloud) на устройствах Mac и iPhone, привязанных к одному Apple ID.</li>
+          <li><strong>Доступные планы</strong>: <em>MacRay Pro Месяц</em> (1 месяц) и <em>MacRay Pro Год</em> (1 год), с поддержкой «Семейного доступа» Apple (Family Sharing). Точная стоимость в вашей местной валюте всегда отображается в приложении и в App Store до подтверждения покупки.</li>
+        </ul>
+
+        <h2>3. Оплата, автопродление, отмена и возврат (App Store)</h2>
+        <ul>
+          <li><strong>Списание оплаты</strong>: оплата списывается с вашего аккаунта Apple ID после подтверждения покупки в App Store.</li>
+          <li><strong>Автопродление</strong>: подписка продлевается автоматически по окончании расчётного периода, если автопродление не отключено не позднее чем за <strong>24 часа</strong> до завершения текущего периода. Списание за продление происходит в течение 24 часов до окончания текущего периода.</li>
+          <li><strong>Бесплатный пробный период (если предоставляется)</strong>: любая неиспользованная часть пробного периода аннулируется при оформлении платной подписки.</li>
+          <li><strong>Управление и отмена</strong>: вы можете управлять подпиской или отключить автопродление в любой момент в разделе <em>Настройки → [Ваше имя / Apple ID] → Подписки → MacRay Pro</em> на iPhone или в системных настройках Apple ID / App Store на Mac.</li>
+          <li><strong>Восстановление покупок</strong>: для переноса подписки на другое устройство под тем же Apple ID используйте кнопку «Восстановить покупки» в приложении.</li>
+          <li><strong>Возврат средств</strong>: все финансовые операции и запросы на возврат обрабатываются исключительно компанией Apple через <a href="https://reportaproblem.apple.com/" target="_blank" rel="noopener noreferrer">reportaproblem.apple.com</a>.</li>
+        </ul>
+
+        <h2>4. Собственные API-ключи (BYOK) и сторонние сервисы</h2>
+        <p>MacRay позволяет подключать ваши собственные API-ключи сторонних ИИ-провайдеров (Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek, Local Ollama и др.). Подписка MacRay Pro оплачивает исключительно программные функции приложения MacRay и <strong>не включает</strong> квоту токенов сторонних сервисов.</p>
+        <p>Вы самостоятельно соблюдаете правила, лимиты и тарифы выбранного вами ИИ-провайдера. MacRay не добавляет никакой наценки на токены, не контролирует доступность сторонних API и не несёт ответственности за сбои или изменение условий третьих сторон.</p>
+
+        <h2>5. Лицензия, ограничения и отказ от гарантий</h2>
+        <p>Приложения, распространяемые через Apple App Store, также регулируются Стандартным лицензионным соглашением Apple (<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener noreferrer">Apple Standard EULA</a>). Приложение предоставляется «как есть» (<em>as is</em>). Автоматический перевод (как офлайн, так и ИИ) может содержать неточности — не используйте его без проверки для критически важных юридических, медицинских или финансовых документов.</p>
+
+        <h2>6. Изменение условий и контакты</h2>
+        <p>Мы можем обновлять настоящие Условия по мере развития приложений. Актуальная версия всегда опубликована на этой странице с датой обновления. По вопросам поддержки и условиям использования обращайтесь:</p>
+        <ul>
+          <li>Email: <a href="mailto:kulievelnur1986@gmail.com">kulievelnur1986@gmail.com</a></li>
+          <li>GitHub: <a href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">https://github.com/KingKemal/MacRay</a></li>
+        </ul>
+
+        <footer>
+          <span>© 2026 MacRay · Elnur Kuliev</span>
+          <div class="footer-links">
+            <a href="index.html">Главная</a>
+            <a href="privacy.html">Privacy Policy</a>
+            <a href="index.html#support">Поддержка</a>
+          </div>
+        </footer>
+      </article>
+
+      <!-- ENGLISH VERSION (For App Store Review & International Users) -->
+      <article id="langEn" class="doc-card lang-block" hidden>
+        <span class="doc-meta">MacRay (macOS) &amp; MacRay Mobile (iOS)</span>
+        <h1>Terms of Use (EULA)</h1>
+        <p class="updated">Last updated: December 5, 2026 · Developer: Elnur Kuliev (KingKemal)</p>
+
+        <div class="summary-box">
+          <strong>Subscription Summary:</strong> MacRay Pro is a unified auto-renewable subscription tied to your Apple ID covering MacRay (macOS) and MacRay Mobile (iOS). Payment is charged via Apple App Store; subscriptions renew automatically unless canceled at least 24 hours before the end of the current period in your Apple ID Settings. Third-party BYOK API keys are connected directly by you with 0% MacRay markup.
+        </div>
+
+        <h2>1. Acceptance &amp; Purpose</h2>
+        <p>By downloading or using <strong>MacRay (macOS)</strong> or <strong>MacRay Mobile (iOS)</strong>, you agree to these Terms of Use and our <a href="privacy.html">Privacy Policy</a>. The apps provide fast text and dialogue translation, spellchecking, and (on macOS) keyboard layout switching assistance.</p>
+
+        <h2>2. Free Offline Mode &amp; MacRay Pro Subscription</h2>
+        <ul>
+          <li><strong>Free Offline Mode</strong>: On-device translation powered by Apple's built-in Translation framework is available free of charge.</li>
+          <li><strong>Unified MacRay Pro Subscription</strong>: Unlocks pro application features — including multi-AI provider cascade with automatic fallback, tone/style adaptation, back-translation meaning check, unlimited personal dictionary, and iCloud settings sync — across Mac and iPhone devices signed into the same Apple ID.</li>
+          <li><strong>Subscription Plans</strong>: <em>MacRay Pro Monthly</em> (1-month period) and <em>MacRay Pro Yearly</em> (1-year period), supporting Apple Family Sharing. Exact pricing in your local currency is displayed in-app and in the App Store before you confirm purchase.</li>
+        </ul>
+
+        <h2>3. Billing, Auto-Renewal, Cancellation &amp; Refunds</h2>
+        <ul>
+          <li><strong>Payment</strong>: Payment is charged to your Apple ID account upon confirmation of purchase.</li>
+          <li><strong>Auto-Renewal</strong>: Your subscription automatically renews unless auto-renew is turned off at least <strong>24 hours</strong> before the end of the current billing period. Your Apple ID account will be charged for renewal within 24 hours prior to the end of the current period.</li>
+          <li><strong>Free Trial (if offered)</strong>: Any unused portion of a free trial period is forfeited when you purchase a subscription.</li>
+          <li><strong>Managing &amp; Canceling</strong>: You can manage your subscription and turn off auto-renewal at any time in your device's <em>Settings → [Your Name / Apple ID] → Subscriptions → MacRay Pro</em>.</li>
+          <li><strong>Restore Purchases</strong>: Use the in-app "Restore Purchases" button on any device signed into the same Apple ID.</li>
+          <li><strong>Refunds</strong>: All billing and refund requests are handled exclusively by Apple via <a href="https://reportaproblem.apple.com/" target="_blank" rel="noopener noreferrer">reportaproblem.apple.com</a>.</li>
+        </ul>
+
+        <h2>4. Bring Your Own Key (BYOK) &amp; Third-Party Providers</h2>
+        <p>MacRay allows you to connect your own API keys from third-party AI providers (such as Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek, or Local Ollama). A MacRay Pro subscription covers MacRay app features only and does <strong>not</strong> include third-party API token credits.</p>
+        <p>You are responsible for complying with the terms, quotas, and pricing of your chosen AI providers. MacRay adds zero markup on tokens and is not responsible for third-party API downtime or policy changes.</p>
+
+        <h2>5. License &amp; Disclaimer</h2>
+        <p>Apps distributed via the Apple App Store are additionally subject to Apple's <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener noreferrer">Standard Licensed Application End User License Agreement (EULA)</a>. The apps are provided "as is". Automated translations may contain errors; always verify translations before relying on them for legal, medical, or financial matters.</p>
+
+        <h2>6. Changes &amp; Contact</h2>
+        <p>We may update these Terms of Use as the apps evolve. The latest version is always published on this page. For support or inquiries:</p>
+        <ul>
+          <li>Email: <a href="mailto:kulievelnur1986@gmail.com">kulievelnur1986@gmail.com</a></li>
+          <li>GitHub: <a href="https://github.com/KingKemal/MacRay" target="_blank" rel="noopener noreferrer">https://github.com/KingKemal/MacRay</a></li>
+        </ul>
+
+        <footer>
+          <span>© 2026 MacRay · Elnur Kuliev</span>
+          <div class="footer-links">
+            <a href="index.html">Home</a>
+            <a href="privacy.html">Privacy Policy</a>
+            <a href="index.html#support">Support</a>
+          </div>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+      var themeToggle = document.getElementById('themeToggle');
+      function effectiveTheme() {
+        var explicit = root.getAttribute('data-theme');
+        if (explicit === 'light' || explicit === 'dark') return explicit;
+        return darkMedia.matches ? 'dark' : 'light';
+      }
+      function renderTheme() {
+        themeToggle.textContent = effectiveTheme() === 'dark' ? '☀️' : '🌙';
+      }
+      renderTheme();
+      themeToggle.addEventListener('click', function () {
+        var next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        try { localStorage.setItem('macray-theme', next); } catch (e) {}
+        renderTheme();
+      });
+
+      var btnRu = document.getElementById('btnRu');
+      var btnEn = document.getElementById('btnEn');
+      var langRu = document.getElementById('langRu');
+      var langEn = document.getElementById('langEn');
+
+      function setLang(code) {
+        var isEn = code === 'en';
+        langRu.hidden = isEn;
+        langEn.hidden = !isEn;
+        btnRu.classList.toggle('active', !isEn);
+        btnEn.classList.toggle('active', isEn);
+        document.documentElement.lang = isEn ? 'en' : 'ru';
+      }
+
+      btnRu.addEventListener('click', function () { setLang('ru'); });
+      btnEn.addEventListener('click', function () { setLang('en'); });
+
+      if (window.location.search.indexOf('lang=en') !== -1 || window.location.hash === '#en') {
+        setLang('en');
+      } else if (navigator.language && navigator.language.toLowerCase().indexOf('ru') !== 0 && window.location.search.indexOf('lang=ru') === -1) {
+        setLang('en');
+      }
+    })();
+  </script>
+</body>
+</html>
