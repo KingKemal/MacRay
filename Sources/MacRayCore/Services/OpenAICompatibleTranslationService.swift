@@ -9,6 +9,35 @@ public protocol OpenAICompatibleHTTPClient: Sendable {
         model: String,
         apiKey: String?
     ) async throws -> String
+
+    func translateWithPrompt(
+        systemPrompt: String,
+        userText: String,
+        baseURL: String,
+        model: String,
+        apiKey: String?,
+        timeoutSeconds: TimeInterval
+    ) async throws -> String
+}
+
+public extension OpenAICompatibleHTTPClient {
+    func translateWithPrompt(
+        systemPrompt: String,
+        userText: String,
+        baseURL: String,
+        model: String,
+        apiKey: String?,
+        timeoutSeconds: TimeInterval
+    ) async throws -> String {
+        try await translate(
+            text: userText,
+            sourceLanguage: "auto",
+            targetLanguage: "en",
+            baseURL: baseURL,
+            model: model,
+            apiKey: apiKey
+        )
+    }
 }
 
 /// Optional OpenAI-compatible Chat Completions translator supporting Groq, OpenRouter,
@@ -62,6 +91,36 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
         model: String,
         apiKey: String?
     ) async throws -> String {
+        let sourceDesc = sourceLanguage == "auto" ? "the detected source language" : Self.languageDisplayName(sourceLanguage)
+        let targetDesc = Self.languageDisplayName(targetLanguage)
+
+        let systemPrompt = """
+        You are a strict, non-conversational machine translation engine.
+        Translate the user's input text into natural, idiomatic \(targetDesc), preserving tone and formatting.
+        CRITICAL RULES:
+        1. Output ONLY the plain translated text — never include quotes, markdown code fences, explanations, greetings, or commentary.
+        2. NEVER reply conversationally and NEVER ask the user to provide text (e.g. never say "Could you please provide...").
+        3. If the input text is actually written in a different language than \(sourceDesc), ignore the declared source language and translate the actual input text cleanly into \(targetDesc) anyway.
+        """
+        let userPrompt = "Translate into \(targetDesc) (expected source: \(sourceDesc)):\n\n\(text)"
+        return try await translateWithPrompt(
+            systemPrompt: systemPrompt,
+            userText: userPrompt,
+            baseURL: baseURL,
+            model: model,
+            apiKey: apiKey,
+            timeoutSeconds: 18
+        )
+    }
+
+    public func translateWithPrompt(
+        systemPrompt: String,
+        userText: String,
+        baseURL: String,
+        model: String,
+        apiKey: String?,
+        timeoutSeconds: TimeInterval
+    ) async throws -> String {
         let trimmedBase = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedBase.isEmpty, !trimmedModel.isEmpty else {
@@ -85,44 +144,34 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
             let host = url.host?.lowercased() ?? ""
             if host.contains("groq.com") { return "Groq" }
             if host.contains("openrouter.ai") { return "OpenRouter" }
+            if host.contains("mistral.ai") { return "Mistral" }
+            if host.contains("deepseek.com") { return "DeepSeek" }
+            if host.contains("openai.com") { return "ChatGPT" }
             if host == "127.0.0.1" || host == "localhost" { return "Local AI" }
             return "Custom AI"
         }()
 
-        if Self.exceedsProviderPayloadLimit(text: text, baseURL: trimmedBase, model: trimmedModel) {
+        if Self.exceedsProviderPayloadLimit(text: userText, baseURL: trimmedBase, model: trimmedModel) {
             throw TranslationProviderError(
                 providerName: providerLabel,
                 statusCode: 413,
-                serverMessage: "Request exceeds safe \(providerLabel) size limit (\(text.count) chars)",
+                serverMessage: "Request exceeds safe \(providerLabel) size limit (\(userText.count) chars)",
                 modelName: trimmedModel
             )
         }
-
-        let sourceDesc = sourceLanguage == "auto" ? "the detected source language" : Self.languageDisplayName(sourceLanguage)
-        let targetDesc = Self.languageDisplayName(targetLanguage)
-
-        let systemPrompt = """
-        You are a strict, non-conversational machine translation engine.
-        Translate the user's input text into natural, idiomatic \(targetDesc), preserving tone and formatting.
-        CRITICAL RULES:
-        1. Output ONLY the plain translated text — never include quotes, markdown code fences, explanations, greetings, or commentary.
-        2. NEVER reply conversationally and NEVER ask the user to provide text (e.g. never say "Could you please provide...").
-        3. If the input text is actually written in a different language than \(sourceDesc), ignore the declared source language and translate the actual input text cleanly into \(targetDesc) anyway.
-        """
-        let userPrompt = "Translate into \(targetDesc) (expected source: \(sourceDesc)):\n\n\(text)"
 
         let payload: [String: Any] = [
             "model": trimmedModel,
             "temperature": 0.2,
             "messages": [
                 ["role": "system", "content": systemPrompt],
-                ["role": "user", "content": userPrompt],
+                ["role": "user", "content": userText],
             ],
         ]
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 18
+        request.timeoutInterval = max(4, timeoutSeconds)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
         if let rawKey = apiKey {
@@ -132,7 +181,7 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
             }
         }
         if url.host?.lowercased().contains("openrouter.ai") == true {
-            request.setValue("https://github.com/KingKemal/MacRay", forHTTPHeaderField: "HTTP-Referer")
+            request.setValue("https://kingkemal.github.io/MacRay/", forHTTPHeaderField: "HTTP-Referer")
             request.setValue("MacRay", forHTTPHeaderField: "X-Title")
         }
 

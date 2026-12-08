@@ -706,36 +706,312 @@ struct SwitcherSettingsSection: View {
     }
 }
 
-// MARK: - 3. Translator, Apple Offline, Gemini AI & OpenAI-Compatible Providers
+// MARK: - 3. Translator, Apple Offline & Multi-Provider AI Cascade (Groq / Gemini / OpenRouter + Backups)
 
 struct TranslatorAndAISection: View {
     @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
-    @State private var geminiKeyInput: String = ""
-    @State private var openAIKeyInput: String = ""
+    @State private var expandedProvider: MacRayAIProvider? = nil
+    @State private var isBackupProvidersExpanded: Bool = false
 
     private let sourceLanguages = ["auto", "ru", "en", "th", "de", "fr", "es", "uk", "tr", "ja", "zh-Hans", "ko", "pt", "it", "pl", "ar"]
     private let targetLanguages = ["th", "ru", "en", "de", "fr", "es", "uk", "tr", "ja", "zh-Hans", "ko", "pt", "it", "pl", "ar"]
 
+    private var isRU: Bool {
+        state.localizer.languageCode == "ru"
+    }
+
+    private var routingSelectionBinding: Binding<String> {
+        Binding(
+            get: {
+                if state.settings.translationRoutingMode == .appleOfflineOnly {
+                    return "apple_offline"
+                }
+                if let single = state.settings.preferredSingleAIProvider {
+                    return "provider:\(single.rawValue)"
+                }
+                switch state.settings.translationRoutingMode {
+                case .auto: return "auto"
+                case .geminiAPI: return "provider:gemini"
+                case .openAICompatible:
+                    let mapped: MacRayAIProvider = {
+                        switch state.settings.openAIPreset {
+                        case .groq: return .groq
+                        case .openRouter: return .openRouter
+                        case .ollama: return .ollama
+                        case .custom: return .custom
+                        }
+                    }()
+                    return "provider:\(mapped.rawValue)"
+                case .appleOfflineOnly:
+                    return "apple_offline"
+                }
+            },
+            set: { newValue in
+                HapticFeedback.light()
+                if newValue == "auto" {
+                    state.selectRoutingOption(mode: .auto, singleProvider: nil)
+                } else if newValue == "apple_offline" {
+                    state.selectRoutingOption(mode: .appleOfflineOnly, singleProvider: nil)
+                } else if newValue.hasPrefix("provider:"),
+                          let pid = MacRayAIProvider(rawValue: String(newValue.dropFirst("provider:".count))) {
+                    let mode: TranslationRoutingMode = (pid == .gemini) ? .geminiAPI : .openAICompatible
+                    state.selectRoutingOption(mode: mode, singleProvider: pid)
+                }
+            }
+        )
+    }
+
     var body: some View {
+        cascadeAndRoutingCard
+        freeCoreProvidersCard
+        backupProvidersCard
+        translatorPreferencesCard
+            .task {
+                await state.refreshProviderRuntimeSnapshot()
+                if state.allConfiguredProviders.contains(where: { MacRayAIProvider.backupProviders.contains($0) }) {
+                    isBackupProvidersExpanded = true
+                }
+            }
+    }
+
+    // MARK: - Smart Cascade & Routing Card
+
+    private var cascadeAndRoutingCard: some View {
+        let configuredCount = state.allConfiguredProviders.count
+        let cascadeItems = state.configuredCascadeProviders
+
+        return GlassSectionCard(
+            title: isRU ? "Каскад ИИ-провайдеров и режим работы" : "AI Provider Cascade & Routing",
+            symbolName: "point.3.connected.trianglepath.dotted",
+            accent: .blue
+        ) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(
+                        isRU
+                            ? "Связка Groq → Gemini → OpenRouter + резерв автоматически подменяет провайдера при лимитах или сбоях."
+                            : "Groq → Gemini → OpenRouter + backups automatically fail over on rate limits, timeouts, or errors."
+                    )
+                    .font(.system(size: 13))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                    Spacer(minLength: 8)
+
+                    Text(isRU ? "Подключено: \(configuredCount)" : "Connected: \(configuredCount)")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(configuredCount > 0 ? Color.green : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule().fill((configuredCount > 0 ? Color.green : Color.secondary).opacity(0.14))
+                        )
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+
+                DescribedPicker(
+                    title: state.t("setting.routingMode.title"),
+                    description: isRU
+                        ? "В режиме «Авто-каскад» используются подключённые ИИ по приоритету, затем Apple Offline."
+                        : "In Auto Cascade, connected AI providers run by priority before falling back to Apple Offline.",
+                    selection: routingSelectionBinding
+                ) {
+                    Text(isRU ? "Авто-каскад (ИИ → Apple Offline)" : "Auto Cascade (AI → Apple Offline)")
+                        .tag("auto")
+                    ForEach(state.allConfiguredProviders) { provider in
+                        Text("\(provider.displayName)").tag("provider:\(provider.rawValue)")
+                    }
+                    Text(state.t("routing.appleOffline"))
+                        .tag("apple_offline")
+                }
+
+                Divider()
+
+                DescribedToggle(
+                    title: isRU ? "Автопереход на резерв при лимите / сбое" : "Auto-fallback on limit or error",
+                    description: isRU
+                        ? "При HTTP 429, 413, таймауте или 5xx провайдер уходит на паузу, а запрос идёт в следующий ИИ или Apple Offline."
+                        : "On HTTP 429, 413, timeout, or 5xx, puts the provider on cooldown and routes cleanly to the next AI or Apple Offline.",
+                    isOn: $state.settings.autoFallbackOnLimit
+                )
+
+                Divider()
+
+                // Active Cascade Chain Preview
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(isRU ? "Активная цепочка каскада:" : "Active cascade chain:")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(Array(cascadeItems.enumerated()), id: \.element.id) { idx, provider in
+                                if idx > 0 {
+                                    Image(systemName: "arrow.right")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(.secondary)
+                                }
+                                HStack(spacing: 5) {
+                                    providerStatusDot(for: provider, size: 7)
+                                    Text(provider.shortPillName)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Capsule()
+                                        .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
+                                )
+                            }
+
+                            if !cascadeItems.isEmpty {
+                                Image(systemName: "arrow.right")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(Color.secondary.opacity(0.75))
+                                    .frame(width: 7, height: 7)
+                                Text("Apple Offline")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                Capsule()
+                                    .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+                            )
+                        }
+                    }
+                }
+
+                if state.allConfiguredProviders.count >= 2 {
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(isRU ? "Приоритет провайдеров в каскаде:" : "Cascade priority order:")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+
+                        let configuredList = state.allConfiguredProviders
+                        ForEach(configuredList) { provider in
+                            let orderIdx = state.settings.aiCascadeOrder.firstIndex(of: provider) ?? 0
+                            HStack(spacing: 10) {
+                                providerStatusDot(for: provider, size: 8)
+                                Text(provider.displayName)
+                                    .font(.system(size: 13.5, weight: .medium))
+                                Spacer()
+                                Button {
+                                    HapticFeedback.light()
+                                    state.moveCascadeProvider(provider, direction: -1)
+                                } label: {
+                                    Image(systemName: "chevron.up")
+                                }
+                                .buttonStyle(CleanIconButtonStyle(diameter: 26))
+                                .disabled(orderIdx == 0)
+                                .opacity(orderIdx == 0 ? 0.35 : 1.0)
+
+                                Button {
+                                    HapticFeedback.light()
+                                    state.moveCascadeProvider(provider, direction: 1)
+                                } label: {
+                                    Image(systemName: "chevron.down")
+                                }
+                                .buttonStyle(CleanIconButtonStyle(diameter: 26))
+                                .disabled(orderIdx >= state.settings.aiCascadeOrder.count - 1)
+                                .opacity(orderIdx >= state.settings.aiCascadeOrder.count - 1 ? 0.35 : 1.0)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 3 Core Free-Tier Providers (Groq / Gemini / OpenRouter)
+
+    private var freeCoreProvidersCard: some View {
+        GlassSectionCard(
+            title: isRU ? "Базовые бесплатные ИИ (Groq · Gemini · OpenRouter)" : "Core Free-Tier AI (Groq · Gemini · OpenRouter)",
+            symbolName: "sparkles",
+            accent: .teal
+        ) {
+            VStack(spacing: 10) {
+                ForEach(Array(MacRayAIProvider.freeProviders.enumerated()), id: \.element.id) { idx, provider in
+                    if idx > 0 { Divider() }
+                    AIProviderSettingsRow(
+                        state: state,
+                        provider: provider,
+                        isExpanded: expandedProvider == provider,
+                        onToggleExpand: {
+                            HapticFeedback.light()
+                            withAnimation(.snappy(duration: 0.20)) {
+                                expandedProvider = (expandedProvider == provider) ? nil : provider
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    // MARK: - Optional Backup / Paid & Local Providers
+
+    private var backupProvidersCard: some View {
+        GlassSectionCard(
+            title: isRU ? "Резервные и локальные провайдеры" : "Backup & Local Providers",
+            symbolName: "cpu.fill",
+            accent: .indigo
+        ) {
+            DisclosureGroup(
+                isExpanded: $isBackupProvidersExpanded,
+                content: {
+                    VStack(spacing: 10) {
+                        ForEach(Array(MacRayAIProvider.backupProviders.enumerated()), id: \.element.id) { idx, provider in
+                            if idx > 0 { Divider() }
+                            AIProviderSettingsRow(
+                                state: state,
+                                provider: provider,
+                                isExpanded: expandedProvider == provider,
+                                onToggleExpand: {
+                                    HapticFeedback.light()
+                                    withAnimation(.snappy(duration: 0.20)) {
+                                        expandedProvider = (expandedProvider == provider) ? nil : provider
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    .padding(.top, 8)
+                },
+                label: {
+                    Text(
+                        isRU
+                            ? "Mistral AI, ChatGPT (OpenAI), DeepSeek и Local Ollama"
+                            : "Mistral AI, ChatGPT (OpenAI), DeepSeek & Local Ollama"
+                    )
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                }
+            )
+            .onChange(of: isBackupProvidersExpanded) { _, _ in HapticFeedback.light() }
+        }
+    }
+
+    // MARK: - Translator Preferences & Offline Packs
+
+    private var translatorPreferencesCard: some View {
         GlassSectionCard(
             title: state.t("nav.translator"),
             symbolName: "translate",
             accent: .teal
         ) {
-            DescribedPicker(
-                title: state.t("setting.routingMode.title"),
-                description: state.t("setting.routingMode.desc"),
-                selection: $state.settings.translationRoutingMode
-            ) {
-                Text(state.t("routing.auto")).tag(TranslationRoutingMode.auto)
-                Text(state.t("routing.appleOffline")).tag(TranslationRoutingMode.appleOfflineOnly)
-                Text(state.t("routing.gemini")).tag(TranslationRoutingMode.geminiAPI)
-                Text(state.t("routing.openAICompatible")).tag(TranslationRoutingMode.openAICompatible)
-            }
-
-            Divider()
-
             DescribedPicker(
                 title: state.t("setting.transSource.title"),
                 description: state.t("setting.transSource.desc"),
@@ -796,7 +1072,7 @@ struct TranslatorAndAISection: View {
                 if !state.translationHistory.isEmpty {
                     HStack {
                         Text(
-                            state.localizer.languageCode == "ru"
+                            isRU
                                 ? "Сохранено записей: \(state.translationHistory.count)"
                                 : "Saved entries: \(state.translationHistory.count)"
                         )
@@ -817,8 +1093,8 @@ struct TranslatorAndAISection: View {
             HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
                 Text(
                     state.translationPackStatus == .installed
-                        ? (state.localizer.languageCode == "ru" ? "Офлайн-пакет Apple установлен ✓" : "Apple Offline Language Pack Installed ✓")
-                        : (state.localizer.languageCode == "ru" ? "Бесплатные офлайн-пакеты доступны в Системных настройках macOS" : "Free offline language packs are available in macOS System Settings")
+                        ? (isRU ? "Офлайн-пакет Apple установлен ✓" : "Apple Offline Language Pack Installed ✓")
+                        : (isRU ? "Бесплатные офлайн-пакеты доступны в Системных настройках macOS" : "Free offline language packs are available in macOS System Settings")
                 )
                 .font(.system(size: 13.5))
                 .foregroundStyle(.secondary)
@@ -833,190 +1109,281 @@ struct TranslatorAndAISection: View {
                 .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
             }
         }
-
-        GlassSectionCard(
-            title: state.t("setting.geminiKey.sectionTitle"),
-            symbolName: "sparkles",
-            accent: .blue
-        ) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(state.hasGeminiAPIKey ? Color.green : Color.secondary)
-                        .frame(width: 9, height: 9)
-                    Text(
-                        state.hasGeminiAPIKey
-                            ? state.t("setting.geminiKey.statusActive")
-                            : state.t("setting.geminiKey.statusInactive")
-                    )
-                    .font(.system(size: 14.5, weight: .medium))
-                }
-
-                HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
-                    SecureField(state.t("setting.geminiKey.placeholder"), text: $geminiKeyInput)
-                        .font(.system(size: 14, design: .monospaced))
-                        .textFieldStyle(.roundedBorder)
-
-                    Button(state.t("setting.geminiKey.save")) {
-                        state.saveGeminiAPIKey(geminiKeyInput)
-                        geminiKeyInput = ""
-                    }
-                    .buttonStyle(PrimaryPillButtonStyle())
-                    .disabled(geminiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                    Button {
-                        state.testGeminiAPIKey(pendingInput: geminiKeyInput)
-                    } label: {
-                        HStack(spacing: 6) {
-                            if state.geminiKeyTestStatus == .testing {
-                                ProgressView().controlSize(.small)
-                            }
-                            Text(state.t("setting.testKey"))
-                                .lineLimit(1)
-                        }
-                    }
-                    .buttonStyle(CleanBorderedButtonStyle())
-                    .disabled(state.geminiKeyTestStatus == .testing || (!state.hasGeminiAPIKey && geminiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
-
-                    if state.hasGeminiAPIKey {
-                        Button(role: .destructive) {
-                            state.clearGeminiAPIKey()
-                            geminiKeyInput = ""
-                        } label: {
-                            Text(state.t("common.remove"))
-                                .lineLimit(1)
-                        }
-                        .buttonStyle(CleanBorderedButtonStyle(tint: .red))
-                    }
-                }
-
-                if let testStatus = state.geminiKeyTestStatus {
-                    keyTestStatusView(testStatus)
-                }
-
-                Text(state.t("setting.geminiKey.desc"))
-                    .font(.system(size: 13))
-                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    .lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-
-        GlassSectionCard(
-            title: state.t("setting.openai.sectionTitle"),
-            symbolName: "cpu.fill",
-            accent: .indigo
-        ) {
-            VStack(alignment: .leading, spacing: 10) {
-                DescribedPicker(
-                    title: state.t("setting.openai.presetTitle"),
-                    description: state.t("setting.openai.presetDesc"),
-                    selection: Binding(
-                        get: { state.settings.openAIPreset },
-                        set: { state.applyOpenAIPreset($0) }
-                    )
-                ) {
-                    ForEach(OpenAICompatiblePreset.allCases) { preset in
-                        Text(preset.displayName).tag(preset)
-                    }
-                }
-
-                HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
-                    TextField("Base URL", text: $state.settings.openAIBaseURL)
-                        .font(.system(size: 13.5, design: .monospaced))
-                        .textFieldStyle(.roundedBorder)
-
-                    TextField("Model", text: $state.settings.openAIModel)
-                        .font(.system(size: 13.5, design: .monospaced))
-                        .textFieldStyle(.roundedBorder)
-                        .frame(maxWidth: 220)
-                }
-
-                HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
-                    SecureField(
-                        state.settings.openAIPreset == .ollama
-                            ? (state.localizer.languageCode == "ru" ? "API-ключ (не нужен для Local Ollama)" : "API Key (optional for Local Ollama)")
-                            : (state.localizer.languageCode == "ru" ? "API-ключ провайдера (хранится в Keychain)" : "Provider API key (stored in Keychain)"),
-                        text: $openAIKeyInput
-                    )
-                    .font(.system(size: 14, design: .monospaced))
-                    .textFieldStyle(.roundedBorder)
-
-                    Button(state.t("setting.geminiKey.save")) {
-                        state.saveOpenAIAPIKey(openAIKeyInput)
-                        openAIKeyInput = ""
-                    }
-                    .buttonStyle(PrimaryPillButtonStyle())
-                    .disabled(openAIKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                    Button {
-                        state.testOpenAIProvider(pendingInput: openAIKeyInput)
-                    } label: {
-                        HStack(spacing: 6) {
-                            if state.openAIKeyTestStatus == .testing {
-                                ProgressView().controlSize(.small)
-                            }
-                            Text(state.t("setting.testKey"))
-                                .lineLimit(1)
-                        }
-                    }
-                    .buttonStyle(CleanBorderedButtonStyle())
-                    .disabled(state.openAIKeyTestStatus == .testing || (state.settings.openAIPreset.requiresAPIKey && !state.hasOpenAIAPIKey && openAIKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
-
-                    if state.hasOpenAIAPIKey {
-                        Button(role: .destructive) {
-                            state.clearOpenAIAPIKey()
-                            openAIKeyInput = ""
-                        } label: {
-                            Text(state.t("common.remove"))
-                                .lineLimit(1)
-                        }
-                        .buttonStyle(CleanBorderedButtonStyle(tint: .red))
-                    }
-                }
-
-                if let testStatus = state.openAIKeyTestStatus {
-                    keyTestStatusView(testStatus)
-                }
-
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill((state.hasOpenAIAPIKey || state.settings.openAIPreset == .ollama) ? Color.green : Color.secondary)
-                        .frame(width: 8, height: 8)
-                    Text(
-                        state.settings.openAIPreset == .ollama
-                            ? (state.localizer.languageCode == "ru" ? "Local Ollama не требует API-ключа" : "Local Ollama works without an API key")
-                            : (state.hasOpenAIAPIKey
-                                ? (state.localizer.languageCode == "ru" ? "Ключ сохранён в macOS Keychain ✓" : "Key stored in macOS Keychain ✓")
-                                : (state.localizer.languageCode == "ru" ? "Ключ не задан — при ошибке используется Apple Offline" : "Not configured — falls back to Apple Offline"))
-                    )
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                }
-            }
-        }
     }
 
     @ViewBuilder
-    private func keyTestStatusView(_ status: KeyTestStatus) -> some View {
-        switch status {
-        case .testing:
-            HStack(spacing: 6) {
-                ProgressView().controlSize(.small)
-                Text(state.localizer.languageCode == "ru" ? "Проверяю ключ…" : "Testing API key…")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
+    private func providerStatusDot(for provider: MacRayAIProvider, size: CGFloat) -> some View {
+        let configured = state.isProviderConfigured(provider)
+        let cooldown = state.remainingCooldownSeconds(for: provider)
+        let verify = state.verificationState(for: provider)
+        let color: Color = {
+            if !configured { return Color.secondary.opacity(0.45) }
+            if cooldown > 0 { return .orange }
+            if verify == .failed { return .red }
+            if verify == .verified { return .green }
+            return .cyan
+        }()
+        Circle()
+            .fill(color)
+            .frame(width: size, height: size)
+    }
+}
+
+private struct AIProviderSettingsRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Bindable var state: MacRayAppState
+    let provider: MacRayAIProvider
+    let isExpanded: Bool
+    let onToggleExpand: () -> Void
+
+    @State private var keyInput: String = ""
+    @State private var customModelDraft: String = ""
+    @State private var customBaseURLDraft: String = ""
+
+    private var isRU: Bool { state.localizer.languageCode == "ru" }
+    private var isConfigured: Bool { state.isProviderConfigured(provider) }
+    private var cooldownSeconds: Int { state.remainingCooldownSeconds(for: provider) }
+    private var verifyState: APIKeyVerificationState { state.verificationState(for: provider) }
+
+    private var statusColor: Color {
+        if !isConfigured { return .secondary }
+        if cooldownSeconds > 0 { return .orange }
+        if verifyState == .failed { return .red }
+        if verifyState == .verified { return .green }
+        return .cyan
+    }
+
+    private var statusLabel: String {
+        if !isConfigured {
+            return provider == .ollama
+                ? (isRU ? "Выключен" : "Disabled")
+                : (isRU ? "Не настроен" : "Not configured")
+        }
+        if cooldownSeconds > 0 {
+            return isRU ? "Пауза \(cooldownSeconds) с" : "Cooldown \(cooldownSeconds)s"
+        }
+        if verifyState == .failed {
+            return isRU ? "Ошибка ключа / модели" : "Key / model error"
+        }
+        if verifyState == .verified {
+            return isRU ? "Подключён ✓" : "Connected ✓"
+        }
+        return isRU ? "Ключ сохранён (не проверен)" : "Saved (untested)"
+    }
+
+    private var tierBadgeColor: Color {
+        switch provider.tier {
+        case .free: return .green
+        case .freemium: return .teal
+        case .apiPlan, .paid: return .orange
+        case .local, .custom: return .indigo
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button(action: onToggleExpand) {
+                HStack(spacing: 10) {
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 9, height: 9)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(provider.displayName)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+
+                            Text(provider.tier.localizedTitle(languageCode: state.localizer.languageCode))
+                                .font(.system(size: 10.5, weight: .bold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(tierBadgeColor.opacity(0.16)))
+                                .foregroundStyle(tierBadgeColor)
+                        }
+
+                        Text(isConfigured ? "\(statusLabel) · \(state.settings.modelName(for: provider))" : statusLabel)
+                            .font(.system(size: 12))
+                            .foregroundStyle(statusColor)
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
             }
-        case .success(let message):
-            Text(message)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.green)
-                .fixedSize(horizontal: false, vertical: true)
-        case .failure(let message):
-            Text(message)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.red)
-                .fixedSize(horizontal: false, vertical: true)
+            .buttonStyle(.plain)
+
+            if isExpanded {
+                VStack(alignment: .leading, spacing: 10) {
+                    if provider.requiresAPIKey {
+                        HStack(spacing: 8) {
+                            SecureField(provider.keyPlaceholder, text: $keyInput)
+                                .font(.system(size: 13.5, design: .monospaced))
+                                .textFieldStyle(.roundedBorder)
+
+                            Button {
+                                if let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                                   !clip.isEmpty {
+                                    keyInput = clip
+                                    HapticFeedback.light()
+                                }
+                            } label: {
+                                Image(systemName: "doc.on.clipboard")
+                            }
+                            .buttonStyle(CleanIconButtonStyle(diameter: 30))
+                            .help(isRU ? "Вставить ключ из буфера" : "Paste key from clipboard")
+
+                            Button(state.t("setting.geminiKey.save")) {
+                                state.saveAPIKey(keyInput, for: provider)
+                                keyInput = ""
+                            }
+                            .buttonStyle(PrimaryPillButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                            .disabled(keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                            Button {
+                                state.testAPIKey(for: provider, pendingInput: keyInput)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    if state.providerKeyTestStatuses[provider] == .testing {
+                                        ProgressView().controlSize(.small)
+                                    }
+                                    Text(state.t("setting.testKey"))
+                                        .lineLimit(1)
+                                }
+                            }
+                            .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                            .disabled(
+                                state.providerKeyTestStatuses[provider] == .testing
+                                    || (!isConfigured && keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            )
+
+                            if isConfigured {
+                                Button(role: .destructive) {
+                                    state.deleteAPIKey(for: provider)
+                                    keyInput = ""
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .buttonStyle(CleanIconButtonStyle(tint: .red, diameter: 30))
+                                .help(state.t("common.remove"))
+                            }
+                        }
+                    } else {
+                        HStack(spacing: 8) {
+                            TextField("http://localhost:11434/v1", text: $customBaseURLDraft)
+                                .font(.system(size: 13, design: .monospaced))
+                                .textFieldStyle(.roundedBorder)
+                                .onSubmit {
+                                    state.setProviderBaseURL(customBaseURLDraft, for: provider)
+                                }
+
+                            Button {
+                                state.setProviderBaseURL(customBaseURLDraft, for: provider)
+                                state.testAPIKey(for: provider)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    if state.providerKeyTestStatuses[provider] == .testing {
+                                        ProgressView().controlSize(.small)
+                                    }
+                                    Text(state.t("setting.testKey"))
+                                }
+                            }
+                            .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                            .disabled(state.providerKeyTestStatuses[provider] == .testing)
+                        }
+                    }
+
+                    if let testStatus = state.providerKeyTestStatuses[provider] {
+                        switch testStatus {
+                        case .testing:
+                            HStack(spacing: 6) {
+                                ProgressView().controlSize(.small)
+                                Text(isRU ? "Проверяю провайдер…" : "Testing provider…")
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(.secondary)
+                            }
+                        case .success(let message):
+                            Text(message)
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(.green)
+                                .fixedSize(horizontal: false, vertical: true)
+                        case .failure(let message):
+                            Text(message)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(.orange)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
+                    // Preset model chips + custom model input
+                    HStack(spacing: 6) {
+                        Text(isRU ? "Модель:" : "Model:")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                let activeModel = state.settings.modelName(for: provider)
+                                ForEach(provider.presetModels, id: \.self) { preset in
+                                    let selected = (activeModel == preset)
+                                    Button {
+                                        HapticFeedback.light()
+                                        state.setProviderModel(preset, for: provider)
+                                        customModelDraft = preset
+                                    } label: {
+                                        Text(preset)
+                                            .font(.system(size: 11.5, weight: selected ? .semibold : .medium, design: .monospaced))
+                                            .foregroundStyle(selected ? Color.white : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 3.5)
+                                            .background(
+                                                Capsule().fill(selected ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme) : (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)))
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 10) {
+                        Toggle(
+                            isRU ? "Использовать в авто-каскаде" : "Use in auto cascade",
+                            isOn: Binding(
+                                get: { state.settings.isEnabledInCascade(provider) },
+                                set: { state.setProviderEnabledInCascade($0, for: provider) }
+                            )
+                        )
+                        .toggleStyle(.switch)
+                        .font(.system(size: 12.5, weight: .medium))
+
+                        Spacer()
+
+                        if let consoleURL = provider.consoleURL {
+                            Button {
+                                NSWorkspace.shared.open(consoleURL)
+                            } label: {
+                                Label(
+                                    provider == .ollama ? "ollama.com ↗" : (isRU ? "Получить ключ ↗" : "Get key ↗"),
+                                    systemImage: "arrow.up.right.square"
+                                )
+                                .font(.system(size: 12, weight: .medium))
+                            }
+                            .buttonStyle(.link)
+                        }
+                    }
+                }
+                .padding(.top, 4)
+                .padding(.leading, 18)
+                .onAppear {
+                    customModelDraft = state.settings.modelName(for: provider)
+                    customBaseURLDraft = state.settings.baseURL(for: provider)
+                }
+            }
         }
     }
 }

@@ -7,6 +7,52 @@ public enum KeychainStore {
     public static let geminiAPIKeyAccount = "gemini_api_key"
     public static let openAIAPIKeyAccount = "openai_compatible_api_key"
 
+    public static func accountName(for provider: MacRayAIProvider) -> String {
+        provider.keychainAccount
+    }
+
+    public static func saveProviderKey(_ value: String, for provider: MacRayAIProvider) -> Bool {
+        let saved = saveSecret(value, account: provider.keychainAccount)
+        if provider == .gemini {
+            _ = saveSecret(value, account: geminiAPIKeyAccount)
+        }
+        return saved
+    }
+
+    public static func loadProviderKey(
+        for provider: MacRayAIProvider,
+        legacyOpenAIPreset: OpenAICompatiblePreset? = nil
+    ) -> String? {
+        if let direct = loadSecret(account: provider.keychainAccount), !direct.isEmpty {
+            return direct
+        }
+        if provider == .gemini, let legacy = loadSecret(account: geminiAPIKeyAccount), !legacy.isEmpty {
+            return legacy
+        }
+        if let legacyOpenAIPreset,
+           provider.mappedOpenAIPreset == legacyOpenAIPreset,
+           let legacy = loadSecret(account: openAIAPIKeyAccount),
+           !legacy.isEmpty {
+            return legacy
+        }
+        return nil
+    }
+
+    @discardableResult
+    public static func deleteProviderKey(
+        for provider: MacRayAIProvider,
+        legacyOpenAIPreset: OpenAICompatiblePreset? = nil
+    ) -> Bool {
+        var ok = deleteSecret(account: provider.keychainAccount)
+        if provider == .gemini {
+            ok = deleteSecret(account: geminiAPIKeyAccount) && ok
+        }
+        if let legacyOpenAIPreset, provider.mappedOpenAIPreset == legacyOpenAIPreset {
+            _ = deleteSecret(account: openAIAPIKeyAccount)
+        }
+        return ok
+    }
+
     public static func sanitizeKey(_ raw: String) -> String {
         raw
             .replacingOccurrences(of: "\u{200B}", with: "")

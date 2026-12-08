@@ -161,11 +161,34 @@ public protocol GeminiHTTPClient: Sendable {
         targetLanguage: String,
         apiKey: String
     ) async throws -> GeminiTranslationResponse
+
+    func translateWithPrompt(
+        systemPrompt: String,
+        userText: String,
+        preferredModel: String?,
+        apiKey: String,
+        timeoutSeconds: TimeInterval
+    ) async throws -> GeminiTranslationResponse
 }
 
 public extension GeminiHTTPClient {
     func translate(text: String, sourceLanguage: String, targetLanguage: String, apiKey: String) async throws -> String {
         try await translateDetailed(text: text, sourceLanguage: sourceLanguage, targetLanguage: targetLanguage, apiKey: apiKey).text
+    }
+
+    func translateWithPrompt(
+        systemPrompt: String,
+        userText: String,
+        preferredModel: String?,
+        apiKey: String,
+        timeoutSeconds: TimeInterval
+    ) async throws -> GeminiTranslationResponse {
+        try await translateDetailed(
+            text: userText,
+            sourceLanguage: "auto",
+            targetLanguage: "en",
+            apiKey: apiKey
+        )
     }
 }
 
@@ -237,25 +260,43 @@ public actor GeminiTranslationService: GeminiHTTPClient {
         targetLanguage: String,
         apiKey: String
     ) async throws -> GeminiTranslationResponse {
-        let cleanKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanKey.isEmpty else {
-            throw TranslationProviderError(providerName: "Gemini", statusCode: 401, serverMessage: "API key is empty")
-        }
-
         let sourceDesc = sourceLanguage == "auto" ? "the detected source language" : Self.languageDisplayName(sourceLanguage)
         let targetDesc = Self.languageDisplayName(targetLanguage)
-
-        let prompt = """
+        let systemPrompt = """
         You are a strict, non-conversational machine translation engine.
-        Translate the following text into natural, idiomatic \(targetDesc) (expected source: \(sourceDesc)).
+        Translate the user's text into natural, idiomatic \(targetDesc) (expected source: \(sourceDesc)).
         Preserve the tone, formatting, and meaning accurately.
         CRITICAL RULES:
         1. Return ONLY the plain translated text with no quotes, markdown code blocks, explanations, or extra commentary.
         2. NEVER reply conversationally or ask the user for text.
         3. If the input text is actually written in a different language than \(sourceDesc), translate the actual input text cleanly into \(targetDesc) anyway.
+        """
+        return try await translateWithPrompt(
+            systemPrompt: systemPrompt,
+            userText: text,
+            preferredModel: nil,
+            apiKey: apiKey,
+            timeoutSeconds: 15
+        )
+    }
+
+    public func translateWithPrompt(
+        systemPrompt: String,
+        userText: String,
+        preferredModel: String?,
+        apiKey: String,
+        timeoutSeconds: TimeInterval
+    ) async throws -> GeminiTranslationResponse {
+        let cleanKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanKey.isEmpty else {
+            throw TranslationProviderError(providerName: "Gemini", statusCode: 401, serverMessage: "API key is empty")
+        }
+
+        let prompt = """
+        \(systemPrompt)
 
         Text:
-        \(text)
+        \(userText)
         """
 
         // Explicit `"role": "user"` is required by Vertex AI Express (`AQ.` keys) and accepted by Gemini Developer API (`AIza` keys).
@@ -279,16 +320,26 @@ public actor GeminiTranslationService: GeminiHTTPClient {
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
 
+        var modelsToTry: [String] = []
+        if let preferred = preferredModel?.trimmingCharacters(in: .whitespacesAndNewlines), !preferred.isEmpty {
+            modelsToTry.append(preferred)
+        }
+        for fallback in Self.fallbackModels where !modelsToTry.contains(fallback) {
+            modelsToTry.append(fallback)
+        }
+
         var lastError: TranslationProviderError?
 
-        for model in Self.fallbackModels {
+        for model in modelsToTry {
+            try Task.checkCancellation()
             let endpoints = Self.buildCandidateEndpoints(forKey: cleanKey, model: model)
             var shouldTryNextModel = false
 
             for endpoint in endpoints {
+                try Task.checkCancellation()
                 var request = URLRequest(url: endpoint.url)
                 request.httpMethod = "POST"
-                request.timeoutInterval = 15
+                request.timeoutInterval = max(4, timeoutSeconds)
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 if endpoint.sendHeaderKey {
                     request.setValue(cleanKey, forHTTPHeaderField: "x-goog-api-key")
@@ -316,11 +367,16 @@ public actor GeminiTranslationService: GeminiHTTPClient {
                     }
 
                     let msg = TranslationProviderError.parseServerErrorMessage(from: data, statusCode: http.statusCode)
+                    let retryAfter = TranslationProviderError.parseRetryAfterSeconds(
+                        headerValue: http.value(forHTTPHeaderField: "Retry-After"),
+                        serverMessage: msg
+                    )
                     let providerErr = TranslationProviderError(
                         providerName: "Gemini",
                         statusCode: http.statusCode,
                         serverMessage: msg,
-                        modelName: model
+                        modelName: model,
+                        retryAfterSeconds: retryAfter
                     )
                     lastError = providerErr
 
@@ -328,14 +384,14 @@ public actor GeminiTranslationService: GeminiHTTPClient {
                         shouldTryNextModel = true
                         break
                     }
-                    // For 400 / 401 / 403, try the secondary endpoint (e.g. Vertex Express vs Gemini Developer API)
-                    // before failing out.
                     if http.statusCode == 400 || http.statusCode == 401 || http.statusCode == 403 {
                         continue
                     }
                     throw providerErr
                 } catch let providerErr as TranslationProviderError {
                     throw providerErr
+                } catch is CancellationError {
+                    throw CancellationError()
                 } catch {
                     throw TranslationProviderError(
                         providerName: "Gemini",

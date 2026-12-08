@@ -168,9 +168,6 @@ public struct MenuBarPopoverView: View {
         .onChange(of: state.isTranslatorPinned) { _, _ in
             StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
         }
-        .onChange(of: state.voiceService.isRecording) { _, _ in
-            StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
-        }
         .translationTask(state.translationConfiguration) { session in
             let (text, generation) = await MainActor.run {
                 (state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines), state.translationGeneration)
@@ -607,32 +604,19 @@ public struct MenuBarPopoverView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func tonePresetTitle(_ id: String) -> String {
-        let isRU = state.localizer.languageCode == "ru"
-        switch id {
-        case "casual": return isRU ? "Живой" : "Casual"
-        case "neutral": return isRU ? "Обычный" : "Neutral"
-        case "polite": return isRU ? "Вежливый" : "Polite"
-        case "shorter": return isRU ? "Короче" : "Shorter"
-        case "simpler": return isRU ? "Проще" : "Simpler"
-        case "smarter": return isRU ? "Грамотнее" : "Smarter"
-        default: return id.capitalized
-        }
-    }
-
     private var toneAndRefinementStrip: some View {
-        let toneIDs = ["casual", "neutral", "polite"]
-        let refineIDs = ["shorter", "simpler", "smarter"]
+        let langCode = state.localizer.languageCode
+        let availability = state.aiControlsAvailability()
 
         return HStack(spacing: 8) {
             LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
                 HStack(spacing: 2) {
-                    ForEach(toneIDs, id: \.self) { id in
-                        let isSelected = (state.selectedToneID == id)
+                    ForEach(MacRayTranslationStyle.allCases) { style in
+                        let isSelected = (state.settings.selectedTranslationStyle == style)
                         Button {
-                            state.selectTonePreset(id)
+                            state.selectTranslationStyle(style)
                         } label: {
-                            Text(tonePresetTitle(id))
+                            Text(style.localizedTitle(languageCode: langCode))
                                 .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
                                 .foregroundStyle(isSelected ? Color.white : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                                 .lineLimit(1)
@@ -648,43 +632,61 @@ public struct MenuBarPopoverView: View {
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
+                        .disabled(!availability.canUseStyles)
+                        .opacity(availability.canUseStyles ? 1.0 : 0.55)
                     }
                 }
             }
+            .help(availability.hint ?? (langCode == "ru" ? "Тон перевода (работает с ИИ-провайдером)" : "Translation tone (requires AI provider)"))
 
             Spacer(minLength: 6)
 
             LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
                 HStack(spacing: 2) {
-                    ForEach(refineIDs, id: \.self) { id in
-                        let preset = state.availableTonePresets.first(where: { $0.id == id })
-                            ?? MacRayCore.TonePreset.builtInPresets.first(where: { $0.id == id })
-                        let isLoading = (state.activeRefinementID == id)
+                    ForEach(MacRayTranslationRefinement.allCases) { refinement in
+                        let isSelected = (state.selectedRefinement == refinement)
+                        let isLoading = (state.loadingRefinement == refinement)
+                        let isCompleted = (state.completedRefinement == refinement)
                         Button {
-                            if let preset {
-                                state.applyRefinementPreset(preset)
-                            }
+                            state.triggerRefinement(refinement)
                         } label: {
                             HStack(spacing: 4) {
                                 if isLoading {
                                     ProgressView().controlSize(.mini).scaleEffect(0.65)
+                                } else if isCompleted {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(isSelected ? Color.white : Color.green)
                                 }
-                                Text(tonePresetTitle(id))
-                                    .font(.system(size: 11.5, weight: isLoading ? .semibold : .medium))
-                                    .foregroundStyle(isLoading ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme) : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                                Text(refinement.localizedTitle(languageCode: langCode))
+                                    .font(.system(size: 11.5, weight: (isSelected || isLoading) ? .semibold : .medium))
+                                    .foregroundStyle(
+                                        isSelected
+                                            ? Color.white
+                                            : (isLoading
+                                                ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
+                                                : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                                    )
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
                                     .allowsTightening(true)
                             }
                             .padding(.horizontal, 9)
                             .frame(height: 24)
+                            .background {
+                                if isSelected {
+                                    Capsule().fill(isCompleted ? Color.green : AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                                }
+                            }
                             .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .disabled(state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && state.translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(!availability.canUseRefinements && !isSelected)
+                        .opacity((availability.canUseRefinements || isSelected) ? 1.0 : 0.50)
                     }
                 }
             }
+            .help(availability.hint ?? (langCode == "ru" ? "ИИ-доработка перевода (повторный клик снимает режим)" : "AI refinement (click again to reset)"))
         }
         .frame(maxWidth: .infinity)
     }
@@ -803,35 +805,6 @@ public struct MenuBarPopoverView: View {
                 state.pasteClipboardIntoTranslator()
             }
 
-            Button {
-                state.toggleVoiceInput()
-            } label: {
-                HStack(spacing: 5) {
-                    if state.voiceService.isTranscribing {
-                        ProgressView()
-                            .controlSize(.mini)
-                            .scaleEffect(0.72)
-                    } else {
-                        Image(systemName: state.voiceService.isRecording ? "waveform" : "mic.fill")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(state.voiceService.isRecording ? Color.red : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                    }
-                    if state.voiceService.isRecording {
-                        Text(state.localizer.languageCode == "ru" ? "Стоп" : "Stop")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.red)
-                    }
-                }
-                .padding(.horizontal, state.voiceService.isRecording ? 10 : 8)
-                .frame(height: 30)
-                .background(
-                    Capsule()
-                        .fill(state.voiceService.isRecording ? Color.red.opacity(0.14) : Color.clear)
-                )
-            }
-            .buttonStyle(CleanIconButtonStyle())
-            .help(state.localizer.languageCode == "ru" ? "Голосовой ввод (Apple Speech / Whisper)" : "Voice dictation (Apple Speech / Whisper)")
-
             Spacer(minLength: 4)
 
             Button {
@@ -902,11 +875,13 @@ public struct MenuBarPopoverView: View {
 
     private var translationSourceBadge: some View {
         let source = state.translatorEngineSource
-        let fallbackHint = (!source.isAIProvider) ? state.translatorFallbackShortHint : nil
+        let fallbackHint = state.translatorFallbackShortHint
         let badgeText = fallbackHint.map { "\(source.badgeTitle) · \($0)" } ?? source.badgeTitle
-        let accentTint: Color? = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : nil)
-        let dotColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.75))
-        let textColor: Color = fallbackHint != nil ? .orange : (source.isAIProvider ? .accentColor : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+        let isOfflineFallback = (!source.isAIProvider && fallbackHint != nil)
+        let isAIFailover = (source.isAIProvider && fallbackHint != nil)
+        let accentTint: Color? = isOfflineFallback ? .orange : (isAIFailover ? .teal : (source.isAIProvider ? .accentColor : nil))
+        let dotColor: Color = isOfflineFallback ? .orange : (isAIFailover ? .teal : (source.isAIProvider ? .accentColor : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.75)))
+        let textColor: Color = isOfflineFallback ? .orange : (isAIFailover ? .teal : (source.isAIProvider ? .accentColor : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme)))
 
         return HStack(spacing: 6) {
             if state.isTranslatingInPopover {
@@ -922,6 +897,7 @@ public struct MenuBarPopoverView: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(textColor)
                 .lineLimit(1)
+                .truncationMode(.tail)
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 3.5)

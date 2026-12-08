@@ -1037,7 +1037,7 @@ struct UpdateDonationLocalizationTests {
         #expect(first429.source == TranslationEngineSource.appleOffline)
         #expect(first429.fallbackShortHint == "Groq 429 · Offline")
         #expect(await countingOpenAI.callCount == 1)
-        #expect(await router.isProviderInCooldown(TranslationRouterService.providerKey(for: .groq)))
+        #expect(await router.isProviderInCooldown(TranslationRouterService.providerKey(for: OpenAICompatiblePreset.groq)))
 
         // Immediate second request during cooldown skips Groq completely and uses Apple Offline cleanly
         let second429 = await router.translate("Another sentence", sourceCode: "en", targetCode: "ru", config: groqConfig)
@@ -1145,6 +1145,163 @@ struct UpdateDonationLocalizationTests {
         let afterRestart = await restartedService.checkForUpdatesDetailed(force: false, lastCheckDate: nil, now: t0.addingTimeInterval(1_400))
         #expect(afterRestart.result == .skippedRecentlyChecked)
         #expect(await client.fetchCount == 3)
+    }
+
+    @Test("Multi-provider cascade (Groq -> Gemini -> OpenRouter -> Offline), escalating cooldowns, and key verification")
+    func multiProviderCascadeCooldownsAndVerification() async {
+        actor MockCascadeOpenAIClient: OpenAICompatibleHTTPClient {
+            var outcomesByHost: [String: Result<String, Error>] = [:]
+            var calledHosts: [String] = []
+
+            func setOutcome(_ outcome: Result<String, Error>, hostContains: String) {
+                outcomesByHost[hostContains] = outcome
+            }
+
+            func translate(
+                text: String,
+                sourceLanguage: String,
+                targetLanguage: String,
+                baseURL: String,
+                model: String,
+                apiKey: String?
+            ) async throws -> String {
+                try await translateWithPrompt(
+                    systemPrompt: "",
+                    userText: text,
+                    baseURL: baseURL,
+                    model: model,
+                    apiKey: apiKey,
+                    timeoutSeconds: 10
+                )
+            }
+
+            func translateWithPrompt(
+                systemPrompt: String,
+                userText: String,
+                baseURL: String,
+                model: String,
+                apiKey: String?,
+                timeoutSeconds: TimeInterval
+            ) async throws -> String {
+                calledHosts.append(baseURL)
+                for (hostKey, res) in outcomesByHost where baseURL.lowercased().contains(hostKey) {
+                    return try res.get()
+                }
+                return "OpenAI OK"
+            }
+        }
+
+        actor MockCascadeGeminiClient: GeminiHTTPClient {
+            var result: Result<GeminiTranslationResponse, Error> = .success(
+                GeminiTranslationResponse(text: "Gemini translated", modelUsed: "gemini-2.5-flash-lite")
+            )
+            var callCount = 0
+
+            func setResult(_ res: Result<GeminiTranslationResponse, Error>) {
+                self.result = res
+            }
+
+            func translateDetailed(
+                text: String,
+                sourceLanguage: String,
+                targetLanguage: String,
+                apiKey: String
+            ) async throws -> GeminiTranslationResponse {
+                callCount += 1
+                return try result.get()
+            }
+
+            func translateWithPrompt(
+                systemPrompt: String,
+                userText: String,
+                preferredModel: String?,
+                apiKey: String,
+                timeoutSeconds: TimeInterval
+            ) async throws -> GeminiTranslationResponse {
+                callCount += 1
+                return try result.get()
+            }
+        }
+
+        let openAI = MockCascadeOpenAIClient()
+        let gemini = MockCascadeGeminiClient()
+        let router = TranslationRouterService(
+            nativeBackend: MockNativeTranslator(status: .installed, output: "Офлайн"),
+            geminiClient: gemini,
+            openAIClient: openAI
+        )
+
+        let threeFreeProviders: [CascadeProviderConfig] = [
+            CascadeProviderConfig(provider: .groq, apiKey: "gsk_test_0000"),
+            CascadeProviderConfig(provider: .gemini, apiKey: "AIzaTestKey0000"),
+            CascadeProviderConfig(provider: .openRouter, apiKey: "sk-or-test-0000", model: "openrouter/free"),
+        ]
+        let cascadeConfig = CascadeRequestConfig(
+            routingMode: .auto,
+            preferredSingleProvider: nil,
+            autoFallbackOnLimit: true,
+            orderedProviders: threeFreeProviders
+        )
+
+        // 1. Auto cascade prioritizes Groq -> Gemini -> OpenRouter (free backup last)
+        let ordered = await router.orderedCascadeCandidates(for: cascadeConfig)
+        #expect(ordered.candidates.map(\.provider) == [.groq, .gemini, .openRouter])
+
+        // 2. Groq returns 429 -> escalates to 60s cooldown & seamlessly fails over to Gemini
+        await openAI.setOutcome(
+            .failure(TranslationProviderError(providerName: "Groq", statusCode: 429, serverMessage: "Rate limit reached")),
+            hostContains: "groq.com"
+        )
+        let failover1 = await router.executeCascade(
+            systemPrompt: "Translate",
+            userText: "Hello",
+            config: cascadeConfig,
+            languageCode: "ru"
+        )
+        #expect(failover1.usedProvider == .gemini)
+        #expect(failover1.translatedText == "Gemini translated")
+        #expect(failover1.didFallbackBetweenAIProviders == true)
+        #expect(failover1.fallbackShortHint == "Groq → Gemini")
+        #expect(failover1.updatedVerificationStates[.gemini] == .verified)
+        #expect(await router.remainingCooldownSeconds(for: .groq) >= 55)
+
+        // 3. Gemini now fails with 503 -> OpenRouter emergency backup takes over!
+        await gemini.setResult(.failure(TranslationProviderError(providerName: "Gemini", statusCode: 503, serverMessage: "Overloaded")))
+        await openAI.setOutcome(.success("OpenRouter backup translation"), hostContains: "openrouter.ai")
+        let failover2 = await router.executeCascade(
+            systemPrompt: "Translate",
+            userText: "Hello again",
+            config: cascadeConfig,
+            languageCode: "ru"
+        )
+        #expect(failover2.usedProvider == .openRouter)
+        #expect(failover2.translatedText == "OpenRouter backup translation")
+        #expect(failover2.didFallbackBetweenAIProviders == true)
+        #expect(await router.remainingCooldownSeconds(for: .gemini) >= 40)
+
+        // 4. Key verification: 401 -> .failed, 200 -> .verified & clears cooldown
+        await openAI.setOutcome(
+            .failure(TranslationProviderError(providerName: "Groq", statusCode: 401, serverMessage: "Invalid API key")),
+            hostContains: "groq.com"
+        )
+        let badVerify = await router.verifyProvider(threeFreeProviders[0], languageCode: "ru")
+        #expect(badVerify.isValid == false)
+        #expect(badVerify.verificationState == .failed)
+
+        await openAI.setOutcome(.success("OK"), hostContains: "groq.com")
+        let okVerify = await router.verifyProvider(threeFreeProviders[0], languageCode: "ru")
+        #expect(okVerify.isValid == true)
+        #expect(okVerify.verificationState == .verified)
+        #expect(await router.isOnCooldown(.groq) == false)
+
+        // 5. Tone styles & refinements (shorter / simpler / fix) integrity
+        #expect(MacRayTranslationStyle.allCases == [.casual, .neutral, .polite])
+        #expect(MacRayTranslationRefinement.allCases == [.shorter, .simpler, .fix])
+        for ref in MacRayTranslationRefinement.allCases {
+            #expect(!ref.promptInstruction.isEmpty)
+            #expect(!ref.localizedTitle(languageCode: "ru").isEmpty)
+            #expect(!ref.localizedTitle(languageCode: "en").isEmpty)
+        }
     }
 
     @Test("Every v1.3 localization key has non-empty EN, RU, and TH translations")

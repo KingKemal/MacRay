@@ -151,9 +151,6 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         if state.isTranslatingInPopover || state.isStreamingAI {
             return true
         }
-        if state.voiceService.isRecording || state.voiceService.isTranscribing {
-            return true
-        }
         let hasInput = !state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let hasOutput = !state.translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return hasInput || hasOutput

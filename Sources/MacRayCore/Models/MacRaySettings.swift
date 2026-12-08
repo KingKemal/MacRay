@@ -67,6 +67,242 @@ public enum OpenAICompatiblePreset: String, Codable, CaseIterable, Identifiable,
     }
 }
 
+public enum APIKeyVerificationState: String, Codable, Equatable, Sendable {
+    case untested
+    case verified
+    case failed
+}
+
+public enum AIProviderTier: String, Codable, Equatable, Sendable {
+    case free
+    case freemium
+    case apiPlan
+    case paid
+    case local
+    case custom
+
+    public func localizedTitle(languageCode: String) -> String {
+        let isRU = languageCode.hasPrefix("ru")
+        switch self {
+        case .free: return isRU ? "Бесплатно" : "Free"
+        case .freemium: return "Freemium"
+        case .apiPlan: return isRU ? "API-тариф" : "API Plan"
+        case .paid: return isRU ? "Платный" : "Paid"
+        case .local: return isRU ? "Локально" : "Local"
+        case .custom: return "Custom"
+        }
+    }
+}
+
+/// Multi-provider AI catalog adapted for macOS MacRay:
+/// 3 core/free-tier providers (`Groq`, `Gemini`, `OpenRouter`) + optional backup/paid & local providers.
+public enum MacRayAIProvider: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
+    case groq = "groq"
+    case gemini = "gemini"
+    case openRouter = "openrouter"
+    case mistral = "mistral"
+    case openAI = "openai"
+    case deepSeek = "deepseek"
+    case ollama = "ollama"
+    case custom = "custom"
+
+    public var id: String { rawValue }
+
+    public static let freeProviders: [MacRayAIProvider] = [.groq, .gemini, .openRouter]
+    public static let backupProviders: [MacRayAIProvider] = [.mistral, .openAI, .deepSeek, .ollama]
+    public static let visibleProviders: [MacRayAIProvider] = freeProviders + backupProviders
+    public static let defaultCascadeOrder: [MacRayAIProvider] = visibleProviders
+
+    public var tier: AIProviderTier {
+        switch self {
+        case .groq, .gemini: return .free
+        case .openRouter: return .freemium
+        case .mistral: return .apiPlan
+        case .openAI, .deepSeek: return .paid
+        case .ollama: return .local
+        case .custom: return .custom
+        }
+    }
+
+    public var displayName: String {
+        switch self {
+        case .groq: return "Groq"
+        case .gemini: return "Google Gemini"
+        case .openRouter: return "OpenRouter"
+        case .mistral: return "Mistral AI"
+        case .openAI: return "ChatGPT (OpenAI)"
+        case .deepSeek: return "DeepSeek"
+        case .ollama: return "Local Ollama"
+        case .custom: return "Custom AI"
+        }
+    }
+
+    public var shortPillName: String {
+        switch self {
+        case .groq: return "Groq"
+        case .gemini: return "Gemini"
+        case .openRouter: return "OpenRouter"
+        case .mistral: return "Mistral"
+        case .openAI: return "GPT"
+        case .deepSeek: return "DeepSeek"
+        case .ollama: return "Local AI"
+        case .custom: return "Custom AI"
+        }
+    }
+
+    public var sourceBadgeTitle: String {
+        switch self {
+        case .groq: return "✦ Groq"
+        case .gemini: return "✦ Gemini AI"
+        case .openRouter: return "✦ OpenRouter"
+        case .mistral: return "✦ Mistral"
+        case .openAI: return "✦ ChatGPT"
+        case .deepSeek: return "✦ DeepSeek"
+        case .ollama: return "✦ Local AI"
+        case .custom: return "✦ Custom AI"
+        }
+    }
+
+    public var defaultBaseURL: String {
+        switch self {
+        case .groq: return "https://api.groq.com/openai/v1"
+        case .gemini: return "https://generativelanguage.googleapis.com/v1beta"
+        case .openRouter: return "https://openrouter.ai/api/v1"
+        case .mistral: return "https://api.mistral.ai/v1"
+        case .openAI: return "https://api.openai.com/v1"
+        case .deepSeek: return "https://api.deepseek.com/v1"
+        case .ollama: return "http://localhost:11434/v1"
+        case .custom: return "https://api.openai.com/v1"
+        }
+    }
+
+    public var defaultModel: String {
+        switch self {
+        case .groq: return "openai/gpt-oss-120b"
+        case .gemini: return "gemini-2.5-flash-lite"
+        case .openRouter: return "openrouter/free"
+        case .mistral: return "mistral-small-latest"
+        case .openAI: return "gpt-4o-mini"
+        case .deepSeek: return "deepseek-chat"
+        case .ollama: return "gemma3"
+        case .custom: return "gpt-4o-mini"
+        }
+    }
+
+    public var presetModels: [String] {
+        switch self {
+        case .groq: return ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]
+        case .gemini: return ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-3.5-flash-lite"]
+        case .openRouter: return ["openrouter/free", "google/gemma-3-27b-it:free"]
+        case .mistral: return ["mistral-small-latest", "mistral-large-latest"]
+        case .openAI: return ["gpt-4o-mini", "gpt-4.1-mini"]
+        case .deepSeek: return ["deepseek-chat", "deepseek-reasoner"]
+        case .ollama: return ["gemma3", "llama3.2", "qwen2.5"]
+        case .custom: return ["gpt-4o-mini"]
+        }
+    }
+
+    public var keyPlaceholder: String {
+        switch self {
+        case .groq: return "gsk_..."
+        case .gemini: return "AIza..."
+        case .openRouter: return "sk-or-v1-..."
+        case .mistral: return "mistral_..."
+        case .openAI: return "sk-proj-..."
+        case .deepSeek: return "sk-..."
+        case .ollama: return "http://localhost:11434/v1"
+        case .custom: return "sk-..."
+        }
+    }
+
+    public var consoleURL: URL? {
+        switch self {
+        case .groq: return URL(string: "https://console.groq.com/keys")
+        case .gemini: return URL(string: "https://aistudio.google.com/apikey")
+        case .openRouter: return URL(string: "https://openrouter.ai/settings/keys")
+        case .mistral: return URL(string: "https://console.mistral.ai/api-keys")
+        case .openAI: return URL(string: "https://platform.openai.com/api-keys")
+        case .deepSeek: return URL(string: "https://platform.deepseek.com/api_keys")
+        case .ollama: return URL(string: "https://ollama.com")
+        case .custom: return nil
+        }
+    }
+
+    public var requiresAPIKey: Bool {
+        self != .ollama
+    }
+
+    public var keychainAccount: String {
+        "macray_provider_key_\(rawValue)"
+    }
+
+    public var mappedOpenAIPreset: OpenAICompatiblePreset? {
+        switch self {
+        case .groq: return .groq
+        case .openRouter: return .openRouter
+        case .ollama: return .ollama
+        case .custom, .mistral, .openAI, .deepSeek: return .custom
+        case .gemini: return nil
+        }
+    }
+}
+
+public enum MacRayTranslationStyle: String, Codable, CaseIterable, Identifiable, Sendable {
+    case casual = "casual"
+    case neutral = "neutral"
+    case polite = "polite"
+
+    public var id: String { rawValue }
+
+    public func localizedTitle(languageCode: String) -> String {
+        let isRU = languageCode.hasPrefix("ru")
+        switch self {
+        case .casual: return isRU ? "Живой" : "Casual"
+        case .neutral: return isRU ? "Обычный" : "Neutral"
+        case .polite: return isRU ? "Вежливый" : "Polite"
+        }
+    }
+
+    public var promptInstruction: String {
+        switch self {
+        case .casual:
+            return "Warm, natural, conversational everyday phrasing as written by a native speaker."
+        case .neutral:
+            return "Clean, accurate, natural everyday phrasing preserving original register and tone."
+        case .polite:
+            return "Respectful, courteous, professional phrasing suitable for work or polite messages."
+        }
+    }
+}
+
+public enum MacRayTranslationRefinement: String, Codable, CaseIterable, Identifiable, Sendable {
+    case shorter = "shorter"
+    case simpler = "simpler"
+    case fix = "fix"
+
+    public var id: String { rawValue }
+
+    public func localizedTitle(languageCode: String) -> String {
+        let isRU = languageCode.hasPrefix("ru")
+        switch self {
+        case .shorter: return isRU ? "Короче" : "Shorter"
+        case .simpler: return isRU ? "Проще" : "Simpler"
+        case .fix: return isRU ? "Грамотнее" : "Fix"
+        }
+    }
+
+    public var promptInstruction: String {
+        switch self {
+        case .shorter:
+            return "Make the translation shorter, punchier, and more concise while keeping the exact core meaning, facts, and tone."
+        case .simpler:
+            return "Rewrite using simpler, everyday words that are easy for any native speaker to understand immediately."
+        case .fix:
+            return "Perform a holistic polish: fix typos, grammar, and awkward phrasing, balance the semantic weight, and make the translation flow effortlessly like crisp, natural native speech while staying faithful to the source meaning."
+        }
+    }
+}
+
 public struct KeyModifiers: OptionSet, Codable, Hashable, Sendable {
     public let rawValue: UInt64
 
@@ -177,7 +413,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
     // Per-App Exceptions
     public var appRules: [AppExceptionRule]
 
-    // Module 2: Translator (Apple Offline + Optional Gemini + Optional OpenAI-Compatible AI)
+    // Module 2: Translator (Apple Offline + Multi-Provider AI Cascade: Groq / Gemini / OpenRouter + Backups)
     public var translationSourceLanguage: String
     public var translationTargetLanguage: String
     public var translatorAutoGrabSelection: Bool
@@ -188,6 +424,16 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
     public var openAIPreset: OpenAICompatiblePreset
     public var openAIBaseURL: String
     public var openAIModel: String
+
+    // Multi-Provider Cascade Configuration
+    public var aiCascadeOrder: [MacRayAIProvider]
+    public var aiProviderModels: [String: String]
+    public var aiProviderBaseURLs: [String: String]
+    public var aiProviderEnabledInCascade: [String: Bool]
+    public var aiProviderVerificationStates: [String: APIKeyVerificationState]
+    public var autoFallbackOnLimit: Bool
+    public var preferredSingleAIProvider: MacRayAIProvider?
+    public var selectedTranslationStyle: MacRayTranslationStyle
 
     public init() {
         self.uiLanguageCode = "system"
@@ -228,6 +474,15 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.openAIPreset = .groq
         self.openAIBaseURL = OpenAICompatiblePreset.groq.defaultBaseURL
         self.openAIModel = OpenAICompatiblePreset.groq.defaultModel
+
+        self.aiCascadeOrder = MacRayAIProvider.defaultCascadeOrder
+        self.aiProviderModels = [:]
+        self.aiProviderBaseURLs = [:]
+        self.aiProviderEnabledInCascade = [MacRayAIProvider.ollama.rawValue: false]
+        self.aiProviderVerificationStates = [:]
+        self.autoFallbackOnLimit = true
+        self.preferredSingleAIProvider = nil
+        self.selectedTranslationStyle = .neutral
     }
 
     public init(from decoder: Decoder) throws {
@@ -280,6 +535,66 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         } else {
             self.openAIModel = decodedModel
         }
+
+        let rawOrder = try c.decodeIfPresent([MacRayAIProvider].self, forKey: .aiCascadeOrder) ?? []
+        self.aiCascadeOrder = Self.normalizedCascadeOrder(rawOrder)
+        var loadedModels = try c.decodeIfPresent([String: String].self, forKey: .aiProviderModels) ?? [:]
+        var loadedStates = try c.decodeIfPresent([String: APIKeyVerificationState].self, forKey: .aiProviderVerificationStates) ?? [:]
+        // Migrate deprecated OpenRouter free slug cleanly
+        if loadedModels[MacRayAIProvider.openRouter.rawValue] == "meta-llama/llama-3.3-70b-instruct:free" {
+            loadedModels[MacRayAIProvider.openRouter.rawValue] = MacRayAIProvider.openRouter.defaultModel
+            loadedStates[MacRayAIProvider.openRouter.rawValue] = .untested
+        }
+        self.aiProviderModels = loadedModels
+        self.aiProviderBaseURLs = try c.decodeIfPresent([String: String].self, forKey: .aiProviderBaseURLs) ?? [:]
+        self.aiProviderEnabledInCascade = try c.decodeIfPresent([String: Bool].self, forKey: .aiProviderEnabledInCascade)
+            ?? defaults.aiProviderEnabledInCascade
+        self.aiProviderVerificationStates = loadedStates
+        self.autoFallbackOnLimit = try c.decodeIfPresent(Bool.self, forKey: .autoFallbackOnLimit) ?? true
+        self.preferredSingleAIProvider = try c.decodeIfPresent(MacRayAIProvider.self, forKey: .preferredSingleAIProvider)
+        self.selectedTranslationStyle = try c.decodeIfPresent(MacRayTranslationStyle.self, forKey: .selectedTranslationStyle) ?? .neutral
+    }
+
+    public static func normalizedCascadeOrder(_ raw: [MacRayAIProvider]) -> [MacRayAIProvider] {
+        var result: [MacRayAIProvider] = []
+        for p in raw where MacRayAIProvider.visibleProviders.contains(p) && !result.contains(p) {
+            result.append(p)
+        }
+        for p in MacRayAIProvider.visibleProviders where !result.contains(p) {
+            result.append(p)
+        }
+        return result
+    }
+
+    public func modelName(for provider: MacRayAIProvider) -> String {
+        let saved = (aiProviderModels[provider.rawValue] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !saved.isEmpty { return saved }
+        if provider.mappedOpenAIPreset == openAIPreset {
+            let legacy = openAIModel.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !legacy.isEmpty { return legacy }
+        }
+        return provider.defaultModel
+    }
+
+    public func baseURL(for provider: MacRayAIProvider) -> String {
+        let saved = (aiProviderBaseURLs[provider.rawValue] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !saved.isEmpty { return saved }
+        if provider == .ollama || provider == .custom, provider.mappedOpenAIPreset == openAIPreset {
+            let legacy = openAIBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !legacy.isEmpty { return legacy }
+        }
+        return provider.defaultBaseURL
+    }
+
+    public func isEnabledInCascade(_ provider: MacRayAIProvider) -> Bool {
+        if let explicit = aiProviderEnabledInCascade[provider.rawValue] {
+            return explicit
+        }
+        return provider != .ollama
+    }
+
+    public func verificationState(for provider: MacRayAIProvider) -> APIKeyVerificationState {
+        aiProviderVerificationStates[provider.rawValue] ?? .untested
     }
 }
 

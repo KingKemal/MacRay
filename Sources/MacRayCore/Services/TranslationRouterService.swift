@@ -6,6 +6,24 @@ public enum TranslationEngineSource: Equatable, Sendable {
     case appleOffline
     case geminiAI
     case openAICompatible(OpenAICompatiblePreset)
+    case aiProvider(MacRayAIProvider)
+
+    public static func from(provider: MacRayAIProvider) -> TranslationEngineSource {
+        switch provider {
+        case .gemini:
+            return .geminiAI
+        case .groq:
+            return .openAICompatible(.groq)
+        case .openRouter:
+            return .openAICompatible(.openRouter)
+        case .ollama:
+            return .openAICompatible(.ollama)
+        case .custom:
+            return .openAICompatible(.custom)
+        case .mistral, .openAI, .deepSeek:
+            return .aiProvider(provider)
+        }
+    }
 
     public var badgeTitle: String {
         switch self {
@@ -15,11 +33,148 @@ public enum TranslationEngineSource: Equatable, Sendable {
             return "✦ Gemini AI"
         case .openAICompatible(let preset):
             return preset.sourceBadgeTitle
+        case .aiProvider(let provider):
+            return provider.sourceBadgeTitle
         }
     }
 
     public var isAIProvider: Bool {
         self != .appleOffline
+    }
+}
+
+public struct CascadeProviderConfig: Equatable, Sendable {
+    public let provider: MacRayAIProvider
+    public let apiKey: String?
+    public let model: String
+    public let baseURL: String
+    public let enabledInCascade: Bool
+    public let verificationState: APIKeyVerificationState
+
+    public init(
+        provider: MacRayAIProvider,
+        apiKey: String?,
+        model: String? = nil,
+        baseURL: String? = nil,
+        enabledInCascade: Bool = true,
+        verificationState: APIKeyVerificationState = .untested
+    ) {
+        self.provider = provider
+        let cleanKey = apiKey.map(KeychainStore.sanitizeKey)
+        self.apiKey = (cleanKey?.isEmpty == true) ? nil : cleanKey
+        let cleanModel = model?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.model = cleanModel.isEmpty ? provider.defaultModel : cleanModel
+        let cleanBase = baseURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.baseURL = cleanBase.isEmpty ? provider.defaultBaseURL : cleanBase
+        self.enabledInCascade = enabledInCascade
+        self.verificationState = verificationState
+    }
+
+    public var isConfigured: Bool {
+        if provider == .gemini {
+            return !(apiKey?.isEmpty ?? true)
+        }
+        guard !baseURL.isEmpty, !model.isEmpty else { return false }
+        return provider.requiresAPIKey ? !(apiKey?.isEmpty ?? true) : true
+    }
+
+    public var isOpenRouterFreeModel: Bool {
+        guard provider == .openRouter else { return false }
+        let lower = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return lower.isEmpty || lower == "openrouter/free"
+    }
+}
+
+public struct CascadeRequestConfig: Equatable, Sendable {
+    public let routingMode: TranslationRoutingMode
+    public let preferredSingleProvider: MacRayAIProvider?
+    public let autoFallbackOnLimit: Bool
+    public let orderedProviders: [CascadeProviderConfig]
+
+    public init(
+        routingMode: TranslationRoutingMode = .auto,
+        preferredSingleProvider: MacRayAIProvider? = nil,
+        autoFallbackOnLimit: Bool = true,
+        orderedProviders: [CascadeProviderConfig] = []
+    ) {
+        self.routingMode = routingMode
+        self.preferredSingleProvider = preferredSingleProvider
+        self.autoFallbackOnLimit = autoFallbackOnLimit
+        self.orderedProviders = orderedProviders
+    }
+
+    public var configuredProviders: [CascadeProviderConfig] {
+        orderedProviders.filter(\.isConfigured)
+    }
+
+    public var cascadeEnabledProviders: [CascadeProviderConfig] {
+        orderedProviders.filter { $0.isConfigured && $0.enabledInCascade }
+    }
+}
+
+public struct ProviderRuntimeSnapshot: Equatable, Sendable {
+    public let cooldownUntil: [MacRayAIProvider: Date]
+    public let authErrorProviders: Set<MacRayAIProvider>
+
+    public init(
+        cooldownUntil: [MacRayAIProvider: Date] = [:],
+        authErrorProviders: Set<MacRayAIProvider> = []
+    ) {
+        self.cooldownUntil = cooldownUntil
+        self.authErrorProviders = authErrorProviders
+    }
+}
+
+public struct CascadeExecutionOutcome: Equatable, Sendable {
+    public let translatedText: String?
+    public let usedProvider: MacRayAIProvider?
+    public let engineSource: TranslationEngineSource
+    public let fallbackShortHint: String?
+    public let fallbackDetail: String?
+    public let didFallbackBetweenAIProviders: Bool
+    public let updatedVerificationStates: [MacRayAIProvider: APIKeyVerificationState]
+    public let isOfflineNetwork: Bool
+
+    public init(
+        translatedText: String? = nil,
+        usedProvider: MacRayAIProvider? = nil,
+        engineSource: TranslationEngineSource = .appleOffline,
+        fallbackShortHint: String? = nil,
+        fallbackDetail: String? = nil,
+        didFallbackBetweenAIProviders: Bool = false,
+        updatedVerificationStates: [MacRayAIProvider: APIKeyVerificationState] = [:],
+        isOfflineNetwork: Bool = false
+    ) {
+        self.translatedText = translatedText
+        self.usedProvider = usedProvider
+        self.engineSource = engineSource
+        self.fallbackShortHint = fallbackShortHint
+        self.fallbackDetail = fallbackDetail
+        self.didFallbackBetweenAIProviders = didFallbackBetweenAIProviders
+        self.updatedVerificationStates = updatedVerificationStates
+        self.isOfflineNetwork = isOfflineNetwork
+    }
+}
+
+public struct ProviderKeyVerificationResult: Equatable, Sendable {
+    public let isValid: Bool
+    public let verificationState: APIKeyVerificationState
+    public let message: String
+    public let cooldownSeconds: Int?
+    public let modelUsed: String?
+
+    public init(
+        isValid: Bool,
+        verificationState: APIKeyVerificationState,
+        message: String,
+        cooldownSeconds: Int? = nil,
+        modelUsed: String? = nil
+    ) {
+        self.isValid = isValid
+        self.verificationState = verificationState
+        self.message = message
+        self.cooldownSeconds = cooldownSeconds
+        self.modelUsed = modelUsed
     }
 }
 
@@ -143,15 +298,22 @@ public actor TranslationRouterService {
     private let geminiClient: any GeminiHTTPClient
     private let openAIClient: any OpenAICompatibleHTTPClient
 
-    /// Per-provider rate-limit cooldown deadlines (e.g. after HTTP 429) so repeated requests route
-    /// calmly to Apple Offline instead of hammering the rate-limited API.
+    /// Per-provider rate-limit / timeout / transient cooldown deadlines so repeated requests route
+    /// cleanly to backup providers or Apple Offline instead of hammering rate-limited APIs.
     private var providerCooldownUntil: [String: Date] = [:]
+    /// Escalating strike counter per provider (`60s -> 120s -> 300s`, matching MacRay Mobile cascade).
+    private var providerCooldownStrikes: [String: Int] = [:]
+    /// Providers with permanent auth/billing errors (`401/403`) deprioritized until re-verified.
+    private var providerAuthErrorKeys: Set<String> = []
     /// Deduplication timestamps for fallback warning logs so identical errors never spam `macray.log`.
     private var lastLoggedFallbackAt: [String: Date] = [:]
 
-    public static let defaultRateLimitCooldownSeconds: TimeInterval = 45
+    public static let cooldownEscalationSeconds: [TimeInterval] = [60, 120, 300]
+    public static let defaultRateLimitCooldownSeconds: TimeInterval = 60
     public static let minRateLimitCooldownSeconds: TimeInterval = 15
-    public static let maxRateLimitCooldownSeconds: TimeInterval = 180
+    public static let maxRateLimitCooldownSeconds: TimeInterval = 300
+    public static let timeoutCooldownSeconds: TimeInterval = 60
+    public static let serverTransientCooldownSeconds: TimeInterval = 45
 
     public init(
         nativeBackend: any NativeTranslationBackend = SystemNativeTranslationBackend(),
@@ -167,6 +329,17 @@ public actor TranslationRouterService {
         "openai:\(preset.rawValue)"
     }
 
+    public static func providerKey(for provider: MacRayAIProvider) -> String {
+        switch provider {
+        case .gemini: return geminiProviderKey
+        case .groq: return providerKey(for: OpenAICompatiblePreset.groq)
+        case .openRouter: return providerKey(for: OpenAICompatiblePreset.openRouter)
+        case .ollama: return providerKey(for: OpenAICompatiblePreset.ollama)
+        case .custom: return providerKey(for: OpenAICompatiblePreset.custom)
+        case .mistral, .openAI, .deepSeek: return "provider:\(provider.rawValue)"
+        }
+    }
+
     public static let geminiProviderKey: String = "gemini"
 
     public func isProviderInCooldown(_ providerKey: String, now: Date = Date()) -> Bool {
@@ -176,6 +349,15 @@ public actor TranslationRouterService {
             return false
         }
         return true
+    }
+
+    public func isOnCooldown(_ provider: MacRayAIProvider, now: Date = Date()) -> Bool {
+        isProviderInCooldown(Self.providerKey(for: provider), now: now)
+    }
+
+    public func remainingCooldownSeconds(for provider: MacRayAIProvider, now: Date = Date()) -> Int {
+        let rem = cooldownRemainingSeconds(for: Self.providerKey(for: provider), now: now)
+        return rem > 0 ? max(1, Int(ceil(rem))) : 0
     }
 
     public func cooldownRemainingSeconds(for providerKey: String, now: Date = Date()) -> TimeInterval {
@@ -188,6 +370,34 @@ public actor TranslationRouterService {
 
     public func clearProviderCooldown(_ providerKey: String) {
         providerCooldownUntil.removeValue(forKey: providerKey)
+        providerCooldownStrikes.removeValue(forKey: providerKey)
+        providerAuthErrorKeys.remove(providerKey)
+    }
+
+    public func clearStatus(for provider: MacRayAIProvider) {
+        clearProviderCooldown(Self.providerKey(for: provider))
+    }
+
+    public func pruneExpiredCooldowns(now: Date = Date()) {
+        for (key, until) in providerCooldownUntil where until <= now {
+            providerCooldownUntil.removeValue(forKey: key)
+        }
+    }
+
+    public func runtimeSnapshot(now: Date = Date()) -> ProviderRuntimeSnapshot {
+        pruneExpiredCooldowns(now: now)
+        var cooldownMap: [MacRayAIProvider: Date] = [:]
+        var authSet: Set<MacRayAIProvider> = []
+        for provider in MacRayAIProvider.allCases {
+            let key = Self.providerKey(for: provider)
+            if let until = providerCooldownUntil[key], until > now {
+                cooldownMap[provider] = until
+            }
+            if providerAuthErrorKeys.contains(key) {
+                authSet.insert(provider)
+            }
+        }
+        return ProviderRuntimeSnapshot(cooldownUntil: cooldownMap, authErrorProviders: authSet)
     }
 
     /// Pre-flight check before calling an AI provider (both streaming and non-streaming):
@@ -223,8 +433,33 @@ public actor TranslationRouterService {
         return (true, nil, nil)
     }
 
-    /// Records a provider failure (from streaming or HTTP client), activating a cooldown on HTTP 429
-    /// and returning clean, user-friendly fallback reason and short badge hint.
+    @discardableResult
+    private func applyEscalatingCooldown(
+        providerKey: String,
+        serverMessage: String,
+        retryAfterSeconds: TimeInterval? = nil,
+        now: Date = Date()
+    ) -> Int {
+        let nextStrike = (providerCooldownStrikes[providerKey] ?? 0) + 1
+        providerCooldownStrikes[providerKey] = nextStrike
+        let ladderIdx = min(nextStrike - 1, Self.cooldownEscalationSeconds.count - 1)
+        let baseSeconds = Self.cooldownEscalationSeconds[ladderIdx]
+        let parsedRetry = retryAfterSeconds
+            ?? TranslationProviderError.parseRetryAfterSeconds(serverMessage: serverMessage)
+        let effective = min(
+            max(max(baseSeconds, parsedRetry ?? baseSeconds), Self.minRateLimitCooldownSeconds),
+            Self.maxRateLimitCooldownSeconds
+        )
+        let nextUntil = now.addingTimeInterval(effective)
+        if let existing = providerCooldownUntil[providerKey], existing > nextUntil {
+            return max(1, Int(ceil(existing.timeIntervalSince(now))))
+        }
+        providerCooldownUntil[providerKey] = nextUntil
+        return max(1, Int(ceil(effective)))
+    }
+
+    /// Records a provider failure (from streaming or HTTP client), activating escalating cooldowns
+    /// on HTTP 429 / timeouts / 5xx and marking auth errors on 401/403.
     @discardableResult
     public func recordProviderFailure(
         providerKey: String,
@@ -235,15 +470,14 @@ public actor TranslationRouterService {
         now: Date = Date()
     ) -> (fallbackReason: String, shortHint: String) {
         let cleanMsg = ErrorLogService.redactSensitiveTokens(serverMessage)
-        if statusCode == 429 {
-            let parsedRetry = retryAfterSeconds
-                ?? TranslationProviderError.parseRetryAfterSeconds(serverMessage: cleanMsg)
-            let cooldown = min(
-                max(parsedRetry ?? Self.defaultRateLimitCooldownSeconds, Self.minRateLimitCooldownSeconds),
-                Self.maxRateLimitCooldownSeconds
+        let lower = cleanMsg.lowercased()
+        if statusCode == 429 || lower.contains("rate limit") || lower.contains("resource_exhausted") || lower.contains("too many requests") {
+            let secs = applyEscalatingCooldown(
+                providerKey: providerKey,
+                serverMessage: cleanMsg,
+                retryAfterSeconds: retryAfterSeconds,
+                now: now
             )
-            providerCooldownUntil[providerKey] = now.addingTimeInterval(cooldown)
-            let secs = Int(ceil(cooldown))
             return (
                 "\(providerDisplayName) HTTP 429 (cooldown \(secs)s): \(cleanMsg)",
                 "\(providerDisplayName) 429 · Offline"
@@ -253,6 +487,29 @@ public actor TranslationRouterService {
             return (
                 "\(providerDisplayName) HTTP 413 (request too large): \(cleanMsg)",
                 "\(providerDisplayName) 413 · Offline"
+            )
+        }
+        if statusCode == 401 || statusCode == 403 || lower.contains("invalid_api_key") || lower.contains("api_key_invalid") {
+            providerAuthErrorKeys.insert(providerKey)
+            return (
+                "\(providerDisplayName) HTTP \(statusCode ?? 401): \(cleanMsg)",
+                "\(providerDisplayName) HTTP \(statusCode ?? 401)"
+            )
+        }
+        if let statusCode, [500, 502, 503, 504].contains(statusCode) {
+            let until = now.addingTimeInterval(Self.serverTransientCooldownSeconds)
+            providerCooldownUntil[providerKey] = max(providerCooldownUntil[providerKey] ?? .distantPast, until)
+            return (
+                "\(providerDisplayName) HTTP \(statusCode) (cooldown \(Int(Self.serverTransientCooldownSeconds))s): \(cleanMsg)",
+                "\(providerDisplayName) HTTP \(statusCode)"
+            )
+        }
+        if lower.contains("timed out") || lower.contains("timeout") {
+            let until = now.addingTimeInterval(Self.timeoutCooldownSeconds)
+            providerCooldownUntil[providerKey] = max(providerCooldownUntil[providerKey] ?? .distantPast, until)
+            return (
+                "\(providerDisplayName) timeout (cooldown \(Int(Self.timeoutCooldownSeconds))s): \(cleanMsg)",
+                "\(providerDisplayName) timeout"
             )
         }
         if let statusCode {
@@ -265,6 +522,452 @@ public actor TranslationRouterService {
             "\(providerDisplayName) offline: \(cleanMsg)",
             "\(providerDisplayName) offline"
         )
+    }
+
+    // MARK: - Multi-Provider Cascade (Groq / Gemini / OpenRouter + Backup / Offline)
+
+    /// Computes ordered AI candidates matching MacRay Mobile's cascade rules:
+    /// - `.auto`: follows user priority (`Groq → Gemini → OpenRouter → ...`), skips providers on cooldown,
+    ///   deprioritizes `.failed` providers behind healthy ones, and keeps `openrouter/free` as an automatic
+    ///   backup behind faster providers (or primary if it is the only configured provider).
+    /// - Single-provider mode: starts with the selected provider and appends healthy backups when `autoFallbackOnLimit` is on.
+    public func orderedCascadeCandidates(
+        for config: CascadeRequestConfig,
+        skipProviders: Set<MacRayAIProvider> = [],
+        now: Date = Date()
+    ) -> (candidates: [CascadeProviderConfig], firstSkipped: (provider: MacRayAIProvider, reason: String)?) {
+        pruneExpiredCooldowns(now: now)
+        guard config.routingMode != .appleOfflineOnly else {
+            return ([], nil)
+        }
+
+        let enabledConfigured = config.cascadeEnabledProviders.filter { !skipProviders.contains($0.provider) }
+        var candidates: [CascadeProviderConfig] = []
+        var firstSkipped: (provider: MacRayAIProvider, reason: String)?
+
+        func isFailedOrAuthError(_ item: CascadeProviderConfig) -> Bool {
+            item.verificationState == .failed || providerAuthErrorKeys.contains(Self.providerKey(for: item.provider))
+        }
+
+        let resolvedSingle: MacRayAIProvider? = {
+            if let explicit = config.preferredSingleProvider {
+                return explicit
+            }
+            switch config.routingMode {
+            case .geminiAPI: return .gemini
+            case .openAICompatible: return config.orderedProviders.first(where: { $0.provider != .gemini && $0.isConfigured })?.provider
+            case .auto, .appleOfflineOnly: return nil
+            }
+        }()
+
+        if let primaryID = resolvedSingle {
+            if let primary = config.orderedProviders.first(where: { $0.provider == primaryID && $0.isConfigured }),
+               !skipProviders.contains(primaryID) {
+                if isOnCooldown(primaryID, now: now) {
+                    firstSkipped = (primaryID, "limit")
+                    if !config.autoFallbackOnLimit {
+                        // Respect strict single-provider mode (caller sees cooldown failure cleanly)
+                        return ([], firstSkipped)
+                    }
+                } else {
+                    candidates.append(primary)
+                }
+            }
+
+            if config.autoFallbackOnLimit {
+                let fastBackups = enabledConfigured.filter {
+                    $0.provider != primaryID && !isOnCooldown($0.provider, now: now) && !$0.isOpenRouterFreeModel
+                }
+                let healthyBackups = fastBackups.filter { !isFailedOrAuthError($0) }
+                candidates.append(contentsOf: healthyBackups.isEmpty ? fastBackups : healthyBackups)
+
+                if primaryID != .openRouter,
+                   let openRouter = enabledConfigured.first(where: { $0.provider == .openRouter }),
+                   !isOnCooldown(.openRouter, now: now),
+                   !candidates.contains(where: { $0.provider == .openRouter }) {
+                    candidates.append(openRouter)
+                }
+            }
+            return (candidates, firstSkipped)
+        }
+
+        // Auto cascade mode: fast configured providers first, openrouter/free appended as backup
+        let primaryPool = enabledConfigured.filter { !$0.isOpenRouterFreeModel }
+        var healthy: [CascadeProviderConfig] = []
+        var failed: [CascadeProviderConfig] = []
+
+        for item in primaryPool {
+            if isOnCooldown(item.provider, now: now) {
+                if firstSkipped == nil {
+                    firstSkipped = (item.provider, "limit")
+                }
+            } else if isFailedOrAuthError(item) {
+                failed.append(item)
+            } else {
+                healthy.append(item)
+            }
+        }
+
+        candidates = !healthy.isEmpty ? healthy : failed
+
+        if let openRouter = enabledConfigured.first(where: { $0.provider == .openRouter }),
+           !candidates.contains(where: { $0.provider == .openRouter }) {
+            if isOnCooldown(.openRouter, now: now) {
+                if firstSkipped == nil {
+                    firstSkipped = (.openRouter, "limit")
+                }
+            } else {
+                candidates.append(openRouter)
+            }
+        }
+
+        return (candidates, firstSkipped)
+    }
+
+    private func timeoutSeconds(for item: CascadeProviderConfig, isAutoMode: Bool, isLongText: Bool) -> TimeInterval {
+        if isAutoMode {
+            if isLongText { return 8.5 }
+            return item.isOpenRouterFreeModel ? 6.5 : 5.5
+        }
+        if isLongText { return 14.0 }
+        return item.isOpenRouterFreeModel ? 11.0 : 9.0
+    }
+
+    private func isDeviceOfflineError(_ error: Error) -> Bool {
+        if let urlErr = error as? URLError {
+            return urlErr.code == .notConnectedToInternet || urlErr.code == .dataNotAllowed
+        }
+        let nsErr = error as NSError
+        return nsErr.domain == NSURLErrorDomain
+            && (nsErr.code == NSURLErrorNotConnectedToInternet || nsErr.code == NSURLErrorDataNotAllowed)
+    }
+
+    private func executeSingleProvider(
+        _ item: CascadeProviderConfig,
+        systemPrompt: String,
+        userText: String,
+        timeoutSeconds: TimeInterval
+    ) async throws -> String {
+        if item.provider == .gemini {
+            guard let key = item.apiKey, !key.isEmpty else {
+                throw TranslationProviderError(providerName: "Gemini", statusCode: 401, serverMessage: "API key is empty")
+            }
+            let response = try await geminiClient.translateWithPrompt(
+                systemPrompt: systemPrompt,
+                userText: userText,
+                preferredModel: item.model,
+                apiKey: key,
+                timeoutSeconds: timeoutSeconds
+            )
+            return response.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            let text = try await openAIClient.translateWithPrompt(
+                systemPrompt: systemPrompt,
+                userText: userText,
+                baseURL: item.baseURL,
+                model: item.model,
+                apiKey: item.apiKey,
+                timeoutSeconds: timeoutSeconds
+            )
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
+
+    /// Runs the full multi-provider cascade (Groq → Gemini → OpenRouter → Backups) with payload-size
+    /// protection (HTTP 413), escalating cooldowns (HTTP 429 / timeouts / 5xx), per-request auto budget,
+    /// and automatic failover to backup providers before falling back to Apple Offline.
+    public func executeCascade(
+        systemPrompt: String,
+        userText: String,
+        config: CascadeRequestConfig,
+        languageCode: String = "en",
+        skipProviders: Set<MacRayAIProvider> = [],
+        now: Date = Date()
+    ) async -> CascadeExecutionOutcome {
+        let isRU = languageCode.hasPrefix("ru")
+        let (candidates, initialSkipped) = orderedCascadeCandidates(
+            for: config,
+            skipProviders: skipProviders,
+            now: now
+        )
+
+        var firstSkipped = initialSkipped
+        var updatedStates: [MacRayAIProvider: APIKeyVerificationState] = [:]
+
+        guard !candidates.isEmpty else {
+            let cooldowns = config.cascadeEnabledProviders.compactMap { item -> (MacRayAIProvider, Int)? in
+                let rem = remainingCooldownSeconds(for: item.provider, now: now)
+                return rem > 0 ? (item.provider, rem) : nil
+            }
+            if let earliest = cooldowns.min(by: { $0.1 < $1.1 }) {
+                let detail = cooldowns.map { "\($0.0.shortPillName) \($0.1)s" }.joined(separator: ", ")
+                let shortHint = isRU ? "Пауза ИИ (\(earliest.1) с) · Offline" : "AI cooldown (\(earliest.1)s) · Offline"
+                return CascadeExecutionOutcome(
+                    translatedText: nil,
+                    usedProvider: nil,
+                    engineSource: .appleOffline,
+                    fallbackShortHint: shortHint,
+                    fallbackDetail: "All AI providers on cooldown (\(detail)) — using Apple Offline",
+                    updatedVerificationStates: updatedStates
+                )
+            }
+            return CascadeExecutionOutcome(
+                translatedText: nil,
+                usedProvider: nil,
+                engineSource: .appleOffline,
+                fallbackShortHint: nil,
+                fallbackDetail: nil,
+                updatedVerificationStates: updatedStates
+            )
+        }
+
+        let isAutoMode = (config.routingMode == .auto && config.preferredSingleProvider == nil)
+        let isLongText = userText.count >= 280
+        let cascadeStart = Date()
+        let autoBudgetSeconds: TimeInterval = isLongText ? 14.0 : 9.5
+        var failureReasons: [String] = []
+        var firstShortHint: String?
+
+        for (idx, item) in candidates.enumerated() {
+            if Task.isCancelled {
+                return CascadeExecutionOutcome(updatedVerificationStates: updatedStates)
+            }
+            if isAutoMode && idx > 0 && Date().timeIntervalSince(cascadeStart) >= autoBudgetSeconds {
+                failureReasons.append("Auto cascade budget reached")
+                break
+            }
+
+            let key = Self.providerKey(for: item.provider)
+            if OpenAICompatibleTranslationService.exceedsProviderPayloadLimit(
+                text: userText,
+                baseURL: item.baseURL,
+                model: item.model
+            ) {
+                let reason = "\(item.provider.shortPillName) HTTP 413 guard (\(userText.count) chars)"
+                failureReasons.append(reason)
+                firstShortHint = firstShortHint ?? "\(item.provider.shortPillName) 413 · Offline"
+                if firstSkipped == nil {
+                    firstSkipped = (item.provider, isRU ? "объём" : "size")
+                }
+                continue
+            }
+
+            let timeout = timeoutSeconds(for: item, isAutoMode: isAutoMode, isLongText: isLongText)
+            do {
+                let out = try await executeSingleProvider(
+                    item,
+                    systemPrompt: systemPrompt,
+                    userText: userText,
+                    timeoutSeconds: timeout
+                )
+                if !out.isEmpty {
+                    clearProviderCooldown(key)
+                    updatedStates[item.provider] = .verified
+                    var shortHint: String?
+                    var detail: String?
+                    var didFallbackAI = false
+                    if let skipped = firstSkipped, skipped.provider != item.provider {
+                        didFallbackAI = true
+                        shortHint = "\(skipped.provider.shortPillName) → \(item.provider.shortPillName)"
+                        detail = isRU
+                            ? "Резервный переход: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(item.provider.shortPillName)"
+                            : "Auto-fallback: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(item.provider.shortPillName)"
+                    }
+                    return CascadeExecutionOutcome(
+                        translatedText: out,
+                        usedProvider: item.provider,
+                        engineSource: TranslationEngineSource.from(provider: item.provider),
+                        fallbackShortHint: shortHint,
+                        fallbackDetail: detail,
+                        didFallbackBetweenAIProviders: didFallbackAI,
+                        updatedVerificationStates: updatedStates
+                    )
+                }
+                failureReasons.append("\(item.provider.shortPillName) returned empty response")
+                firstShortHint = firstShortHint ?? "\(item.provider.shortPillName) empty"
+                if firstSkipped == nil {
+                    firstSkipped = (item.provider, isRU ? "пустой ответ" : "empty")
+                }
+            } catch is CancellationError {
+                return CascadeExecutionOutcome(updatedVerificationStates: updatedStates)
+            } catch let providerErr as TranslationProviderError {
+                let code = providerErr.statusCode
+                if code == 401 || code == 402 || code == 403 || code == 404 {
+                    updatedStates[item.provider] = .failed
+                }
+                let recorded = recordProviderFailure(
+                    providerKey: key,
+                    providerDisplayName: item.provider.shortPillName,
+                    statusCode: code,
+                    serverMessage: providerErr.serverMessage,
+                    retryAfterSeconds: providerErr.retryAfterSeconds,
+                    now: Date()
+                )
+                failureReasons.append(recorded.fallbackReason)
+                firstShortHint = firstShortHint ?? recorded.shortHint
+                if firstSkipped == nil {
+                    let reasonTag: String = {
+                        if code == 429 { return isRU ? "лимит" : "limit" }
+                        if code == 413 { return isRU ? "объём" : "size" }
+                        if code == 401 || code == 403 { return isRU ? "ключ" : "auth" }
+                        return isRU ? "сбой" : "error"
+                    }()
+                    firstSkipped = (item.provider, reasonTag)
+                }
+            } catch {
+                if isDeviceOfflineError(error) {
+                    return CascadeExecutionOutcome(
+                        translatedText: nil,
+                        usedProvider: nil,
+                        engineSource: .appleOffline,
+                        fallbackShortHint: isRU ? "Нет сети · Offline" : "Offline network",
+                        fallbackDetail: "Network offline — using Apple Offline",
+                        updatedVerificationStates: updatedStates,
+                        isOfflineNetwork: true
+                    )
+                }
+                let recorded = recordProviderFailure(
+                    providerKey: key,
+                    providerDisplayName: item.provider.shortPillName,
+                    statusCode: nil,
+                    serverMessage: error.localizedDescription,
+                    now: Date()
+                )
+                failureReasons.append(recorded.fallbackReason)
+                firstShortHint = firstShortHint ?? recorded.shortHint
+                if firstSkipped == nil {
+                    firstSkipped = (item.provider, isRU ? "сбой" : "error")
+                }
+            }
+        }
+
+        return CascadeExecutionOutcome(
+            translatedText: nil,
+            usedProvider: nil,
+            engineSource: .appleOffline,
+            fallbackShortHint: firstShortHint,
+            fallbackDetail: failureReasons.isEmpty ? nil : failureReasons.joined(separator: "; "),
+            updatedVerificationStates: updatedStates
+        )
+    }
+
+    /// Live key & endpoint verification for any provider (`Groq`, `Gemini`, `OpenRouter`, `Mistral`, `OpenAI`, `DeepSeek`, `Ollama`).
+    public func verifyProvider(
+        _ config: CascadeProviderConfig,
+        languageCode: String
+    ) async -> ProviderKeyVerificationResult {
+        let isRU = languageCode.hasPrefix("ru")
+        let key = Self.providerKey(for: config.provider)
+
+        if config.provider.requiresAPIKey, (config.apiKey?.isEmpty ?? true) {
+            return ProviderKeyVerificationResult(
+                isValid: false,
+                verificationState: .untested,
+                message: isRU ? "Введите API-ключ для \(config.provider.displayName)" : "Enter an API key for \(config.provider.displayName)"
+            )
+        }
+
+        let pingSystem = "Respond with strictly one word: OK"
+        do {
+            if config.provider == .gemini {
+                let res = try await geminiClient.translateWithPrompt(
+                    systemPrompt: pingSystem,
+                    userText: "ping",
+                    preferredModel: config.model,
+                    apiKey: config.apiKey ?? "",
+                    timeoutSeconds: 12
+                )
+                clearProviderCooldown(key)
+                let msg = isRU ? "✓ Ключ работает (\(res.modelUsed))" : "✓ Key works (\(res.modelUsed))"
+                return ProviderKeyVerificationResult(
+                    isValid: true,
+                    verificationState: .verified,
+                    message: msg,
+                    modelUsed: res.modelUsed
+                )
+            } else {
+                _ = try await openAIClient.translateWithPrompt(
+                    systemPrompt: pingSystem,
+                    userText: "ping",
+                    baseURL: config.baseURL,
+                    model: config.model,
+                    apiKey: config.apiKey,
+                    timeoutSeconds: 12
+                )
+                clearProviderCooldown(key)
+                let msg = isRU ? "✓ Ключ работает (\(config.model))" : "✓ Key works (\(config.model))"
+                return ProviderKeyVerificationResult(
+                    isValid: true,
+                    verificationState: .verified,
+                    message: msg,
+                    modelUsed: config.model
+                )
+            }
+        } catch let providerErr as TranslationProviderError {
+            let code = providerErr.statusCode
+            _ = recordProviderFailure(
+                providerKey: key,
+                providerDisplayName: config.provider.shortPillName,
+                statusCode: code,
+                serverMessage: providerErr.serverMessage,
+                retryAfterSeconds: providerErr.retryAfterSeconds
+            )
+            if code == 429 {
+                let rem = remainingCooldownSeconds(for: config.provider)
+                let msg = isRU
+                    ? "Лимит запросов — пауза \(rem) с (ключ принят, попробуйте позже)"
+                    : "Rate limited — cooldown \(rem)s (try again shortly)"
+                return ProviderKeyVerificationResult(
+                    isValid: false,
+                    verificationState: config.verificationState,
+                    message: msg,
+                    cooldownSeconds: rem
+                )
+            }
+            if let code, [500, 502, 503, 504].contains(code) {
+                let rem = remainingCooldownSeconds(for: config.provider)
+                return ProviderKeyVerificationResult(
+                    isValid: false,
+                    verificationState: config.verificationState,
+                    message: providerErr.localizedDiagnosticHint(languageCode: languageCode),
+                    cooldownSeconds: rem
+                )
+            }
+            return ProviderKeyVerificationResult(
+                isValid: false,
+                verificationState: .failed,
+                message: providerErr.localizedDiagnosticHint(languageCode: languageCode)
+            )
+        } catch {
+            if isDeviceOfflineError(error) {
+                return ProviderKeyVerificationResult(
+                    isValid: false,
+                    verificationState: config.verificationState,
+                    message: isRU ? "Нет подключения к интернету" : "No internet connection"
+                )
+            }
+            let lower = error.localizedDescription.lowercased()
+            if lower.contains("timed out") || lower.contains("timeout") {
+                _ = recordProviderFailure(
+                    providerKey: key,
+                    providerDisplayName: config.provider.shortPillName,
+                    statusCode: nil,
+                    serverMessage: error.localizedDescription
+                )
+                let rem = remainingCooldownSeconds(for: config.provider)
+                return ProviderKeyVerificationResult(
+                    isValid: false,
+                    verificationState: config.verificationState,
+                    message: isRU ? "Таймаут ответа — пауза \(rem) с" : "Request timed out — cooldown \(rem)s",
+                    cooldownSeconds: rem
+                )
+            }
+            return ProviderKeyVerificationResult(
+                isValid: false,
+                verificationState: .failed,
+                message: "✗ \(ErrorLogService.redactSensitiveTokens(error.localizedDescription))"
+            )
+        }
     }
 
     /// Returns `true` at most once per `cooldownSeconds` for a given `dedupKey` so repeated

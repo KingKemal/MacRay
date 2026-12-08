@@ -89,20 +89,27 @@ public final class MacRayAppState {
     public var isStreamingAI: Bool = false
     public var selectedToneID: String = "neutral"
     public var activeRefinementID: String? = nil
+    public var selectedRefinement: MacRayTranslationRefinement? = nil
+    public var loadingRefinement: MacRayTranslationRefinement? = nil
+    public var completedRefinement: MacRayTranslationRefinement? = nil
+    public var refinementErrorMessage: String? = nil
     public var availableTonePresets: [MacRayCore.TonePreset] = MacRayCore.TonePreset.builtInPresets
     public var translationHistory: [TranslationHistoryEntry] = []
     public var translationConfiguration: TranslationSession.Configuration?
     public var translationPackStatus: OfflineTranslationPackStatus = .supportedNeedsSystemDownload
 
-    // Shared Ecosystem Auth, CloudKit Sync & Voice Dictation
-    public let voiceService = MacRayDesktopVoiceService()
+    // Shared Ecosystem Auth & CloudKit Sync (macOS uses native system Dictation; no built-in voice recorder)
     public let appleAuth = AppleAuthManager.shared
     public var ecosystemEntitlement: EcosystemSubscriptionEntitlement? = nil
     public var cloudSyncMode: CloudSyncMode = .localFallback
     public var isSyncingCloud: Bool = false
     public var iCloudSyncEnabled: Bool = true
 
-    // Optional AI API Keys (stored strictly in macOS Keychain; unused unless configured)
+    // Multi-Provider AI API Keys & Live Runtime Health (stored strictly in macOS Keychain)
+    public var configuredProviderKeys: [MacRayAIProvider: Bool] = [:]
+    public var providerCooldownUntil: [MacRayAIProvider: Date] = [:]
+    public var providerAuthErrors: Set<MacRayAIProvider> = []
+    public var providerKeyTestStatuses: [MacRayAIProvider: KeyTestStatus] = [:]
     public var hasGeminiAPIKey: Bool = false
     public var hasOpenAIAPIKey: Bool = false
     public var geminiKeyTestStatus: KeyTestStatus?
@@ -139,9 +146,11 @@ public final class MacRayAppState {
     private var saveDebounceTask: Task<Void, Never>?
     private var activeTranslationTask: Task<Void, Never>?
     private var pendingHistoryCommitTask: Task<Void, Never>?
+    private var cooldownRefreshTask: Task<Void, Never>?
+    private var completedRefinementClearTask: Task<Void, Never>?
     private var finalizedHistoryGeneration: UInt64?
     private var lastCompletedSnapshot: (sourceLang: String, targetLang: String, sourceText: String, translatedText: String)?
-    private var lastTranslatedSignature: (text: String, source: String, target: String, tone: String, mode: TranslationRoutingMode)?
+    private var lastTranslatedSignature: (text: String, source: String, target: String, tone: String, mode: TranslationRoutingMode, single: MacRayAIProvider?)?
 
     public var localizer: MacRayLocalizer {
         MacRayLocalizer(selectedLanguageCode: settings.uiLanguageCode)
@@ -188,8 +197,8 @@ public final class MacRayAppState {
         self.settings = initialSettings
         HapticFeedback.isEnabled = initialSettings.hapticFeedbackEnabled
         self.showOnboarding = !initialSettings.hasCompletedOnboarding
-        self.hasGeminiAPIKey = KeychainStore.loadSecret(account: KeychainStore.geminiAPIKeyAccount) != nil
-        self.hasOpenAIAPIKey = KeychainStore.loadSecret(account: KeychainStore.openAIAPIKeyAccount) != nil
+        self.selectedToneID = initialSettings.selectedTranslationStyle.rawValue
+        self.refreshConfiguredProviderKeyFlags(for: initialSettings)
 
         if let front = NSWorkspace.shared.frontmostApplication,
            front.bundleIdentifier != Bundle.main.bundleIdentifier {
@@ -207,6 +216,8 @@ public final class MacRayAppState {
             guard let self else { return }
             let loadedSettings = await self.settingsStore.load()
             self.settings = loadedSettings
+            self.selectedToneID = loadedSettings.selectedTranslationStyle.rawValue
+            self.refreshConfiguredProviderKeyFlags(for: loadedSettings)
             HapticFeedback.isEnabled = loadedSettings.hapticFeedbackEnabled
             self.showOnboarding = !loadedSettings.hasCompletedOnboarding
             await self.perAppLayoutService.updateConfiguration(
@@ -358,7 +369,7 @@ public final class MacRayAppState {
         )
     }
 
-    // MARK: - Optional AI Keys (macOS Keychain + SynchronizableKeychainStore)
+    // MARK: - Multi-Provider AI Keys, Cascade Priority & Live Verification
 
     private func mappedOpenAICredentialRef(for preset: OpenAICompatiblePreset) -> ProviderCredentialRef {
         switch preset {
@@ -368,59 +379,274 @@ public final class MacRayAppState {
         }
     }
 
-    public func saveGeminiAPIKey(_ rawKey: String) {
-        let trimmed = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        geminiKeyTestStatus = nil
+    private func mappedCoreCredentialRef(for provider: MacRayAIProvider) -> ProviderCredentialRef? {
+        switch provider {
+        case .groq: return .groq
+        case .gemini: return .gemini
+        case .openRouter: return .openRouter
+        case .ollama: return .ollama
+        case .mistral, .openAI, .deepSeek, .custom: return nil
+        }
+    }
+
+    public func refreshConfiguredProviderKeyFlags(for currentSettings: MacRaySettings? = nil) {
+        let activeSettings = currentSettings ?? settings
+        var flags: [MacRayAIProvider: Bool] = [:]
+        for provider in MacRayAIProvider.visibleProviders {
+            if !provider.requiresAPIKey {
+                flags[provider] = activeSettings.isEnabledInCascade(provider)
+            } else {
+                let key = KeychainStore.loadProviderKey(
+                    for: provider,
+                    legacyOpenAIPreset: activeSettings.openAIPreset
+                )
+                flags[provider] = !(key?.isEmpty ?? true)
+            }
+        }
+        configuredProviderKeys = flags
+        hasGeminiAPIKey = flags[.gemini] ?? false
+        hasOpenAIAPIKey = (flags[.groq] ?? false)
+            || (flags[.openRouter] ?? false)
+            || (flags[.mistral] ?? false)
+            || (flags[.openAI] ?? false)
+            || (flags[.deepSeek] ?? false)
+    }
+
+    public func isProviderConfigured(_ provider: MacRayAIProvider) -> Bool {
+        if !provider.requiresAPIKey {
+            return settings.isEnabledInCascade(provider)
+        }
+        return configuredProviderKeys[provider] ?? false
+    }
+
+    public var allConfiguredProviders: [MacRayAIProvider] {
+        settings.aiCascadeOrder.filter { isProviderConfigured($0) }
+    }
+
+    public var configuredCascadeProviders: [MacRayAIProvider] {
+        settings.aiCascadeOrder.filter { isProviderConfigured($0) && settings.isEnabledInCascade($0) }
+    }
+
+    public var hasAnyConfiguredAI: Bool {
+        !allConfiguredProviders.isEmpty
+    }
+
+    public func isProviderOnCooldown(_ provider: MacRayAIProvider, now: Date = Date()) -> Bool {
+        guard let until = providerCooldownUntil[provider] else { return false }
+        return until > now
+    }
+
+    public func remainingCooldownSeconds(for provider: MacRayAIProvider, now: Date = Date()) -> Int {
+        guard let until = providerCooldownUntil[provider], until > now else { return 0 }
+        return max(1, Int(ceil(until.timeIntervalSince(now))))
+    }
+
+    public func verificationState(for provider: MacRayAIProvider) -> APIKeyVerificationState {
+        guard isProviderConfigured(provider) else { return .untested }
+        if providerAuthErrors.contains(provider) { return .failed }
+        return settings.verificationState(for: provider)
+    }
+
+    public func refreshProviderRuntimeSnapshot() async {
+        let snap = await translationRouter.runtimeSnapshot()
+        providerCooldownUntil = snap.cooldownUntil
+        providerAuthErrors = snap.authErrorProviders
+        scheduleCooldownRefresh()
+    }
+
+    private func scheduleCooldownRefresh() {
+        cooldownRefreshTask?.cancel()
+        cooldownRefreshTask = nil
+        let now = Date()
+        guard let earliest = providerCooldownUntil.values.filter({ $0 > now }).min() else { return }
+        let delay = max(0.5, earliest.timeIntervalSince(now) + 0.35)
+        let delayNs = UInt64(min(delay, 310) * 1_000_000_000)
+        cooldownRefreshTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: delayNs)
+            guard !Task.isCancelled, let self else { return }
+            await self.refreshProviderRuntimeSnapshot()
+        }
+    }
+
+    private func applyVerificationUpdates(_ updates: [MacRayAIProvider: APIKeyVerificationState]) {
+        guard !updates.isEmpty else { return }
+        var changed = false
+        for (provider, state) in updates {
+            if settings.aiProviderVerificationStates[provider.rawValue] != state {
+                settings.aiProviderVerificationStates[provider.rawValue] = state
+                changed = true
+            }
+        }
+        if changed {
+            persistSettings()
+        }
+    }
+
+    public func saveAPIKey(_ rawKey: String, for provider: MacRayAIProvider) {
+        let trimmed = KeychainStore.sanitizeKey(rawKey)
+        providerKeyTestStatuses[provider] = nil
+        if provider == .gemini { geminiKeyTestStatus = nil }
+        if provider != .gemini { openAIKeyTestStatus = nil }
+
         if trimmed.isEmpty {
-            KeychainStore.deleteSecret(account: KeychainStore.geminiAPIKeyAccount)
-            SynchronizableKeychainStore.shared.deleteAPIKey(for: .gemini)
-            hasGeminiAPIKey = false
-            showToast(localizer.languageCode == "ru" ? "Ключ Gemini удалён" : "Gemini API key removed")
+            KeychainStore.deleteProviderKey(for: provider, legacyOpenAIPreset: settings.openAIPreset)
+            if let ref = mappedCoreCredentialRef(for: provider), ref.supportsCloudSync {
+                SynchronizableKeychainStore.shared.deleteAPIKey(for: ref)
+            }
+            settings.aiProviderVerificationStates.removeValue(forKey: provider.rawValue)
+            if settings.preferredSingleAIProvider == provider {
+                settings.preferredSingleAIProvider = nil
+                settings.translationRoutingMode = .auto
+            }
+            refreshConfiguredProviderKeyFlags()
+            persistSettings()
+            Task {
+                await translationRouter.clearStatus(for: provider)
+                await refreshProviderRuntimeSnapshot()
+            }
+            showToast(localizer.languageCode == "ru" ? "Ключ \(provider.shortPillName) удалён" : "\(provider.shortPillName) API key removed")
         } else {
-            let ok = KeychainStore.saveSecret(trimmed, account: KeychainStore.geminiAPIKeyAccount)
-            _ = SynchronizableKeychainStore.shared.saveAPIKey(trimmed, for: .gemini)
-            hasGeminiAPIKey = ok
+            let ok = KeychainStore.saveProviderKey(trimmed, for: provider)
+            if let ref = mappedCoreCredentialRef(for: provider), ref.supportsCloudSync {
+                _ = SynchronizableKeychainStore.shared.saveAPIKey(trimmed, for: ref)
+            }
+            settings.aiProviderVerificationStates[provider.rawValue] = .untested
+            if settings.aiProviderEnabledInCascade[provider.rawValue] == nil {
+                settings.aiProviderEnabledInCascade[provider.rawValue] = true
+            }
+            refreshConfiguredProviderKeyFlags()
+            persistSettings()
+            Task {
+                await translationRouter.clearStatus(for: provider)
+                await refreshProviderRuntimeSnapshot()
+            }
             showToast(ok
-                ? (localizer.languageCode == "ru" ? "Ключ Gemini сохранён в Keychain ✓" : "Gemini API key saved in Keychain ✓")
+                ? (localizer.languageCode == "ru" ? "Ключ \(provider.shortPillName) сохранён в Keychain ✓" : "\(provider.shortPillName) API key saved in Keychain ✓")
                 : (localizer.languageCode == "ru" ? "Не удалось сохранить ключ в Keychain" : "Failed to save key in Keychain")
             )
         }
     }
 
-    public func clearGeminiAPIKey() {
-        saveGeminiAPIKey("")
+    public func deleteAPIKey(for provider: MacRayAIProvider) {
+        saveAPIKey("", for: provider)
     }
 
-    public func testGeminiAPIKey(pendingInput: String) {
-        let candidate = pendingInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        let keyToTest = candidate.isEmpty
-            ? (KeychainStore.loadSecret(account: KeychainStore.geminiAPIKeyAccount) ?? "")
+    public func setProviderModel(_ model: String, for provider: MacRayAIProvider) {
+        let clean = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        if clean.isEmpty || clean == provider.defaultModel {
+            settings.aiProviderModels.removeValue(forKey: provider.rawValue)
+        } else {
+            settings.aiProviderModels[provider.rawValue] = clean
+        }
+        if provider.mappedOpenAIPreset == settings.openAIPreset {
+            settings.openAIModel = settings.modelName(for: provider)
+        }
+        persistSettings()
+    }
+
+    public func setProviderBaseURL(_ baseURL: String, for provider: MacRayAIProvider) {
+        let clean = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if clean.isEmpty || clean == provider.defaultBaseURL {
+            settings.aiProviderBaseURLs.removeValue(forKey: provider.rawValue)
+        } else {
+            settings.aiProviderBaseURLs[provider.rawValue] = clean
+        }
+        if provider.mappedOpenAIPreset == settings.openAIPreset {
+            settings.openAIBaseURL = settings.baseURL(for: provider)
+        }
+        persistSettings()
+    }
+
+    public func setProviderEnabledInCascade(_ enabled: Bool, for provider: MacRayAIProvider) {
+        settings.aiProviderEnabledInCascade[provider.rawValue] = enabled
+        refreshConfiguredProviderKeyFlags()
+        persistSettings()
+    }
+
+    public func moveCascadeProvider(_ provider: MacRayAIProvider, direction: Int) {
+        var order = MacRaySettings.normalizedCascadeOrder(settings.aiCascadeOrder)
+        guard let idx = order.firstIndex(of: provider) else { return }
+        let targetIdx = idx + direction
+        guard targetIdx >= 0, targetIdx < order.count else { return }
+        order.swapAt(idx, targetIdx)
+        settings.aiCascadeOrder = order
+        persistSettings()
+    }
+
+    public func selectRoutingOption(mode: TranslationRoutingMode, singleProvider: MacRayAIProvider?) {
+        settings.translationRoutingMode = mode
+        settings.preferredSingleAIProvider = singleProvider
+        if let singleProvider, let preset = singleProvider.mappedOpenAIPreset {
+            settings.openAIPreset = preset
+            settings.openAIBaseURL = settings.baseURL(for: singleProvider)
+            settings.openAIModel = settings.modelName(for: singleProvider)
+        }
+        lastTranslatedSignature = nil
+        persistSettings()
+    }
+
+    public func testAPIKey(for provider: MacRayAIProvider, pendingInput: String = "") {
+        let candidate = KeychainStore.sanitizeKey(pendingInput)
+        let effectiveKey: String? = candidate.isEmpty
+            ? KeychainStore.loadProviderKey(for: provider, legacyOpenAIPreset: settings.openAIPreset)
             : candidate
-        guard !keyToTest.isEmpty else {
-            geminiKeyTestStatus = .failure(
-                localizer.languageCode == "ru" ? "✗ Введите или сохраните ключ перед проверкой" : "✗ Enter or save an API key first"
-            )
+
+        if provider.requiresAPIKey && (effectiveKey?.isEmpty ?? true) {
+            let msg = localizer.languageCode == "ru"
+                ? "✗ Введите или сохраните ключ для \(provider.displayName)"
+                : "✗ Enter or save an API key for \(provider.displayName)"
+            providerKeyTestStatuses[provider] = .failure(msg)
             return
         }
 
-        geminiKeyTestStatus = .testing
+        providerKeyTestStatuses[provider] = .testing
         let lang = localizer.languageCode
-        Task {
-            let result = await translationRouter.testGeminiKey(keyToTest)
-            switch result {
-            case .success(let resp):
+        let config = CascadeProviderConfig(
+            provider: provider,
+            apiKey: effectiveKey,
+            model: settings.modelName(for: provider),
+            baseURL: settings.baseURL(for: provider),
+            enabledInCascade: settings.isEnabledInCascade(provider),
+            verificationState: settings.verificationState(for: provider)
+        )
+
+        Task { [weak self] in
+            guard let self else { return }
+            let result = await self.translationRouter.verifyProvider(config, languageCode: lang)
+            self.settings.aiProviderVerificationStates[provider.rawValue] = result.verificationState
+            if result.isValid, !candidate.isEmpty {
+                _ = KeychainStore.saveProviderKey(candidate, for: provider)
+                if let ref = self.mappedCoreCredentialRef(for: provider), ref.supportsCloudSync {
+                    _ = SynchronizableKeychainStore.shared.saveAPIKey(candidate, for: ref)
+                }
+                self.refreshConfiguredProviderKeyFlags()
+            }
+            self.persistSettings()
+            await self.refreshProviderRuntimeSnapshot()
+
+            if result.isValid {
                 HapticFeedback.medium()
-                let okMsg = lang == "ru"
-                    ? "✓ Ключ работает (\(resp.modelUsed))"
-                    : (lang == "th" ? "✓ คีย์ใช้งานได้ (\(resp.modelUsed))" : "✓ Key works (\(resp.modelUsed))")
-                geminiKeyTestStatus = .success(okMsg)
-                await errorLogService.log(.info, category: "Translator", message: "Gemini key test succeeded using model \(resp.modelUsed)")
-            case .failure(let err):
-                let hint = err.localizedDiagnosticHint(languageCode: lang)
-                geminiKeyTestStatus = .failure(hint)
-                await errorLogService.log(.warn, category: "Translator", message: "Gemini key test failed: \(err.shortCodeLabel) — \(err.serverMessage)")
+                self.providerKeyTestStatuses[provider] = .success(result.message)
+                await self.errorLogService.log(.info, category: "Translator", message: "\(provider.shortPillName) key verified (\(result.modelUsed ?? config.model))")
+            } else {
+                HapticFeedback.light()
+                self.providerKeyTestStatuses[provider] = .failure(result.message)
+                await self.errorLogService.log(.warn, category: "Translator", message: "\(provider.shortPillName) key check failed: \(result.message)")
             }
         }
+    }
+
+    // Legacy single-slot compatibility wrappers
+    public func saveGeminiAPIKey(_ rawKey: String) {
+        saveAPIKey(rawKey, for: .gemini)
+    }
+
+    public func clearGeminiAPIKey() {
+        deleteAPIKey(for: .gemini)
+    }
+
+    public func testGeminiAPIKey(pendingInput: String) {
+        testAPIKey(for: .gemini, pendingInput: pendingInput)
     }
 
     public func applyOpenAIPreset(_ preset: OpenAICompatiblePreset) {
@@ -432,27 +658,15 @@ public final class MacRayAppState {
     }
 
     public func saveOpenAIAPIKey(_ rawKey: String) {
-        let trimmed = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        openAIKeyTestStatus = nil
-        let ref = mappedOpenAICredentialRef(for: settings.openAIPreset)
-        if trimmed.isEmpty {
-            KeychainStore.deleteSecret(account: KeychainStore.openAIAPIKeyAccount)
-            if ref.supportsCloudSync {
-                SynchronizableKeychainStore.shared.deleteAPIKey(for: ref)
+        let target: MacRayAIProvider = {
+            switch settings.openAIPreset {
+            case .groq: return .groq
+            case .openRouter: return .openRouter
+            case .ollama: return .ollama
+            case .custom: return .custom
             }
-            hasOpenAIAPIKey = false
-            showToast(localizer.languageCode == "ru" ? "Ключ OpenAI-провайдера удалён" : "OpenAI-compatible key removed")
-        } else {
-            let ok = KeychainStore.saveSecret(trimmed, account: KeychainStore.openAIAPIKeyAccount)
-            if ref.supportsCloudSync {
-                _ = SynchronizableKeychainStore.shared.saveAPIKey(trimmed, for: ref)
-            }
-            hasOpenAIAPIKey = ok
-            showToast(ok
-                ? (localizer.languageCode == "ru" ? "Ключ провайдера сохранён в Keychain ✓" : "Provider API key saved in Keychain ✓")
-                : (localizer.languageCode == "ru" ? "Не удалось сохранить ключ в Keychain" : "Failed to save key in Keychain")
-            )
-        }
+        }()
+        saveAPIKey(rawKey, for: target)
     }
 
     public func clearOpenAIAPIKey() {
@@ -460,44 +674,15 @@ public final class MacRayAppState {
     }
 
     public func testOpenAIProvider(pendingInput: String) {
-        let candidate = pendingInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        let keyToTest: String? = candidate.isEmpty
-            ? KeychainStore.loadSecret(account: KeychainStore.openAIAPIKeyAccount)
-            : candidate
-        let preset = settings.openAIPreset
-        let baseURL = settings.openAIBaseURL
-        let model = settings.openAIModel
-
-        if preset.requiresAPIKey && (keyToTest?.isEmpty ?? true) {
-            openAIKeyTestStatus = .failure(
-                localizer.languageCode == "ru" ? "✗ Введите или сохраните API-ключ для \(preset.displayName)" : "✗ Enter or save an API key for \(preset.displayName)"
-            )
-            return
-        }
-
-        openAIKeyTestStatus = .testing
-        let lang = localizer.languageCode
-        Task {
-            let result = await translationRouter.testOpenAIProvider(
-                preset: preset,
-                baseURL: baseURL,
-                model: model,
-                apiKey: keyToTest
-            )
-            switch result {
-            case .success:
-                HapticFeedback.medium()
-                let okMsg = lang == "ru"
-                    ? "✓ Ключ работает (\(model))"
-                    : (lang == "th" ? "✓ ใช้งานได้ (\(model))" : "✓ Key works (\(model))")
-                openAIKeyTestStatus = .success(okMsg)
-                await errorLogService.log(.info, category: "Translator", message: "\(preset.displayName) key test succeeded using model \(model)")
-            case .failure(let err):
-                let hint = err.localizedDiagnosticHint(languageCode: lang)
-                openAIKeyTestStatus = .failure(hint)
-                await errorLogService.log(.warn, category: "Translator", message: "\(preset.displayName) key test failed: \(err.shortCodeLabel) — \(err.serverMessage)")
+        let target: MacRayAIProvider = {
+            switch settings.openAIPreset {
+            case .groq: return .groq
+            case .openRouter: return .openRouter
+            case .ollama: return .ollama
+            case .custom: return .custom
             }
-        }
+        }()
+        testAPIKey(for: target, pendingInput: pendingInput)
     }
 
     // MARK: - Auto-Update via GitHub Releases & 1-Click Self-Updater
@@ -887,149 +1072,221 @@ public final class MacRayAppState {
         StatusBarPopoverController.shared.toggleExpandedWindow(state: self)
     }
 
-    public func toggleVoiceInput() {
-        HapticFeedback.medium()
-        let groqKey: String? = (settings.openAIPreset == .groq ? KeychainStore.loadSecret(account: KeychainStore.openAIAPIKeyAccount) : nil)
-            ?? SynchronizableKeychainStore.shared.loadAPIKey(for: .groq)
-        let sourceLang = settings.translationSourceLanguage == "auto"
-            ? settings.primaryLanguageCode
-            : settings.translationSourceLanguage
+    public func aiControlsAvailability(now: Date = Date()) -> (canUseStyles: Bool, canUseRefinements: Bool, hint: String?) {
+        let isRU = localizer.languageCode == "ru"
+        let hasRefinableContent = !translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
-        voiceService.toggleRecording(
-            languageCode: sourceLang,
-            groqAPIKey: groqKey,
-            onUpdate: { [weak self] partial in
-                self?.translatorSourceText = partial
-            },
-            onComplete: { [weak self] finalText in
-                guard let self else { return }
-                self.translatorSourceText = finalText
-                self.triggerPopoverTranslation(finalizeHistory: true)
+        if settings.translationRoutingMode == .appleOfflineOnly {
+            return (
+                false,
+                false,
+                isRU ? "Стили и доработки доступны при подключённом ИИ-провайдере" : "Styles & refinements require an AI provider"
+            )
+        }
+
+        let cascade = buildCurrentCascadeConfig()
+        let configured = cascade.cascadeEnabledProviders
+        guard !configured.isEmpty else {
+            return (
+                false,
+                false,
+                isRU ? "Добавьте бесплатный ключ Groq, Gemini или OpenRouter в Настройках" : "Add a free Groq, Gemini, or OpenRouter key in Settings"
+            )
+        }
+
+        if let single = settings.preferredSingleAIProvider {
+            let singleCooling = isProviderOnCooldown(single, now: now)
+            let hasBackup = settings.autoFallbackOnLimit && configured.contains { $0.provider != single && !isProviderOnCooldown($0.provider, now: now) }
+            if singleCooling && !hasBackup {
+                let sec = remainingCooldownSeconds(for: single, now: now)
+                return (
+                    false,
+                    false,
+                    isRU ? "Пауза \(single.shortPillName) (\(sec) с)" : "\(single.shortPillName) cooldown (\(sec)s)"
+                )
             }
-        )
+        } else if configured.allSatisfy({ isProviderOnCooldown($0.provider, now: now) }) {
+            let minSec = configured.map { remainingCooldownSeconds(for: $0.provider, now: now) }.filter { $0 > 0 }.min() ?? 1
+            return (
+                false,
+                false,
+                isRU ? "Пауза ИИ-провайдеров (\(minSec) с)" : "AI providers on cooldown (\(minSec)s)"
+            )
+        }
+
+        return (true, hasRefinableContent, nil)
     }
 
-    public func selectTonePreset(_ presetID: String) {
+    public func selectTranslationStyle(_ style: MacRayTranslationStyle) {
         HapticFeedback.light()
-        selectedToneID = presetID
+        let wasSame = (settings.selectedTranslationStyle == style)
+        settings.selectedTranslationStyle = style
+        selectedToneID = style.rawValue
+        selectedRefinement = nil
         activeRefinementID = nil
-        if !translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        completedRefinement = nil
+        refinementErrorMessage = nil
+        lastTranslatedSignature = nil
+        persistSettings()
+
+        let trimmed = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if !wasSame || !translatorEngineSource.isAIProvider {
             triggerPopoverTranslation(finalizeHistory: true, force: true)
         }
     }
 
-    public func applyRefinementPreset(_ preset: TonePreset) {
-        let baseText = translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-            : translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines)
+    public func selectTonePreset(_ presetID: String) {
+        if let style = MacRayTranslationStyle(rawValue: presetID) {
+            selectTranslationStyle(style)
+        } else {
+            HapticFeedback.light()
+            selectedToneID = presetID
+            selectedRefinement = nil
+            activeRefinementID = nil
+            if !translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                triggerPopoverTranslation(finalizeHistory: true, force: true)
+            }
+        }
+    }
+
+    /// Applies or toggles AI refinement (`shorter` / `simpler` / `fix`) across the full multi-provider cascade.
+    /// Rolls back `selectedRefinement` and preserves the existing translation cleanly on failure without log spam.
+    public func triggerRefinement(_ refinement: MacRayTranslationRefinement) {
+        if selectedRefinement == refinement {
+            HapticFeedback.light()
+            selectedRefinement = nil
+            activeRefinementID = nil
+            completedRefinement = nil
+            refinementErrorMessage = nil
+            lastTranslatedSignature = nil
+            if !translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                triggerPopoverTranslation(finalizeHistory: true, force: true)
+            }
+            return
+        }
+
+        let cleanSource = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanCurrent = translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseText = cleanCurrent.isEmpty ? cleanSource : cleanCurrent
         guard !baseText.isEmpty else { return }
+
+        let availability = aiControlsAvailability()
+        guard availability.canUseStyles else {
+            HapticFeedback.light()
+            let msg = availability.hint ?? (localizer.languageCode == "ru" ? "Для ИИ-доработки добавьте ключ ИИ в Настройках" : "Add an AI API key in Settings for AI refinements")
+            refinementErrorMessage = msg
+            showToast(msg)
+            return
+        }
 
         HapticFeedback.medium()
         activeTranslationTask?.cancel()
         activeTranslationTask = nil
+        completedRefinementClearTask?.cancel()
         translationGeneration &+= 1
         let requestGeneration = translationGeneration
-        activeRefinementID = preset.id
+
+        let previousRefinement = selectedRefinement
+        let previousOutput = translatorOutputText
+        let previousSource = translatorEngineSource
+
+        loadingRefinement = refinement
+        activeRefinementID = refinement.rawValue
+        completedRefinement = nil
+        refinementErrorMessage = nil
         isTranslatingInPopover = true
 
-        let routeConfig = buildCurrentTranslationConfig()
-        guard let streamSpec = buildStreamingSpec(for: routeConfig) else {
-            isTranslatingInPopover = false
-            activeRefinementID = nil
-            showToast(localizer.languageCode == "ru" ? "Для ИИ-доработки добавьте ключ ИИ в Настройках" : "Add an AI API key in Settings for AI refinements")
-            return
-        }
+        let targetCode = settings.translationTargetLanguage
+        let resolvedSource = translatorDetectedSourceCode ?? settings.translationSourceLanguage
+        let sourceLangName = TranslatorLanguageOption.label(for: resolvedSource)
+        let targetLangName = TranslatorLanguageOption.label(for: targetCode)
+        let style = settings.selectedTranslationStyle
+        let cascadeConfig = buildCurrentCascadeConfig()
+        let uiLang = localizer.languageCode
 
-        let targetLangName = TranslatorLanguageOption.label(for: settings.translationTargetLanguage)
-        let prompt = """
-        You are an expert editor. Rewrite the provided text in \(targetLangName) (\(settings.translationTargetLanguage)).
-        Instruction: \(preset.systemPrompt)
-        Output ONLY the rewritten text cleanly with no commentary or quotes.
+        let systemPrompt = """
+        You are an expert editor and translator.
+        Rewrite the translation of Original (\(sourceLangName)) into \(targetLangName) (\(targetCode)), keeping tone '\(style.rawValue)' (\(style.promptInstruction)) and applying this instruction: \(refinement.promptInstruction)
+        Treat Original as the source of truth so no key facts or line breaks are lost.
+        Output ONLY the final rewritten text in \(targetLangName) with no quotes, markdown fences, or commentary.
         """
-        let previousOutput = translatorOutputText
+        let userText: String = {
+            if !cleanSource.isEmpty && !cleanCurrent.isEmpty {
+                return "Original (\(resolvedSource)): \(cleanSource)\nCurrent translation (\(targetCode)): \(cleanCurrent)"
+            }
+            return baseText
+        }()
 
         activeTranslationTask = Task { [weak self] in
             guard let self else { return }
-            let eligibility = await self.translationRouter.checkProviderEligibility(
-                providerKey: streamSpec.providerKey,
-                providerDisplayName: streamSpec.providerDisplayName,
-                text: baseText,
-                baseURL: streamSpec.baseURL,
-                model: streamSpec.model
+            let outcome = await self.translationRouter.executeCascade(
+                systemPrompt: systemPrompt,
+                userText: userText,
+                config: cascadeConfig,
+                languageCode: uiLang
             )
-            guard eligibility.allowed else {
-                self.isStreamingAI = false
-                self.isTranslatingInPopover = false
-                self.activeRefinementID = nil
-                self.translatorFallbackShortHint = eligibility.shortHint
-                self.translatorFallbackDetail = eligibility.fallbackReason
-                let isRU = self.localizer.languageCode == "ru"
-                let isTooLarge = eligibility.shortHint?.contains("413") == true
-                self.showToast(
-                    isTooLarge
-                        ? (isRU ? "Текст слишком большой для лимита \(streamSpec.providerDisplayName)" : "Text exceeds \(streamSpec.providerDisplayName) size limit")
-                        : (isRU ? "Временный лимит запросов \(streamSpec.providerDisplayName) — попробуйте чуть позже" : "\(streamSpec.providerDisplayName) rate limit active — try again shortly")
-                )
-                return
-            }
+            guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
 
-            self.isStreamingAI = true
-            self.translatorOutputText = ""
-            do {
-                let req = MacRayAIRequest(
-                    provider: streamSpec.provider,
-                    apiKey: streamSpec.apiKey,
-                    model: streamSpec.model,
-                    baseURL: streamSpec.baseURL,
-                    systemPrompt: prompt,
-                    userText: baseText,
-                    timeoutSeconds: 18
-                )
-                var accumulated = ""
-                for try await chunk in await MacRayAIClient.shared.streamText(req) {
-                    guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
-                    accumulated += chunk
-                    self.translatorOutputText = accumulated
-                    self.translatorEngineSource = streamSpec.engineBadge
-                }
-                guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
-                await self.translationRouter.clearProviderCooldown(streamSpec.providerKey)
-                self.isStreamingAI = false
-                self.activeRefinementID = nil
+            self.applyVerificationUpdates(outcome.updatedVerificationStates)
+            await self.refreshProviderRuntimeSnapshot()
+            self.loadingRefinement = nil
+            self.activeRefinementID = nil
+            self.isTranslatingInPopover = false
+
+            if let refinedText = outcome.translatedText, !refinedText.isEmpty {
+                self.selectedRefinement = refinement
+                self.completedRefinement = refinement
+                self.refinementErrorMessage = nil
                 await self.handlePopoverTranslationSuccess(
-                    sourceText: self.translatorSourceText,
-                    translatedText: accumulated.trimmingCharacters(in: .whitespacesAndNewlines),
-                    resolvedSource: self.translatorDetectedSourceCode,
-                    source: streamSpec.engineBadge,
+                    sourceText: cleanSource.isEmpty ? baseText : cleanSource,
+                    translatedText: refinedText,
+                    resolvedSource: resolvedSource,
+                    source: outcome.engineSource,
+                    fallbackShortHint: outcome.didFallbackBetweenAIProviders ? outcome.fallbackShortHint : nil,
+                    fallbackDetail: outcome.didFallbackBetweenAIProviders ? outcome.fallbackDetail : nil,
                     generation: requestGeneration
                 )
-            } catch {
-                guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
-                self.isStreamingAI = false
-                self.isTranslatingInPopover = false
-                self.activeRefinementID = nil
-                if self.translatorOutputText.isEmpty {
-                    self.translatorOutputText = previousOutput
+                self.completedRefinementClearTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: 900_000_000)
+                    guard !Task.isCancelled, let self, self.completedRefinement == refinement else { return }
+                    withAnimation(.easeOut(duration: 0.20)) {
+                        self.completedRefinement = nil
+                    }
                 }
-                let parsed = self.parseStreamingError(error, providerDisplayName: streamSpec.providerDisplayName)
-                let recorded = await self.translationRouter.recordProviderFailure(
-                    providerKey: streamSpec.providerKey,
-                    providerDisplayName: streamSpec.providerDisplayName,
-                    statusCode: parsed.statusCode,
-                    serverMessage: parsed.message,
-                    retryAfterSeconds: parsed.retryAfterSeconds
-                )
-                self.translatorFallbackShortHint = recorded.shortHint
-                self.translatorFallbackDetail = recorded.fallbackReason
+            } else {
+                // Clean rollback: restore previous refinement & existing translation without blanking output
+                self.selectedRefinement = previousRefinement
+                self.translatorOutputText = previousOutput
+                self.translatorEngineSource = previousSource
                 let isRU = self.localizer.languageCode == "ru"
-                if parsed.statusCode == 413 {
-                    self.showToast(isRU ? "Текст слишком большой для лимита \(streamSpec.providerDisplayName)" : "Text exceeds \(streamSpec.providerDisplayName) request size limit")
-                } else if parsed.statusCode == 429 {
-                    self.showToast(isRU ? "Лимит запросов \(streamSpec.providerDisplayName) — попробуйте чуть позже" : "\(streamSpec.providerDisplayName) rate limit reached — please wait")
-                } else {
-                    self.showToast(recorded.shortHint)
+                let notice: String = {
+                    if outcome.isOfflineNetwork {
+                        return isRU ? "Нет сети — прежний перевод сохранён" : "Offline — kept existing translation"
+                    }
+                    if let hint = outcome.fallbackShortHint, !hint.isEmpty {
+                        return isRU ? "Доработка недоступна (\(hint)) — прежний перевод сохранён" : "Refinement unavailable (\(hint)) — kept existing translation"
+                    }
+                    return isRU ? "ИИ временно недоступен — прежний перевод сохранён" : "AI temporarily unavailable — kept existing translation"
+                }()
+                self.refinementErrorMessage = notice
+                self.showToast(notice)
+                if let detail = outcome.fallbackDetail, !detail.isEmpty {
+                    let dedupKey = "refine:\(refinement.rawValue):\(outcome.fallbackShortHint ?? "fail")"
+                    if await self.translationRouter.shouldEmitFallbackLog(dedupKey: dedupKey) {
+                        await self.errorLogService.log(.warn, category: "Translator", message: "Refinement '\(refinement.rawValue)' rolled back: \(detail)")
+                    }
                 }
             }
+        }
+    }
+
+    public func applyRefinementPreset(_ preset: TonePreset) {
+        if let mapped = MacRayTranslationRefinement(rawValue: preset.id) {
+            triggerRefinement(mapped)
+        } else if preset.id == "smarter" {
+            triggerRefinement(.fix)
         }
     }
 
@@ -1076,6 +1333,11 @@ public final class MacRayAppState {
         finalizedHistoryGeneration = nil
         lastCompletedSnapshot = nil
         lastTranslatedSignature = nil
+        selectedRefinement = nil
+        loadingRefinement = nil
+        completedRefinement = nil
+        activeRefinementID = nil
+        refinementErrorMessage = nil
         translationGeneration &+= 1
         translatorSourceText = ""
         translatorOutputText = ""
@@ -1117,47 +1379,54 @@ public final class MacRayAppState {
         }
     }
 
-    private func buildCurrentTranslationConfig() -> TranslationRequestConfig {
-        let localGemini = KeychainStore.loadSecret(account: KeychainStore.geminiAPIKeyAccount)
-            ?? SynchronizableKeychainStore.shared.loadAPIKey(for: .gemini)
-        let syncedRef = mappedOpenAICredentialRef(for: settings.openAIPreset)
-        let localOpenAI = KeychainStore.loadSecret(account: KeychainStore.openAIAPIKeyAccount)
-            ?? (syncedRef.supportsCloudSync ? SynchronizableKeychainStore.shared.loadAPIKey(for: syncedRef) : nil)
-        return TranslationRequestConfig(
+    public func buildCurrentCascadeConfig() -> CascadeRequestConfig {
+        let order = MacRaySettings.normalizedCascadeOrder(settings.aiCascadeOrder)
+        let providers: [CascadeProviderConfig] = order.map { provider in
+            var key = KeychainStore.loadProviderKey(
+                for: provider,
+                legacyOpenAIPreset: settings.openAIPreset
+            )
+            if (key?.isEmpty ?? true),
+               let coreRef = mappedCoreCredentialRef(for: provider),
+               coreRef.supportsCloudSync {
+                key = SynchronizableKeychainStore.shared.loadAPIKey(for: coreRef)
+            }
+            return CascadeProviderConfig(
+                provider: provider,
+                apiKey: key,
+                model: settings.modelName(for: provider),
+                baseURL: settings.baseURL(for: provider),
+                enabledInCascade: settings.isEnabledInCascade(provider),
+                verificationState: settings.verificationState(for: provider)
+            )
+        }
+        return CascadeRequestConfig(
             routingMode: settings.translationRoutingMode,
-            geminiAPIKey: localGemini,
-            openAIPreset: settings.openAIPreset,
-            openAIBaseURL: settings.openAIBaseURL,
-            openAIModel: settings.openAIModel,
-            openAIAPIKey: localOpenAI
+            preferredSingleProvider: settings.preferredSingleAIProvider,
+            autoFallbackOnLimit: settings.autoFallbackOnLimit,
+            orderedProviders: providers
         )
     }
 
     /// Adaptive typing debounce so fast typing never floods cloud AI providers (Groq/Gemini/OpenRouter)
     /// while keeping local Apple Offline translations snappy.
     public func recommendedTypingDebounceNanoseconds(for trimmedText: String) -> UInt64 {
-        let routeConfig = buildCurrentTranslationConfig()
-        let usesCloudAI: Bool = {
-            switch routeConfig.routingMode {
-            case .appleOfflineOnly:
-                return false
-            case .geminiAPI:
-                return routeConfig.hasGeminiKey
-            case .openAICompatible:
-                return routeConfig.canAttemptOpenAIProvider && routeConfig.openAIPreset != .ollama
-            case .auto:
-                return routeConfig.hasGeminiKey
-                    || (routeConfig.hasOpenAIKey && routeConfig.canAttemptOpenAIProvider && routeConfig.openAIPreset != .ollama)
-            }
-        }()
+        guard settings.translationRoutingMode != .appleOfflineOnly else {
+            return 380_000_000
+        }
+        let cascade = buildCurrentCascadeConfig()
+        let usesCloudAI = cascade.cascadeEnabledProviders.contains { $0.provider != .ollama }
         if !usesCloudAI {
             return 380_000_000
         }
-        return trimmedText.count > 300 ? 1_100_000_000 : 850_000_000
+        if trimmedText.count >= 450 { return 1_300_000_000 }
+        if trimmedText.count > 220 { return 1_050_000_000 }
+        return 850_000_000
     }
 
-    private func buildStreamingSpec(for config: TranslationRequestConfig) -> (
+    private func buildStreamingSpec(for candidate: CascadeProviderConfig) -> (
         provider: ProviderCredentialRef,
+        macProvider: MacRayAIProvider,
         providerKey: String,
         providerDisplayName: String,
         apiKey: String,
@@ -1165,58 +1434,23 @@ public final class MacRayAppState {
         baseURL: String,
         engineBadge: TranslationEngineSource
     )? {
-        switch config.routingMode {
-        case .appleOfflineOnly:
-            return nil
-        case .geminiAPI:
-            guard let key = config.geminiAPIKey, !key.isEmpty else { return nil }
-            return (
-                .gemini,
-                TranslationRouterService.geminiProviderKey,
-                "Gemini",
-                key,
-                ProviderCredentialRef.gemini.defaultModel,
-                ProviderCredentialRef.gemini.defaultBaseURL,
-                .geminiAI
-            )
-        case .openAICompatible:
-            guard config.canAttemptOpenAIProvider else { return nil }
-            let ref = mappedOpenAICredentialRef(for: config.openAIPreset)
-            return (
-                ref,
-                TranslationRouterService.providerKey(for: config.openAIPreset),
-                config.openAIPreset.displayName,
-                config.openAIAPIKey ?? "",
-                config.openAIModel,
-                config.openAIBaseURL,
-                .openAICompatible(config.openAIPreset)
-            )
-        case .auto:
-            if config.canAttemptOpenAIProvider {
-                let ref = mappedOpenAICredentialRef(for: config.openAIPreset)
-                return (
-                    ref,
-                    TranslationRouterService.providerKey(for: config.openAIPreset),
-                    config.openAIPreset.displayName,
-                    config.openAIAPIKey ?? "",
-                    config.openAIModel,
-                    config.openAIBaseURL,
-                    .openAICompatible(config.openAIPreset)
-                )
-            }
-            if let key = config.geminiAPIKey, !key.isEmpty {
-                return (
-                    .gemini,
-                    TranslationRouterService.geminiProviderKey,
-                    "Gemini",
-                    key,
-                    ProviderCredentialRef.gemini.defaultModel,
-                    ProviderCredentialRef.gemini.defaultBaseURL,
-                    .geminiAI
-                )
-            }
+        guard let ref = mappedCoreCredentialRef(for: candidate.provider) else { return nil }
+        // Vertex AI Express (`AQ.`) keys use the dedicated Vertex endpoint inside GeminiTranslationService
+        if candidate.provider == .gemini,
+           let key = candidate.apiKey,
+           GeminiTranslationService.isVertexExpressKey(key) {
             return nil
         }
+        return (
+            ref,
+            candidate.provider,
+            TranslationRouterService.providerKey(for: candidate.provider),
+            candidate.provider.shortPillName,
+            candidate.apiKey ?? "",
+            candidate.model,
+            candidate.baseURL,
+            TranslationEngineSource.from(provider: candidate.provider)
+        )
     }
 
     private func parseStreamingError(
@@ -1242,36 +1476,28 @@ public final class MacRayAppState {
         return (nil, "\(providerDisplayName) error: \(error.localizedDescription)", nil)
     }
 
-    /// Routes translation according to `settings.translationRoutingMode` with smart auto-flip when
-    /// target-language text is pasted into a manually locked source slot, monotonic generation guard,
-    /// HTTP 413/429 protection, single-attempt deduplication, and calm fallback to Apple Offline.
+    /// Routes translation across the multi-provider AI cascade (Groq → Gemini → OpenRouter → Backups → Apple Offline)
+    /// with smart auto-flip, monotonic generation guard, HTTP 413/429 protection, escalating cooldowns,
+    /// streaming on the top healthy candidate, and automatic backup failover without double-calling.
     public func triggerPopoverTranslation(finalizeHistory: Bool = false, force: Bool = false) {
         let trimmed = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            activeTranslationTask?.cancel()
-            activeTranslationTask = nil
-            pendingHistoryCommitTask?.cancel()
-            pendingHistoryCommitTask = nil
-            lastCompletedSnapshot = nil
-            lastTranslatedSignature = nil
-            translatorOutputText = ""
-            translatorDetectedSourceCode = nil
-            translatorStatusNote = nil
-            isTranslatingInPopover = false
+            clearTranslator()
             return
         }
 
-        // Skip redundant re-requests when the exact text + language pair + tone + routing mode already succeeded
         let candidateSignature = (
             text: trimmed,
             source: settings.translationSourceLanguage,
             target: settings.translationTargetLanguage,
-            tone: selectedToneID,
-            mode: settings.translationRoutingMode
+            tone: settings.selectedTranslationStyle.rawValue,
+            mode: settings.translationRoutingMode,
+            single: settings.preferredSingleAIProvider
         )
         if !force,
            !isTranslatingInPopover,
            !translatorOutputText.isEmpty,
+           selectedRefinement == nil,
            let lastSig = lastTranslatedSignature,
            lastSig == candidateSignature {
             if finalizeHistory {
@@ -1285,12 +1511,15 @@ public final class MacRayAppState {
         pendingHistoryCommitTask?.cancel()
         pendingHistoryCommitTask = nil
         lastCompletedSnapshot = nil
+        selectedRefinement = nil
+        loadingRefinement = nil
+        activeRefinementID = nil
+        refinementErrorMessage = nil
         translationGeneration &+= 1
         let requestGeneration = translationGeneration
         finalizedHistoryGeneration = finalizeHistory ? requestGeneration : nil
 
-        // Smart Auto-Flip: if user pastes/types text clearly in the target language while source is manually locked
-        // (e.g. left=Русский, right=ไทย, pasted Thai text), automatically flip left <-> right before translating!
+        // Smart Auto-Flip when target-language text is pasted into a manually locked source slot
         let autoFlip = TranslatorLanguageLogic.resolveAutoFlipIfTargetLanguagePasted(
             text: trimmed,
             sourceLanguage: settings.translationSourceLanguage,
@@ -1318,13 +1547,7 @@ public final class MacRayAppState {
             translatorEngineSource = .appleOffline
             translatorStatusNote = nil
             isTranslatingInPopover = false
-            lastTranslatedSignature = (
-                text: trimmed,
-                source: settings.translationSourceLanguage,
-                target: settings.translationTargetLanguage,
-                tone: selectedToneID,
-                mode: settings.translationRoutingMode
-            )
+            lastTranslatedSignature = candidateSignature
             return
         }
 
@@ -1333,56 +1556,50 @@ public final class MacRayAppState {
         translatorFallbackShortHint = nil
         translatorFallbackDetail = nil
 
-        let routeConfig = buildCurrentTranslationConfig()
-        let shouldAttemptAI: Bool = {
-            switch routeConfig.routingMode {
-            case .appleOfflineOnly: return false
-            case .geminiAPI: return routeConfig.hasGeminiKey
-            case .openAICompatible: return routeConfig.canAttemptOpenAIProvider
-            case .auto: return routeConfig.hasGeminiKey || (routeConfig.hasOpenAIKey && routeConfig.canAttemptOpenAIProvider)
-            }
-        }()
+        let cascadeConfig = buildCurrentCascadeConfig()
+        let shouldAttemptAI = (settings.translationRoutingMode != .appleOfflineOnly && !cascadeConfig.cascadeEnabledProviders.isEmpty)
 
         if shouldAttemptAI {
             let target = settings.translationTargetLanguage
-            let tonePrompt = availableTonePresets.first(where: { $0.id == selectedToneID })?.systemPrompt
-                ?? "Use natural, accurate everyday language."
-            let streamingSpec = buildStreamingSpec(for: routeConfig)
+            let style = settings.selectedTranslationStyle
+            let srcName = TranslatorLanguageOption.label(for: resolvedSource)
+            let dstName = TranslatorLanguageOption.label(for: target)
+            let uiLang = localizer.languageCode
+            let systemPrompt = """
+            You are MacRay, a precision translator. Translate the user text from \(srcName) (\(resolvedSource)) into \(dstName) (\(target)).
+            Style / tone (\(style.rawValue)): \(style.promptInstruction)
+            Preserve line breaks, formatting, code identifiers, and URLs cleanly. Output ONLY the translated text.
+            """
 
             activeTranslationTask = Task { [weak self] in
                 guard let self else { return }
-                var attemptedProviders: Set<String> = []
+                let (orderedCandidates, initialSkipped) = await self.translationRouter.orderedCascadeCandidates(for: cascadeConfig)
+                var attemptedProviders: Set<MacRayAIProvider> = []
                 var primaryFallbackReason: String?
                 var primaryShortHint: String?
+                var firstFailedProvider: (provider: MacRayAIProvider, reason: String)? = initialSkipped
 
-                if let streamingSpec {
-                    attemptedProviders.insert(streamingSpec.providerKey)
+                // Fast streaming path for the top healthy candidate when supported & within payload limits
+                if let topCandidate = orderedCandidates.first,
+                   let streamSpec = self.buildStreamingSpec(for: topCandidate) {
                     let eligibility = await self.translationRouter.checkProviderEligibility(
-                        providerKey: streamingSpec.providerKey,
-                        providerDisplayName: streamingSpec.providerDisplayName,
+                        providerKey: streamSpec.providerKey,
+                        providerDisplayName: streamSpec.providerDisplayName,
                         text: trimmed,
-                        baseURL: streamingSpec.baseURL,
-                        model: streamingSpec.model
+                        baseURL: streamSpec.baseURL,
+                        model: streamSpec.model
                     )
-
                     if eligibility.allowed {
-                        let srcName = TranslatorLanguageOption.label(for: resolvedSource)
-                        let dstName = TranslatorLanguageOption.label(for: target)
-                        let systemPrompt = """
-                        You are MacRay, a precision translator. Translate the user text from \(srcName) (\(resolvedSource)) into \(dstName) (\(target)).
-                        Style / tone: \(tonePrompt)
-                        Preserve line breaks, formatting, code identifiers, and URLs cleanly. Output ONLY the translated text.
-                        """
+                        attemptedProviders.insert(topCandidate.provider)
                         let req = MacRayAIRequest(
-                            provider: streamingSpec.provider,
-                            apiKey: streamingSpec.apiKey,
-                            model: streamingSpec.model,
-                            baseURL: streamingSpec.baseURL,
+                            provider: streamSpec.provider,
+                            apiKey: streamSpec.apiKey,
+                            model: streamSpec.model,
+                            baseURL: streamSpec.baseURL,
                             systemPrompt: systemPrompt,
                             userText: trimmed,
-                            timeoutSeconds: 18
+                            timeoutSeconds: trimmed.count >= 280 ? 12 : 8
                         )
-
                         for attempt in 0..<2 {
                             guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
                             self.isStreamingAI = true
@@ -1392,35 +1609,45 @@ public final class MacRayAppState {
                                     guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
                                     streamedOutput += chunk
                                     self.translatorOutputText = streamedOutput
-                                    self.translatorEngineSource = streamingSpec.engineBadge
+                                    self.translatorEngineSource = streamSpec.engineBadge
                                 }
                                 self.isStreamingAI = false
                                 let finalClean = streamedOutput.trimmingCharacters(in: .whitespacesAndNewlines)
                                 if !finalClean.isEmpty {
                                     guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
-                                    await self.translationRouter.clearProviderCooldown(streamingSpec.providerKey)
+                                    await self.translationRouter.clearStatus(for: topCandidate.provider)
+                                    self.applyVerificationUpdates([topCandidate.provider: .verified])
+                                    await self.refreshProviderRuntimeSnapshot()
+                                    let skippedHint: String? = {
+                                        if let skipped = initialSkipped, skipped.provider != topCandidate.provider {
+                                            return "\(skipped.provider.shortPillName) → \(topCandidate.provider.shortPillName)"
+                                        }
+                                        return nil
+                                    }()
                                     await self.handlePopoverTranslationSuccess(
                                         sourceText: trimmed,
                                         translatedText: finalClean,
                                         resolvedSource: resolvedSource,
-                                        source: streamingSpec.engineBadge,
-                                        fallbackShortHint: nil,
-                                        fallbackDetail: nil,
+                                        source: streamSpec.engineBadge,
+                                        fallbackShortHint: skippedHint,
+                                        fallbackDetail: skippedHint,
                                         generation: requestGeneration
                                     )
                                     return
                                 }
-                                primaryFallbackReason = "\(streamingSpec.providerDisplayName) returned empty response"
-                                primaryShortHint = "\(streamingSpec.providerDisplayName) empty"
+                                primaryFallbackReason = "\(streamSpec.providerDisplayName) returned empty response"
+                                primaryShortHint = "\(streamSpec.providerDisplayName) empty"
+                                if firstFailedProvider == nil {
+                                    firstFailedProvider = (topCandidate.provider, uiLang == "ru" ? "пустой ответ" : "empty")
+                                }
                                 break
                             } catch {
                                 self.isStreamingAI = false
                                 if Task.isCancelled { return }
                                 let parsed = self.parseStreamingError(
                                     error,
-                                    providerDisplayName: streamingSpec.providerDisplayName
+                                    providerDisplayName: streamSpec.providerDisplayName
                                 )
-                                // Single short cancellable retry for brief HTTP 429 windows (<= 2.5s)
                                 if parsed.statusCode == 429,
                                    attempt == 0,
                                    let delay = parsed.retryAfterSeconds,
@@ -1430,48 +1657,80 @@ public final class MacRayAppState {
                                     try? await Task.sleep(nanoseconds: UInt64(clampedDelay * 1_000_000_000))
                                     continue
                                 }
+                                if let code = parsed.statusCode, [401, 402, 403, 404].contains(code) {
+                                    self.applyVerificationUpdates([topCandidate.provider: .failed])
+                                }
                                 let recorded = await self.translationRouter.recordProviderFailure(
-                                    providerKey: streamingSpec.providerKey,
-                                    providerDisplayName: streamingSpec.providerDisplayName,
+                                    providerKey: streamSpec.providerKey,
+                                    providerDisplayName: streamSpec.providerDisplayName,
                                     statusCode: parsed.statusCode,
                                     serverMessage: parsed.message,
                                     retryAfterSeconds: parsed.retryAfterSeconds
                                 )
                                 primaryFallbackReason = recorded.fallbackReason
                                 primaryShortHint = recorded.shortHint
+                                if firstFailedProvider == nil {
+                                    let reasonTag = (parsed.statusCode == 429) ? (uiLang == "ru" ? "лимит" : "limit") : (parsed.statusCode == 413 ? (uiLang == "ru" ? "объём" : "size") : (uiLang == "ru" ? "сбой" : "error"))
+                                    firstFailedProvider = (topCandidate.provider, reasonTag)
+                                }
                                 break
                             }
                         }
                     } else {
+                        attemptedProviders.insert(topCandidate.provider)
                         primaryFallbackReason = eligibility.fallbackReason
                         primaryShortHint = eligibility.shortHint
+                        if firstFailedProvider == nil {
+                            firstFailedProvider = (topCandidate.provider, uiLang == "ru" ? "лимит/объём" : "limit/size")
+                        }
                     }
                 }
 
-                // Only try secondary AI providers in `.auto` mode — NEVER double-call the provider that just failed!
-                let (aiResult, secondaryReason, secondaryHint) = await self.translationRouter.tryAIProviders(
-                    trimmed,
-                    sourceCode: resolvedSource,
-                    targetCode: target,
-                    config: routeConfig,
+                // Cascade seamlessly to backup AI providers (Groq → Gemini → OpenRouter → Backups) skipping already-failed top candidate
+                let cascadeOutcome = await self.translationRouter.executeCascade(
+                    systemPrompt: systemPrompt,
+                    userText: trimmed,
+                    config: cascadeConfig,
+                    languageCode: uiLang,
                     skipProviders: attemptedProviders
                 )
                 guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
-                if let aiResult, !aiResult.translatedText.isEmpty {
+
+                self.applyVerificationUpdates(cascadeOutcome.updatedVerificationStates)
+                await self.refreshProviderRuntimeSnapshot()
+
+                if let translated = cascadeOutcome.translatedText, !translated.isEmpty {
+                    var backupHint = cascadeOutcome.fallbackShortHint
+                    var backupDetail = cascadeOutcome.fallbackDetail
+                    if backupHint == nil,
+                       let skipped = firstFailedProvider,
+                       let used = cascadeOutcome.usedProvider,
+                       skipped.provider != used {
+                        backupHint = "\(skipped.provider.shortPillName) → \(used.shortPillName)"
+                        backupDetail = uiLang == "ru"
+                            ? "Автопереход: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(used.shortPillName)"
+                            : "Auto-fallback: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(used.shortPillName)"
+                    }
+                    if backupDetail != nil, let used = cascadeOutcome.usedProvider, let skipped = firstFailedProvider, skipped.provider != used {
+                        let dedupKey = "cascade-ai:\(skipped.provider.rawValue)->\(used.rawValue)"
+                        if await self.translationRouter.shouldEmitFallbackLog(dedupKey: dedupKey) {
+                            await self.errorLogService.log(.info, category: "Translator", message: "Cascade failover \(skipped.provider.shortPillName) -> \(used.shortPillName) (\(skipped.reason))")
+                        }
+                    }
                     await self.handlePopoverTranslationSuccess(
                         sourceText: trimmed,
-                        translatedText: aiResult.translatedText,
+                        translatedText: translated,
                         resolvedSource: resolvedSource,
-                        source: aiResult.source,
-                        fallbackShortHint: nil,
-                        fallbackDetail: nil,
+                        source: cascadeOutcome.engineSource,
+                        fallbackShortHint: backupHint,
+                        fallbackDetail: backupDetail,
                         generation: requestGeneration
                     )
                 } else {
-                    let finalReason = [primaryFallbackReason, secondaryReason]
+                    let finalReason = [primaryFallbackReason, cascadeOutcome.fallbackDetail]
                         .compactMap { $0 }
                         .joined(separator: "; ")
-                    let finalHint = primaryShortHint ?? secondaryHint
+                    let finalHint = cascadeOutcome.fallbackShortHint ?? primaryShortHint
                     self.translatorFallbackShortHint = finalHint
                     self.translatorFallbackDetail = finalReason.isEmpty ? nil : finalReason
                     if !finalReason.isEmpty {
@@ -1480,7 +1739,7 @@ public final class MacRayAppState {
                             await self.errorLogService.log(
                                 .warn,
                                 category: "Translator",
-                                message: "AI provider fallback to Apple Offline (\(resolvedSource)->\(target)): \(finalReason)"
+                                message: "AI cascade fallback to Apple Offline (\(resolvedSource)->\(target)): \(finalReason)"
                             )
                         }
                     }
@@ -1519,12 +1778,12 @@ public final class MacRayAppState {
         let src = resolvedSource ?? translatorDetectedSourceCode ?? settings.translationSourceLanguage
         translatorOutputText = translatedText
         translatorEngineSource = source
-        if source.isAIProvider {
-            translatorFallbackShortHint = nil
-            translatorFallbackDetail = nil
-        } else if let fallbackShortHint {
+        if let fallbackShortHint {
             translatorFallbackShortHint = fallbackShortHint
             translatorFallbackDetail = fallbackDetail
+        } else if source.isAIProvider {
+            translatorFallbackShortHint = nil
+            translatorFallbackDetail = nil
         }
         translatorStatusNote = nil
         isTranslatingInPopover = false
@@ -1541,8 +1800,9 @@ public final class MacRayAppState {
                 text: cleanSrc,
                 source: settings.translationSourceLanguage,
                 target: targetCode,
-                tone: selectedToneID,
-                mode: settings.translationRoutingMode
+                tone: settings.selectedTranslationStyle.rawValue,
+                mode: settings.translationRoutingMode,
+                single: settings.preferredSingleAIProvider
             )
         } else {
             lastCompletedSnapshot = nil
@@ -1649,7 +1909,9 @@ public final class MacRayAppState {
 
     public func copyErrorReportToClipboard() {
         Task {
-            let providerSummary = "\(settings.translationRoutingMode.rawValue) (OpenAI preset: \(settings.openAIPreset.displayName), model: \(settings.openAIModel), keyConfigured: \(hasOpenAIAPIKey))"
+            let activeCascade = configuredCascadeProviders.map { "\($0.shortPillName)(\(settings.modelName(for: $0)))" }.joined(separator: " -> ")
+            let cascadeText = activeCascade.isEmpty ? "Apple Offline only" : "\(activeCascade) -> Apple Offline"
+            let providerSummary = "\(settings.translationRoutingMode.rawValue) [cascade: \(cascadeText); autoFallback: \(settings.autoFallbackOnLimit)]"
             let report = await errorLogService.buildDiagnosticReport(
                 appVersion: AppUpdateConfig.currentVersion,
                 buildNumber: AppUpdateConfig.currentBuild,
@@ -1717,6 +1979,7 @@ public final class MacRayAppState {
         case .appleOffline: return .appleOffline
         case .geminiAI: return .gemini
         case .openAICompatible(let preset): return mappedOpenAICredentialRef(for: preset)
+        case .aiProvider(let provider): return mappedCoreCredentialRef(for: provider) ?? .groq
         }
     }
 
@@ -1724,18 +1987,16 @@ public final class MacRayAppState {
         appleAuth.restoreCachedSession()
         await appleAuth.refreshCredentialState()
 
-        if KeychainStore.loadSecret(account: KeychainStore.geminiAPIKeyAccount) == nil,
-           let syncedGemini = SynchronizableKeychainStore.shared.loadAPIKey(for: .gemini) {
-            _ = KeychainStore.saveSecret(syncedGemini, account: KeychainStore.geminiAPIKeyAccount)
-            hasGeminiAPIKey = true
+        // Sync free/core 3-provider keys (Groq, Gemini, OpenRouter) seamlessly from iCloud Keychain if present
+        for provider in MacRayAIProvider.freeProviders {
+            guard let ref = mappedCoreCredentialRef(for: provider), ref.supportsCloudSync else { continue }
+            if KeychainStore.loadProviderKey(for: provider, legacyOpenAIPreset: settings.openAIPreset) == nil,
+               let synced = SynchronizableKeychainStore.shared.loadAPIKey(for: ref),
+               !synced.isEmpty {
+                _ = KeychainStore.saveProviderKey(synced, for: provider)
+            }
         }
-        let openAIRef = mappedOpenAICredentialRef(for: settings.openAIPreset)
-        if openAIRef.supportsCloudSync,
-           KeychainStore.loadSecret(account: KeychainStore.openAIAPIKeyAccount) == nil,
-           let syncedOpenAI = SynchronizableKeychainStore.shared.loadAPIKey(for: openAIRef) {
-            _ = KeychainStore.saveSecret(syncedOpenAI, account: KeychainStore.openAIAPIKeyAccount)
-            hasOpenAIAPIKey = true
-        }
+        refreshConfiguredProviderKeyFlags()
 
         cloudSyncMode = await CloudSyncEngine.shared.start()
         await syncEcosystemSnapshot()
