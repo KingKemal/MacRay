@@ -50,6 +50,7 @@ CORE_SOURCES = sorted([
 APP_SOURCES = sorted([
     "Sources/MacRayApp/MacRayApp.swift",
     "Sources/MacRayApp/State/MacRayAppState.swift",
+    "Sources/MacRayApp/State/MacRayDesktopVoiceService.swift",
     "Sources/MacRayApp/UI/FloatingOverlays.swift",
     "Sources/MacRayApp/UI/HapticFeedback.swift",
     "Sources/MacRayApp/UI/LiquidGlassComponents.swift",
@@ -96,16 +97,22 @@ for path in TEST_SOURCES:
     build_files[("test", path)] = uid("buildfile:test:" + path)
 
 # Product file refs
-CORE_PRODUCT_REF = uid("product:libMacRayCore.a")
+CORE_PRODUCT_REF = uid("product:libMacRayDesktopKit.a")
 APP_PRODUCT_REF = uid("product:MacRay.app")
 TEST_PRODUCT_REF = uid("product:MacRayTests.xctest")
 
-# Link build files for MacRayCore.a
+# Local Swift Package ../MacRayCore
+SPM_PKG_REF = uid("spm:local:MacRayCore")
+SPM_PKG_PROD_DEP = uid("spm:prod:MacRayCore")
+LINK_SPM_FOR_APP = uid("link:spm:MacRayCore:app")
+LINK_SPM_FOR_TESTS = uid("link:spm:MacRayCore:tests")
+
+# Link build files for MacRayDesktopKit.a
 LINK_CORE_FOR_APP = uid("link:core:app")
 LINK_CORE_FOR_TESTS = uid("link:core:tests")
 
 # Targets
-CORE_TARGET = uid("target:MacRayCore")
+CORE_TARGET = uid("target:MacRayDesktopKit")
 APP_TARGET = uid("target:MacRay")
 TEST_TARGET = uid("target:MacRayTests")
 
@@ -178,15 +185,17 @@ lines.append("\tobjects = {")
 lines.append("/* Begin PBXBuildFile section */")
 for (kind, path), bf_id in build_files.items():
     lines.append(f"\t\t{bf_id} /* {os.path.basename(path)} */ = {{isa = PBXBuildFile; fileRef = {file_refs[path]} /* {path} */; }};")
-lines.append(f"\t\t{LINK_CORE_FOR_APP} /* libMacRayCore.a in Frameworks */ = {{isa = PBXBuildFile; fileRef = {CORE_PRODUCT_REF} /* libMacRayCore.a */; }};")
-lines.append(f"\t\t{LINK_CORE_FOR_TESTS} /* libMacRayCore.a in Frameworks */ = {{isa = PBXBuildFile; fileRef = {CORE_PRODUCT_REF} /* libMacRayCore.a */; }};")
+lines.append(f"\t\t{LINK_CORE_FOR_APP} /* libMacRayDesktopKit.a in Frameworks */ = {{isa = PBXBuildFile; fileRef = {CORE_PRODUCT_REF} /* libMacRayDesktopKit.a */; }};")
+lines.append(f"\t\t{LINK_CORE_FOR_TESTS} /* libMacRayDesktopKit.a in Frameworks */ = {{isa = PBXBuildFile; fileRef = {CORE_PRODUCT_REF} /* libMacRayDesktopKit.a */; }};")
+lines.append(f"\t\t{LINK_SPM_FOR_APP} /* MacRayCore in Frameworks */ = {{isa = PBXBuildFile; productRef = {SPM_PKG_PROD_DEP} /* MacRayCore */; }};")
+lines.append(f"\t\t{LINK_SPM_FOR_TESTS} /* MacRayCore in Frameworks */ = {{isa = PBXBuildFile; productRef = {SPM_PKG_PROD_DEP} /* MacRayCore */; }};")
 lines.append("/* End PBXBuildFile section */")
 
 # PBXContainerItemProxy
 lines.append("/* Begin PBXContainerItemProxy section */")
 for proxy_id, remote_id, remote_name in [
-    (PROXY_APP_CORE, CORE_TARGET, "MacRayCore"),
-    (PROXY_TEST_CORE, CORE_TARGET, "MacRayCore"),
+    (PROXY_APP_CORE, CORE_TARGET, "MacRayDesktopKit"),
+    (PROXY_TEST_CORE, CORE_TARGET, "MacRayDesktopKit"),
     (PROXY_TEST_APP, APP_TARGET, "MacRay"),
 ]:
     lines.append(f"\t\t{proxy_id} /* PBXContainerItemProxy */ = {{")
@@ -203,7 +212,7 @@ lines.append("/* Begin PBXFileReference section */")
 for path, ref_id in file_refs.items():
     ft = file_type_for(path)
     lines.append(f'\t\t{ref_id} /* {os.path.basename(path)} */ = {{isa = PBXFileReference; lastKnownFileType = {ft}; name = "{os.path.basename(path)}"; path = "{path}"; sourceTree = "<group>"; }};')
-lines.append(f'\t\t{CORE_PRODUCT_REF} /* libMacRayCore.a */ = {{isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libMacRayCore.a; sourceTree = BUILT_PRODUCTS_DIR; }};')
+lines.append(f'\t\t{CORE_PRODUCT_REF} /* libMacRayDesktopKit.a */ = {{isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libMacRayDesktopKit.a; sourceTree = BUILT_PRODUCTS_DIR; }};')
 lines.append(f'\t\t{APP_PRODUCT_REF} /* MacRay.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacRay.app; sourceTree = BUILT_PRODUCTS_DIR; }};')
 lines.append(f'\t\t{TEST_PRODUCT_REF} /* MacRayTests.xctest */ = {{isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MacRayTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; }};')
 lines.append("/* End PBXFileReference section */")
@@ -214,7 +223,8 @@ lines.append(f"\t\t{APP_FRAMEWORKS_PHASE} /* Frameworks */ = {{")
 lines.append("\t\t\tisa = PBXFrameworksBuildPhase;")
 lines.append("\t\t\tbuildActionMask = 2147483647;")
 lines.append("\t\t\tfiles = (")
-lines.append(f"\t\t\t\t{LINK_CORE_FOR_APP} /* libMacRayCore.a in Frameworks */,")
+lines.append(f"\t\t\t\t{LINK_CORE_FOR_APP} /* libMacRayDesktopKit.a in Frameworks */,")
+lines.append(f"\t\t\t\t{LINK_SPM_FOR_APP} /* MacRayCore in Frameworks */,")
 lines.append("\t\t\t);")
 lines.append("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
 lines.append("\t\t};")
@@ -222,7 +232,8 @@ lines.append(f"\t\t{TEST_FRAMEWORKS_PHASE} /* Frameworks */ = {{")
 lines.append("\t\t\tisa = PBXFrameworksBuildPhase;")
 lines.append("\t\t\tbuildActionMask = 2147483647;")
 lines.append("\t\t\tfiles = (")
-lines.append(f"\t\t\t\t{LINK_CORE_FOR_TESTS} /* libMacRayCore.a in Frameworks */,")
+lines.append(f"\t\t\t\t{LINK_CORE_FOR_TESTS} /* libMacRayDesktopKit.a in Frameworks */,")
+lines.append(f"\t\t\t\t{LINK_SPM_FOR_TESTS} /* MacRayCore in Frameworks */,")
 lines.append("\t\t\t);")
 lines.append("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
 lines.append("\t\t};")
@@ -261,7 +272,7 @@ for grp_id, grp_name, paths in [
 lines.append(f"\t\t{PRODUCTS_GROUP} /* Products */ = {{")
 lines.append("\t\t\tisa = PBXGroup;")
 lines.append("\t\t\tchildren = (")
-lines.append(f"\t\t\t\t{CORE_PRODUCT_REF} /* libMacRayCore.a */,")
+lines.append(f"\t\t\t\t{CORE_PRODUCT_REF} /* libMacRayDesktopKit.a */,")
 lines.append(f"\t\t\t\t{APP_PRODUCT_REF} /* MacRay.app */,")
 lines.append(f"\t\t\t\t{TEST_PRODUCT_REF} /* MacRayTests.xctest */,")
 lines.append("\t\t\t);")
@@ -272,8 +283,8 @@ lines.append("/* End PBXGroup section */")
 
 # PBXNativeTarget
 lines.append("/* Begin PBXNativeTarget section */")
-# MacRayCore
-lines.append(f"\t\t{CORE_TARGET} /* MacRayCore */ = {{")
+# MacRayDesktopKit
+lines.append(f"\t\t{CORE_TARGET} /* MacRayDesktopKit */ = {{")
 lines.append("\t\t\tisa = PBXNativeTarget;")
 lines.append(f"\t\t\tbuildConfigurationList = {CORE_CONF_LIST};")
 lines.append("\t\t\tbuildPhases = (")
@@ -281,9 +292,10 @@ lines.append(f"\t\t\t\t{CORE_SOURCES_PHASE} /* Sources */,")
 lines.append("\t\t\t);")
 lines.append("\t\t\tbuildRules = ();")
 lines.append("\t\t\tdependencies = ();")
-lines.append("\t\t\tname = MacRayCore;")
-lines.append("\t\t\tproductName = MacRayCore;")
-lines.append(f"\t\t\tproductReference = {CORE_PRODUCT_REF} /* libMacRayCore.a */;")
+lines.append(f"\t\t\tpackageProductDependencies = ({SPM_PKG_PROD_DEP} /* MacRayCore */,);")
+lines.append("\t\t\tname = MacRayDesktopKit;")
+lines.append("\t\t\tproductName = MacRayDesktopKit;")
+lines.append(f"\t\t\tproductReference = {CORE_PRODUCT_REF} /* libMacRayDesktopKit.a */;")
 lines.append('\t\t\tproductType = "com.apple.product-type.library.static";')
 lines.append("\t\t};")
 # MacRay App
@@ -299,6 +311,7 @@ lines.append("\t\t\tbuildRules = ();")
 lines.append("\t\t\tdependencies = (")
 lines.append(f"\t\t\t\t{DEP_APP_CORE} /* PBXTargetDependency */,")
 lines.append("\t\t\t);")
+lines.append(f"\t\t\tpackageProductDependencies = ({SPM_PKG_PROD_DEP} /* MacRayCore */,);")
 lines.append("\t\t\tname = MacRay;")
 lines.append("\t\t\tproductName = MacRay;")
 lines.append(f"\t\t\tproductReference = {APP_PRODUCT_REF} /* MacRay.app */;")
@@ -317,6 +330,7 @@ lines.append("\t\t\tdependencies = (")
 lines.append(f"\t\t\t\t{DEP_TEST_CORE} /* PBXTargetDependency */,")
 lines.append(f"\t\t\t\t{DEP_TEST_APP} /* PBXTargetDependency */,")
 lines.append("\t\t\t);")
+lines.append(f"\t\t\tpackageProductDependencies = ({SPM_PKG_PROD_DEP} /* MacRayCore */,);")
 lines.append("\t\t\tname = MacRayTests;")
 lines.append("\t\t\tproductName = MacRayTests;")
 lines.append(f"\t\t\tproductReference = {TEST_PRODUCT_REF} /* MacRayTests.xctest */;")
@@ -342,13 +356,31 @@ lines.append(f"\t\t\tmainGroup = {ROOT_GROUP};")
 lines.append(f"\t\t\tproductRefGroup = {PRODUCTS_GROUP} /* Products */;")
 lines.append('\t\t\tprojectDirPath = "";')
 lines.append('\t\t\tprojectRoot = "";')
+lines.append("\t\t\tpackageReferences = (")
+lines.append(f"\t\t\t\t{SPM_PKG_REF} /* XCLocalSwiftPackageReference \"../MacRayCore\" */,")
+lines.append("\t\t\t);")
 lines.append("\t\t\ttargets = (")
-lines.append(f"\t\t\t\t{CORE_TARGET} /* MacRayCore */,")
+lines.append(f"\t\t\t\t{CORE_TARGET} /* MacRayDesktopKit */,")
 lines.append(f"\t\t\t\t{APP_TARGET} /* MacRay */,")
 lines.append(f"\t\t\t\t{TEST_TARGET} /* MacRayTests */,")
 lines.append("\t\t\t);")
 lines.append("\t\t};")
 lines.append("/* End PBXProject section */")
+
+lines.append("/* Begin XCLocalSwiftPackageReference section */")
+lines.append(f"\t\t{SPM_PKG_REF} /* XCLocalSwiftPackageReference \"../MacRayCore\" */ = {{")
+lines.append("\t\t\tisa = XCLocalSwiftPackageReference;")
+lines.append("\t\t\trelativePath = ../MacRayCore;")
+lines.append("\t\t};")
+lines.append("/* End XCLocalSwiftPackageReference section */")
+
+lines.append("/* Begin XCSwiftPackageProductDependency section */")
+lines.append(f"\t\t{SPM_PKG_PROD_DEP} /* MacRayCore */ = {{")
+lines.append("\t\t\tisa = XCSwiftPackageProductDependency;")
+lines.append(f"\t\t\tpackage = {SPM_PKG_REF} /* XCLocalSwiftPackageReference \"../MacRayCore\" */;")
+lines.append("\t\t\tproductName = MacRayCore;")
+lines.append("\t\t};")
+lines.append("/* End XCSwiftPackageProductDependency section */")
 
 # PBXResourcesBuildPhase
 lines.append("/* Begin PBXResourcesBuildPhase section */")

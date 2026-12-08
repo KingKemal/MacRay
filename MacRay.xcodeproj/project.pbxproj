@@ -31,6 +31,7 @@
 		A1FFD0DE082DF1F9CF512F48 /* UpdateService.swift */ = {isa = PBXBuildFile; fileRef = FBEF4330167FBD052060827E /* Sources/MacRayCore/Services/UpdateService.swift */; };
 		35D530C62B8FF434DB62741A /* MacRayApp.swift */ = {isa = PBXBuildFile; fileRef = 0E32472BD3D117A6505B171B /* Sources/MacRayApp/MacRayApp.swift */; };
 		29183A2EBB49F990ECE88FD6 /* MacRayAppState.swift */ = {isa = PBXBuildFile; fileRef = 407E9F0AED78194377732D01 /* Sources/MacRayApp/State/MacRayAppState.swift */; };
+		DA0BCFFAB1E6A2FB99C12561 /* MacRayDesktopVoiceService.swift */ = {isa = PBXBuildFile; fileRef = 4546B5F820BA14F91696AFF7 /* Sources/MacRayApp/State/MacRayDesktopVoiceService.swift */; };
 		08A0B9AF281A9DF6F1FC393E /* FloatingOverlays.swift */ = {isa = PBXBuildFile; fileRef = F7A9B5E469AFEE559A1DE408 /* Sources/MacRayApp/UI/FloatingOverlays.swift */; };
 		A1497B3DEF9B30D6BA4B4E00 /* HapticFeedback.swift */ = {isa = PBXBuildFile; fileRef = 6820BDBF613FA0D19DEA6823 /* Sources/MacRayApp/UI/HapticFeedback.swift */; };
 		0E58D922B360397E68AF3679 /* LiquidGlassComponents.swift */ = {isa = PBXBuildFile; fileRef = A75D6DF1FE55B34B2F350EBC /* Sources/MacRayApp/UI/LiquidGlassComponents.swift */; };
@@ -42,23 +43,25 @@
 		17C77EC5599F3D102C206FED /* Assets.xcassets */ = {isa = PBXBuildFile; fileRef = 5B15DB5AF2A709DD87F02198 /* Resources/Assets.xcassets */; };
 		966C7EFB6A14DC99B13B02AD /* Localizable.xcstrings */ = {isa = PBXBuildFile; fileRef = B69389AF7333C649EDA04A07 /* Resources/Localizable.xcstrings */; };
 		7209D0122927E2CC078B2121 /* MacRayCoreTests.swift */ = {isa = PBXBuildFile; fileRef = 5ACF011033F5660454B7890E /* Tests/MacRayTests/MacRayCoreTests.swift */; };
-		0D2FFCD79B4F820BF840D104 /* libMacRayCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 35586A492C6030961978DAB3 /* libMacRayCore.a */; };
-		875CC288504F8B2D062E3BA9 /* libMacRayCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 35586A492C6030961978DAB3 /* libMacRayCore.a */; };
+		0D2FFCD79B4F820BF840D104 /* libMacRayDesktopKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = EBC83F8DF3960DA1F0576D4A /* libMacRayDesktopKit.a */; };
+		875CC288504F8B2D062E3BA9 /* libMacRayDesktopKit.a in Frameworks */ = {isa = PBXBuildFile; fileRef = EBC83F8DF3960DA1F0576D4A /* libMacRayDesktopKit.a */; };
+		E90E7509B7178F67A6778EA3 /* MacRayCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3E8948C7B5DB0E36C7C57099 /* MacRayCore */; };
+		868E52C623D76ED47D9B715C /* MacRayCore in Frameworks */ = {isa = PBXBuildFile; productRef = 3E8948C7B5DB0E36C7C57099 /* MacRayCore */; };
 /* End PBXBuildFile section */
 /* Begin PBXContainerItemProxy section */
 		0E0E5008D0399E78DE8DA5DA /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 850600E98329DB35591D5A35 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 46784B76068DF9A3052642C8;
-			remoteInfo = MacRayCore;
+			remoteGlobalIDString = 333B2F8F2AE3E0C456059FF8;
+			remoteInfo = MacRayDesktopKit;
 		};
 		DBA4A8D6D12CE5DC06654262 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 850600E98329DB35591D5A35 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 46784B76068DF9A3052642C8;
-			remoteInfo = MacRayCore;
+			remoteGlobalIDString = 333B2F8F2AE3E0C456059FF8;
+			remoteInfo = MacRayDesktopKit;
 		};
 		F1981E74AB3786725C5F3BF1 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -95,6 +98,7 @@
 		FBEF4330167FBD052060827E /* UpdateService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "UpdateService.swift"; path = "Sources/MacRayCore/Services/UpdateService.swift"; sourceTree = "<group>"; };
 		0E32472BD3D117A6505B171B /* MacRayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacRayApp.swift"; path = "Sources/MacRayApp/MacRayApp.swift"; sourceTree = "<group>"; };
 		407E9F0AED78194377732D01 /* MacRayAppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacRayAppState.swift"; path = "Sources/MacRayApp/State/MacRayAppState.swift"; sourceTree = "<group>"; };
+		4546B5F820BA14F91696AFF7 /* MacRayDesktopVoiceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacRayDesktopVoiceService.swift"; path = "Sources/MacRayApp/State/MacRayDesktopVoiceService.swift"; sourceTree = "<group>"; };
 		F7A9B5E469AFEE559A1DE408 /* FloatingOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FloatingOverlays.swift"; path = "Sources/MacRayApp/UI/FloatingOverlays.swift"; sourceTree = "<group>"; };
 		6820BDBF613FA0D19DEA6823 /* HapticFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HapticFeedback.swift"; path = "Sources/MacRayApp/UI/HapticFeedback.swift"; sourceTree = "<group>"; };
 		A75D6DF1FE55B34B2F350EBC /* LiquidGlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiquidGlassComponents.swift"; path = "Sources/MacRayApp/UI/LiquidGlassComponents.swift"; sourceTree = "<group>"; };
@@ -108,7 +112,7 @@
 		B69389AF7333C649EDA04A07 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; name = "Localizable.xcstrings"; path = "Resources/Localizable.xcstrings"; sourceTree = "<group>"; };
 		F2C5B33075AEB8DD4A529EF8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "Resources/Info.plist"; sourceTree = "<group>"; };
 		90B6EA460C0B41BF25F2ECB1 /* MacRay.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "MacRay.entitlements"; path = "Resources/MacRay.entitlements"; sourceTree = "<group>"; };
-		35586A492C6030961978DAB3 /* libMacRayCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libMacRayCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		EBC83F8DF3960DA1F0576D4A /* libMacRayDesktopKit.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libMacRayDesktopKit.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		66DD83BDB817F1D2E30F5631 /* MacRay.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacRay.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		70FAE441ACD300D0623EF9D9 /* MacRayTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MacRayTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -117,7 +121,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0D2FFCD79B4F820BF840D104 /* libMacRayCore.a in Frameworks */,
+				0D2FFCD79B4F820BF840D104 /* libMacRayDesktopKit.a in Frameworks */,
+				E90E7509B7178F67A6778EA3 /* MacRayCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -125,7 +130,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				875CC288504F8B2D062E3BA9 /* libMacRayCore.a in Frameworks */,
+				875CC288504F8B2D062E3BA9 /* libMacRayDesktopKit.a in Frameworks */,
+				868E52C623D76ED47D9B715C /* MacRayCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -178,6 +184,7 @@
 			children = (
 				0E32472BD3D117A6505B171B /* MacRayApp.swift */,
 				407E9F0AED78194377732D01 /* MacRayAppState.swift */,
+				4546B5F820BA14F91696AFF7 /* MacRayDesktopVoiceService.swift */,
 				F7A9B5E469AFEE559A1DE408 /* FloatingOverlays.swift */,
 				6820BDBF613FA0D19DEA6823 /* HapticFeedback.swift */,
 				A75D6DF1FE55B34B2F350EBC /* LiquidGlassComponents.swift */,
@@ -212,7 +219,7 @@
 		00C45FD35CB0F9C5F764F070 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				35586A492C6030961978DAB3 /* libMacRayCore.a */,
+				EBC83F8DF3960DA1F0576D4A /* libMacRayDesktopKit.a */,
 				66DD83BDB817F1D2E30F5631 /* MacRay.app */,
 				70FAE441ACD300D0623EF9D9 /* MacRayTests.xctest */,
 			);
@@ -221,7 +228,7 @@
 		};
 /* End PBXGroup section */
 /* Begin PBXNativeTarget section */
-		46784B76068DF9A3052642C8 /* MacRayCore */ = {
+		333B2F8F2AE3E0C456059FF8 /* MacRayDesktopKit */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 22BB868A04715E0F852A4793;
 			buildPhases = (
@@ -229,9 +236,10 @@
 			);
 			buildRules = ();
 			dependencies = ();
-			name = MacRayCore;
-			productName = MacRayCore;
-			productReference = 35586A492C6030961978DAB3 /* libMacRayCore.a */;
+			packageProductDependencies = (3E8948C7B5DB0E36C7C57099 /* MacRayCore */,);
+			name = MacRayDesktopKit;
+			productName = MacRayDesktopKit;
+			productReference = EBC83F8DF3960DA1F0576D4A /* libMacRayDesktopKit.a */;
 			productType = "com.apple.product-type.library.static";
 		};
 		D2BEB2F4E36BAEC91D369A77 /* MacRay */ = {
@@ -246,6 +254,7 @@
 			dependencies = (
 				267E2602A3DCD9DE83D3496C /* PBXTargetDependency */,
 			);
+			packageProductDependencies = (3E8948C7B5DB0E36C7C57099 /* MacRayCore */,);
 			name = MacRay;
 			productName = MacRay;
 			productReference = 66DD83BDB817F1D2E30F5631 /* MacRay.app */;
@@ -263,6 +272,7 @@
 				1430E9ED1501CF4203991630 /* PBXTargetDependency */,
 				8C6CC8DB85E0E4FCFD7EC63E /* PBXTargetDependency */,
 			);
+			packageProductDependencies = (3E8948C7B5DB0E36C7C57099 /* MacRayCore */,);
 			name = MacRayTests;
 			productName = MacRayTests;
 			productReference = 70FAE441ACD300D0623EF9D9 /* MacRayTests.xctest */;
@@ -286,13 +296,29 @@
 			productRefGroup = 00C45FD35CB0F9C5F764F070 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
+			packageReferences = (
+				ADA30820D8D2AD403D54CF02 /* XCLocalSwiftPackageReference "../MacRayCore" */,
+			);
 			targets = (
-				46784B76068DF9A3052642C8 /* MacRayCore */,
+				333B2F8F2AE3E0C456059FF8 /* MacRayDesktopKit */,
 				D2BEB2F4E36BAEC91D369A77 /* MacRay */,
 				E496847FB6865CEE8DF88166 /* MacRayTests */,
 			);
 		};
 /* End PBXProject section */
+/* Begin XCLocalSwiftPackageReference section */
+		ADA30820D8D2AD403D54CF02 /* XCLocalSwiftPackageReference "../MacRayCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../MacRayCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+/* Begin XCSwiftPackageProductDependency section */
+		3E8948C7B5DB0E36C7C57099 /* MacRayCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = ADA30820D8D2AD403D54CF02 /* XCLocalSwiftPackageReference "../MacRayCore" */;
+			productName = MacRayCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 /* Begin PBXResourcesBuildPhase section */
 		E28FAD8F60ECDED9B4AD087A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
@@ -342,6 +368,7 @@
 			files = (
 				35D530C62B8FF434DB62741A /* MacRayApp.swift */,
 				29183A2EBB49F990ECE88FD6 /* MacRayAppState.swift */,
+				DA0BCFFAB1E6A2FB99C12561 /* MacRayDesktopVoiceService.swift */,
 				08A0B9AF281A9DF6F1FC393E /* FloatingOverlays.swift */,
 				A1497B3DEF9B30D6BA4B4E00 /* HapticFeedback.swift */,
 				0E58D922B360397E68AF3679 /* LiquidGlassComponents.swift */,
@@ -365,12 +392,12 @@
 /* Begin PBXTargetDependency section */
 		267E2602A3DCD9DE83D3496C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 46784B76068DF9A3052642C8;
+			target = 333B2F8F2AE3E0C456059FF8;
 			targetProxy = 0E0E5008D0399E78DE8DA5DA;
 		};
 		1430E9ED1501CF4203991630 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 46784B76068DF9A3052642C8;
+			target = 333B2F8F2AE3E0C456059FF8;
 			targetProxy = DBA4A8D6D12CE5DC06654262;
 		};
 		8C6CC8DB85E0E4FCFD7EC63E /* PBXTargetDependency */ = {

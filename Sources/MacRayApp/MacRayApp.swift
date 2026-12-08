@@ -1,5 +1,5 @@
 import AppKit
-import MacRayCore
+import MacRayDesktopKit
 import SwiftUI
 
 @MainActor

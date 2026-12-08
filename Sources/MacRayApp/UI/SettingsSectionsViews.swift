@@ -1,4 +1,5 @@
 import AppKit
+import MacRayDesktopKit
 import MacRayCore
 import SwiftUI
 
@@ -143,6 +144,8 @@ struct GeneralSettingsSection: View {
                 }
             }
         }
+
+        ecosystemAccountAndSyncCard
 
         GlassSectionCard(
             title: state.t("update.sectionTitle"),
@@ -381,6 +384,95 @@ struct GeneralSettingsSection: View {
                     .lineLimit(1)
                 }
                 .buttonStyle(CleanBorderedButtonStyle())
+            }
+        }
+    }
+
+    private var ecosystemAccountAndSyncCard: some View {
+        let isRU = state.localizer.languageCode == "ru"
+        return GlassSectionCard(
+            title: isRU ? "Экосистема iCloud и Sign in with Apple" : "iCloud Ecosystem & Sign in with Apple",
+            symbolName: "icloud.fill",
+            accent: .cyan
+        ) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    switch state.appleAuth.authState {
+                    case .signedIn(let userID, let name, let email):
+                        Text(name ?? email ?? (isRU ? "Аккаунт Apple подключён" : "Apple Account Signed In"))
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                        Text("ID: \(userID.prefix(12))… · \(state.cloudSyncMode == .cloudKitPrivateDB ? "CloudKit Active" : (isRU ? "Локальный режим" : "Local Fallback"))")
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    case .signedOut:
+                        Text(isRU ? "Войдите через Apple ID" : "Sign in with Apple ID")
+                            .font(.system(size: 14.5, weight: .semibold))
+                        Text(isRU ? "Синхронизация словаря, истории, тонов, API-ключей и Pro-подписки с iOS." : "Sync dictionary, history, tones, API keys & Pro status with iOS.")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    case .entitlementUnavailable:
+                        Text(isRU ? "Локальный режим (Personal / ad-hoc подпись)" : "Local Mode (Personal / Ad-hoc Signing)")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.orange)
+                        Text(isRU ? "Для CloudKit и Sign in with Apple нужен платный Apple Developer Team и профиль подписи." : "Paid Apple Developer Team & provisioning profile required for CloudKit and Sign in with Apple.")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if let pro = state.ecosystemEntitlement, pro.isCurrentlyValid {
+                        Text(isRU ? "★ Подписка MacRay Pro активна (\(pro.plan))" : "★ MacRay Pro Active (\(pro.plan))")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(.green)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                if state.appleAuth.isSignedIn {
+                    Button(isRU ? "Выйти" : "Sign Out") {
+                        state.signOutFromApple()
+                    }
+                    .buttonStyle(CleanBorderedButtonStyle())
+                } else {
+                    Button {
+                        state.signInWithApple()
+                    } label: {
+                        Label(isRU ? "Войти с Apple" : "Sign in with Apple", systemImage: "apple.logo")
+                    }
+                    .buttonStyle(PrimaryPillButtonStyle())
+                    .disabled(state.appleAuth.authState == .entitlementUnavailable)
+                }
+            }
+
+            Divider()
+
+            HStack {
+                Toggle(isOn: $state.iCloudSyncEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(isRU ? "Синхронизация с MacRay Mobile" : "Sync with MacRay Mobile")
+                            .font(.system(size: 13.5, weight: .medium))
+                        Text(isRU ? "Словарь (LWW), история, тоны и ключи ИИ (кроме Ollama)." : "Dictionary (LWW), history, tones & AI keys (excluding Ollama).")
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    }
+                }
+                .toggleStyle(.switch)
+
+                Spacer(minLength: 10)
+
+                Button {
+                    state.syncEcosystemNow()
+                } label: {
+                    if state.isSyncingCloud {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label(isRU ? "Синхронизировать" : "Sync Now", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                }
+                .buttonStyle(CleanBorderedButtonStyle())
+                .disabled(state.isSyncingCloud || !state.iCloudSyncEnabled)
             }
         }
     }

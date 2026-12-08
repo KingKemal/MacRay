@@ -1,5 +1,5 @@
 import AppKit
-import MacRayCore
+import MacRayDesktopKit
 import SwiftUI
 
 /// In-window Settings view rendered seamlessly inside the exact same popover or floating panel

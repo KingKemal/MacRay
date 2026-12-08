@@ -1,4 +1,4 @@
-import MacRayCore
+import MacRayDesktopKit
 import SwiftUI
 
 /// Shared symmetry & geometry metrics ensuring uniform button heights, corner radii, and spacing across all views.

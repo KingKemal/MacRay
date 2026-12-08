@@ -1,5 +1,5 @@
 import AppKit
-import MacRayCore
+import MacRayDesktopKit
 import SwiftUI
 
 /// Native AppKit `NSTextView` for the Translator input pane with built-in offline macOS spellchecking,

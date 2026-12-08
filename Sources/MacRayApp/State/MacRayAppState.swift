@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import Foundation
+import MacRayDesktopKit
 import MacRayCore
 import Observation
 import ServiceManagement
@@ -83,9 +84,23 @@ public final class MacRayAppState {
     public var translatorStatusNote: String?
     public var isTranslatingInPopover: Bool = false
     public var isTranslatorPinned: Bool = false
+    public var isFloatingPanelDetached: Bool = false
+    public var isExpandedReadingMode: Bool = false
+    public var isStreamingAI: Bool = false
+    public var selectedToneID: String = "neutral"
+    public var activeRefinementID: String? = nil
+    public var availableTonePresets: [MacRayCore.TonePreset] = MacRayCore.TonePreset.builtInPresets
     public var translationHistory: [TranslationHistoryEntry] = []
     public var translationConfiguration: TranslationSession.Configuration?
     public var translationPackStatus: OfflineTranslationPackStatus = .supportedNeedsSystemDownload
+
+    // Shared Ecosystem Auth, CloudKit Sync & Voice Dictation
+    public let voiceService = MacRayDesktopVoiceService()
+    public let appleAuth = AppleAuthManager.shared
+    public var ecosystemEntitlement: EcosystemSubscriptionEntitlement? = nil
+    public var cloudSyncMode: CloudSyncMode = .localFallback
+    public var isSyncingCloud: Bool = false
+    public var iCloudSyncEnabled: Bool = true
 
     // Optional AI API Keys (stored strictly in macOS Keychain; unused unless configured)
     public var hasGeminiAPIKey: Bool = false
@@ -239,6 +254,7 @@ public final class MacRayAppState {
             }
 
             self.startDailyUpdateCheckLoop()
+            await self.bootstrapEcosystemSync()
         }
 
         permissionPollTask = Task { [weak self] in
@@ -341,17 +357,27 @@ public final class MacRayAppState {
         )
     }
 
-    // MARK: - Optional AI Keys (macOS Keychain)
+    // MARK: - Optional AI Keys (macOS Keychain + SynchronizableKeychainStore)
+
+    private func mappedOpenAICredentialRef(for preset: OpenAICompatiblePreset) -> ProviderCredentialRef {
+        switch preset {
+        case .groq: return .groq
+        case .openRouter: return .openRouter
+        case .ollama, .custom: return .ollama
+        }
+    }
 
     public func saveGeminiAPIKey(_ rawKey: String) {
         let trimmed = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
         geminiKeyTestStatus = nil
         if trimmed.isEmpty {
             KeychainStore.deleteSecret(account: KeychainStore.geminiAPIKeyAccount)
+            SynchronizableKeychainStore.shared.deleteAPIKey(for: .gemini)
             hasGeminiAPIKey = false
             showToast(localizer.languageCode == "ru" ? "Ключ Gemini удалён" : "Gemini API key removed")
         } else {
             let ok = KeychainStore.saveSecret(trimmed, account: KeychainStore.geminiAPIKeyAccount)
+            _ = SynchronizableKeychainStore.shared.saveAPIKey(trimmed, for: .gemini)
             hasGeminiAPIKey = ok
             showToast(ok
                 ? (localizer.languageCode == "ru" ? "Ключ Gemini сохранён в Keychain ✓" : "Gemini API key saved in Keychain ✓")
@@ -407,12 +433,19 @@ public final class MacRayAppState {
     public func saveOpenAIAPIKey(_ rawKey: String) {
         let trimmed = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
         openAIKeyTestStatus = nil
+        let ref = mappedOpenAICredentialRef(for: settings.openAIPreset)
         if trimmed.isEmpty {
             KeychainStore.deleteSecret(account: KeychainStore.openAIAPIKeyAccount)
+            if ref.supportsCloudSync {
+                SynchronizableKeychainStore.shared.deleteAPIKey(for: ref)
+            }
             hasOpenAIAPIKey = false
             showToast(localizer.languageCode == "ru" ? "Ключ OpenAI-провайдера удалён" : "OpenAI-compatible key removed")
         } else {
             let ok = KeychainStore.saveSecret(trimmed, account: KeychainStore.openAIAPIKeyAccount)
+            if ref.supportsCloudSync {
+                _ = SynchronizableKeychainStore.shared.saveAPIKey(trimmed, for: ref)
+            }
             hasOpenAIAPIKey = ok
             showToast(ok
                 ? (localizer.languageCode == "ru" ? "Ключ провайдера сохранён в Keychain ✓" : "Provider API key saved in Keychain ✓")
@@ -770,6 +803,14 @@ public final class MacRayAppState {
             let added = try await dictionaryStore.addWord(cleaned)
             customDictionaryWords = await dictionaryStore.allCustomWords()
             if added {
+                _ = await CloudSyncEngine.shared.upsertDictionaryEntry(
+                    DictionaryEntry(
+                        sourceWord: cleaned,
+                        translatedWord: cleaned,
+                        sourceLanguage: settings.primaryLanguageCode,
+                        targetLanguage: settings.secondaryLanguageCode
+                    )
+                )
                 showToast(localizer.languageCode == "ru" ? "Добавлено в словарь: \(cleaned)" : "Added to dictionary: \(cleaned)")
             } else {
                 showToast(localizer.languageCode == "ru" ? "Уже в словаре: \(cleaned)" : "Already in dictionary: \(cleaned)")
@@ -783,6 +824,10 @@ public final class MacRayAppState {
         Task {
             try? await dictionaryStore.removeWord(word)
             customDictionaryWords = await dictionaryStore.allCustomWords()
+            let snapshot = await CloudSyncEngine.shared.currentSnapshot()
+            for entry in snapshot.activeDictionaryEntries where entry.sourceWord.caseInsensitiveCompare(word) == .orderedSame {
+                _ = await CloudSyncEngine.shared.softDeleteDictionaryEntry(id: entry.id)
+            }
         }
     }
 
@@ -806,6 +851,117 @@ public final class MacRayAppState {
         HapticFeedback.light()
         isTranslatorPinned.toggle()
         StatusBarPopoverController.shared.setPinned(isTranslatorPinned)
+    }
+
+    public func toggleFloatingDetached() {
+        HapticFeedback.light()
+        StatusBarPopoverController.shared.setFloatingDetached(!isFloatingPanelDetached, state: self)
+    }
+
+    public func toggleExpandedWindow() {
+        HapticFeedback.light()
+        StatusBarPopoverController.shared.toggleExpandedWindow(state: self)
+    }
+
+    public func toggleVoiceInput() {
+        HapticFeedback.medium()
+        let groqKey: String? = (settings.openAIPreset == .groq ? KeychainStore.loadSecret(account: KeychainStore.openAIAPIKeyAccount) : nil)
+            ?? SynchronizableKeychainStore.shared.loadAPIKey(for: .groq)
+        let sourceLang = settings.translationSourceLanguage == "auto"
+            ? settings.primaryLanguageCode
+            : settings.translationSourceLanguage
+
+        voiceService.toggleRecording(
+            languageCode: sourceLang,
+            groqAPIKey: groqKey,
+            onUpdate: { [weak self] partial in
+                self?.translatorSourceText = partial
+            },
+            onComplete: { [weak self] finalText in
+                guard let self else { return }
+                self.translatorSourceText = finalText
+                self.triggerPopoverTranslation(finalizeHistory: true)
+            }
+        )
+    }
+
+    public func selectTonePreset(_ presetID: String) {
+        HapticFeedback.light()
+        selectedToneID = presetID
+        activeRefinementID = nil
+        if !translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            triggerPopoverTranslation(finalizeHistory: true)
+        }
+    }
+
+    public func applyRefinementPreset(_ preset: TonePreset) {
+        let baseText = translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+            : translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !baseText.isEmpty else { return }
+
+        HapticFeedback.medium()
+        activeTranslationTask?.cancel()
+        activeTranslationTask = nil
+        translationGeneration &+= 1
+        let requestGeneration = translationGeneration
+        activeRefinementID = preset.id
+        isTranslatingInPopover = true
+
+        let routeConfig = buildCurrentTranslationConfig()
+        guard let streamSpec = buildStreamingSpec(for: routeConfig) else {
+            isTranslatingInPopover = false
+            activeRefinementID = nil
+            showToast(localizer.languageCode == "ru" ? "Для ИИ-доработки добавьте ключ ИИ в Настройках" : "Add an AI API key in Settings for AI refinements")
+            return
+        }
+
+        let targetLangName = TranslatorLanguageOption.label(for: settings.translationTargetLanguage)
+        let prompt = """
+        You are an expert editor. Rewrite the provided text in \(targetLangName) (\(settings.translationTargetLanguage)).
+        Instruction: \(preset.systemPrompt)
+        Output ONLY the rewritten text cleanly with no commentary or quotes.
+        """
+        isStreamingAI = true
+        translatorOutputText = ""
+
+        activeTranslationTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let req = MacRayAIRequest(
+                    provider: streamSpec.provider,
+                    apiKey: streamSpec.apiKey,
+                    model: streamSpec.model,
+                    baseURL: streamSpec.baseURL,
+                    systemPrompt: prompt,
+                    userText: baseText,
+                    timeoutSeconds: 18
+                )
+                var accumulated = ""
+                for try await chunk in await MacRayAIClient.shared.streamText(req) {
+                    guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                    accumulated += chunk
+                    self.translatorOutputText = accumulated
+                    self.translatorEngineSource = streamSpec.engineBadge
+                }
+                guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                self.isStreamingAI = false
+                self.activeRefinementID = nil
+                await self.handlePopoverTranslationSuccess(
+                    sourceText: self.translatorSourceText,
+                    translatedText: accumulated.trimmingCharacters(in: .whitespacesAndNewlines),
+                    resolvedSource: self.translatorDetectedSourceCode,
+                    source: streamSpec.engineBadge,
+                    generation: requestGeneration
+                )
+            } catch {
+                guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                self.isStreamingAI = false
+                self.isTranslatingInPopover = false
+                self.activeRefinementID = nil
+                self.showToast(error.localizedDescription)
+            }
+        }
     }
 
     public func swapTranslatorLanguages() {
@@ -892,14 +1048,48 @@ public final class MacRayAppState {
     }
 
     private func buildCurrentTranslationConfig() -> TranslationRequestConfig {
-        TranslationRequestConfig(
+        let localGemini = KeychainStore.loadSecret(account: KeychainStore.geminiAPIKeyAccount)
+            ?? SynchronizableKeychainStore.shared.loadAPIKey(for: .gemini)
+        let syncedRef = mappedOpenAICredentialRef(for: settings.openAIPreset)
+        let localOpenAI = KeychainStore.loadSecret(account: KeychainStore.openAIAPIKeyAccount)
+            ?? (syncedRef.supportsCloudSync ? SynchronizableKeychainStore.shared.loadAPIKey(for: syncedRef) : nil)
+        return TranslationRequestConfig(
             routingMode: settings.translationRoutingMode,
-            geminiAPIKey: KeychainStore.loadSecret(account: KeychainStore.geminiAPIKeyAccount),
+            geminiAPIKey: localGemini,
             openAIPreset: settings.openAIPreset,
             openAIBaseURL: settings.openAIBaseURL,
             openAIModel: settings.openAIModel,
-            openAIAPIKey: KeychainStore.loadSecret(account: KeychainStore.openAIAPIKeyAccount)
+            openAIAPIKey: localOpenAI
         )
+    }
+
+    private func buildStreamingSpec(for config: TranslationRequestConfig) -> (
+        provider: ProviderCredentialRef,
+        apiKey: String,
+        model: String,
+        baseURL: String,
+        engineBadge: TranslationEngineSource
+    )? {
+        switch config.routingMode {
+        case .appleOfflineOnly:
+            return nil
+        case .geminiAPI:
+            guard let key = config.geminiAPIKey, !key.isEmpty else { return nil }
+            return (.gemini, key, ProviderCredentialRef.gemini.defaultModel, ProviderCredentialRef.gemini.defaultBaseURL, .geminiAI)
+        case .openAICompatible:
+            guard config.canAttemptOpenAIProvider else { return nil }
+            let ref = mappedOpenAICredentialRef(for: config.openAIPreset)
+            return (ref, config.openAIAPIKey ?? "", config.openAIModel, config.openAIBaseURL, .openAICompatible(config.openAIPreset))
+        case .auto:
+            if config.canAttemptOpenAIProvider {
+                let ref = mappedOpenAICredentialRef(for: config.openAIPreset)
+                return (ref, config.openAIAPIKey ?? "", config.openAIModel, config.openAIBaseURL, .openAICompatible(config.openAIPreset))
+            }
+            if let key = config.geminiAPIKey, !key.isEmpty {
+                return (.gemini, key, ProviderCredentialRef.gemini.defaultModel, ProviderCredentialRef.gemini.defaultBaseURL, .geminiAI)
+            }
+            return nil
+        }
     }
 
     /// Routes translation according to `settings.translationRoutingMode` with smart auto-flip when
@@ -973,8 +1163,60 @@ public final class MacRayAppState {
 
         if shouldAttemptAI {
             let target = settings.translationTargetLanguage
+            let tonePrompt = availableTonePresets.first(where: { $0.id == selectedToneID })?.systemPrompt
+                ?? "Use natural, accurate everyday language."
+            let streamingSpec = buildStreamingSpec(for: routeConfig)
+
             activeTranslationTask = Task { [weak self] in
                 guard let self else { return }
+
+                if let streamingSpec {
+                    self.isStreamingAI = true
+                    var streamedOutput = ""
+                    let srcName = TranslatorLanguageOption.label(for: resolvedSource)
+                    let dstName = TranslatorLanguageOption.label(for: target)
+                    let systemPrompt = """
+                    You are MacRay, a precision translator. Translate the user text from \(srcName) (\(resolvedSource)) into \(dstName) (\(target)).
+                    Style / tone: \(tonePrompt)
+                    Preserve line breaks, formatting, code identifiers, and URLs cleanly. Output ONLY the translated text.
+                    """
+                    do {
+                        let req = MacRayAIRequest(
+                            provider: streamingSpec.provider,
+                            apiKey: streamingSpec.apiKey,
+                            model: streamingSpec.model,
+                            baseURL: streamingSpec.baseURL,
+                            systemPrompt: systemPrompt,
+                            userText: trimmed,
+                            timeoutSeconds: 18
+                        )
+                        for try await chunk in await MacRayAIClient.shared.streamText(req) {
+                            guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                            streamedOutput += chunk
+                            self.translatorOutputText = streamedOutput
+                            self.translatorEngineSource = streamingSpec.engineBadge
+                        }
+                        self.isStreamingAI = false
+                        let finalClean = streamedOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !finalClean.isEmpty {
+                            guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                            await self.handlePopoverTranslationSuccess(
+                                sourceText: trimmed,
+                                translatedText: finalClean,
+                                resolvedSource: resolvedSource,
+                                source: streamingSpec.engineBadge,
+                                fallbackShortHint: nil,
+                                fallbackDetail: nil,
+                                generation: requestGeneration
+                            )
+                            return
+                        }
+                    } catch {
+                        self.isStreamingAI = false
+                        if Task.isCancelled { return }
+                    }
+                }
+
                 let (aiResult, fallbackReason, shortHint) = await self.translationRouter.tryAIProviders(
                     trimmed,
                     sourceCode: resolvedSource,
@@ -1060,6 +1302,10 @@ public final class MacRayAppState {
         }
 
         if settings.translationHistoryEnabled, isMeaningfulTranslation {
+            let recordProvider = mappedCredentialRef(for: source)
+            let toneSnapshot = selectedToneID
+            let modeSnapshot: TranslationMode = activeRefinementID != nil ? .refine : .standard
+
             if let generation, finalizedHistoryGeneration == generation {
                 finalizedHistoryGeneration = nil
                 translationHistory = await translationHistoryStore.record(
@@ -1067,6 +1313,18 @@ public final class MacRayAppState {
                     targetLanguageCode: targetCode,
                     sourceText: cleanSrc,
                     translatedText: cleanDst
+                )
+                _ = await CloudSyncEngine.shared.appendTranslationRecord(
+                    MacRayCore.TranslationRecord(
+                        sourceText: cleanSrc,
+                        translatedText: cleanDst,
+                        sourceLanguage: src,
+                        targetLanguage: targetCode,
+                        provider: recordProvider,
+                        model: settings.openAIModel,
+                        toneId: toneSnapshot,
+                        mode: modeSnapshot
+                    )
                 )
             } else {
                 // Only record live-typed phrases once the user pauses (2.2s) and merge progressive prefixes
@@ -1081,6 +1339,18 @@ public final class MacRayAppState {
                         targetLanguageCode: targetCode,
                         sourceText: cleanSrc,
                         translatedText: cleanDst
+                    )
+                    _ = await CloudSyncEngine.shared.appendTranslationRecord(
+                        MacRayCore.TranslationRecord(
+                            sourceText: cleanSrc,
+                            translatedText: cleanDst,
+                            sourceLanguage: src,
+                            targetLanguage: targetCode,
+                            provider: recordProvider,
+                            model: self.settings.openAIModel,
+                            toneId: toneSnapshot,
+                            mode: modeSnapshot
+                        )
                     )
                 }
             }
@@ -1186,7 +1456,115 @@ public final class MacRayAppState {
         Task {
             await translationHistoryStore.clearAll()
             translationHistory = []
+            _ = await CloudSyncEngine.shared.clearTranslationHistory()
         }
+    }
+
+    // MARK: - Ecosystem CloudKit Sync, Apple ID & Entitlement Bridge
+
+    private func mappedCredentialRef(for source: TranslationEngineSource) -> ProviderCredentialRef {
+        switch source {
+        case .appleOffline: return .appleOffline
+        case .geminiAI: return .gemini
+        case .openAICompatible(let preset): return mappedOpenAICredentialRef(for: preset)
+        }
+    }
+
+    public func bootstrapEcosystemSync() async {
+        appleAuth.restoreCachedSession()
+        await appleAuth.refreshCredentialState()
+
+        if KeychainStore.loadSecret(account: KeychainStore.geminiAPIKeyAccount) == nil,
+           let syncedGemini = SynchronizableKeychainStore.shared.loadAPIKey(for: .gemini) {
+            _ = KeychainStore.saveSecret(syncedGemini, account: KeychainStore.geminiAPIKeyAccount)
+            hasGeminiAPIKey = true
+        }
+        let openAIRef = mappedOpenAICredentialRef(for: settings.openAIPreset)
+        if openAIRef.supportsCloudSync,
+           KeychainStore.loadSecret(account: KeychainStore.openAIAPIKeyAccount) == nil,
+           let syncedOpenAI = SynchronizableKeychainStore.shared.loadAPIKey(for: openAIRef) {
+            _ = KeychainStore.saveSecret(syncedOpenAI, account: KeychainStore.openAIAPIKeyAccount)
+            hasOpenAIAPIKey = true
+        }
+
+        cloudSyncMode = await CloudSyncEngine.shared.start()
+        await syncEcosystemSnapshot()
+    }
+
+    public func syncEcosystemNow() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.isSyncingCloud = true
+            defer { self.isSyncingCloud = false }
+            await CloudSyncEngine.shared.fetchNow()
+            await self.syncEcosystemSnapshot()
+            self.showToast(self.localizer.languageCode == "ru" ? "Синхронизация завершена ✓" : "Ecosystem sync complete ✓")
+        }
+    }
+
+    public func signInWithApple() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            _ = await self.appleAuth.signIn()
+            if let err = self.appleAuth.lastErrorMessage {
+                self.showToast(err)
+            } else if self.appleAuth.isSignedIn {
+                await self.syncEcosystemSnapshot()
+            }
+        }
+    }
+
+    public func signOutFromApple() {
+        appleAuth.signOut()
+        ecosystemEntitlement = nil
+    }
+
+    private func syncEcosystemSnapshot() async {
+        let existingLocalWords = await dictionaryStore.allCustomWords()
+        let existingLocalEntries = existingLocalWords.map {
+            DictionaryEntry(
+                sourceWord: $0,
+                translatedWord: $0,
+                sourceLanguage: settings.primaryLanguageCode,
+                targetLanguage: settings.secondaryLanguageCode
+            )
+        }
+        let currentSnap = await CloudSyncEngine.shared.currentSnapshot()
+        let existingSet = Set(currentSnap.dictionaryEntries.map { $0.sourceWord.lowercased() })
+        let missingEntries = existingLocalEntries.filter { !existingSet.contains($0.sourceWord.lowercased()) }
+        if !missingEntries.isEmpty {
+            _ = await CloudSyncEngine.shared.mergeDictionaryEntries(missingEntries)
+        }
+
+        let updatedSnap = await CloudSyncEngine.shared.currentSnapshot()
+        let deletedWordsLower = Set(updatedSnap.dictionaryEntries.filter(\.isDeleted).map { $0.sourceWord.lowercased() })
+        let survivingLocalWords = existingLocalWords.filter { !deletedWordsLower.contains($0.lowercased()) }
+        let mergedWords = Array(Set(survivingLocalWords).union(updatedSnap.activeDictionaryEntries.map { $0.sourceWord })).sorted()
+        if mergedWords != existingLocalWords {
+            try? await dictionaryStore.replaceAllCustomWords(mergedWords)
+            customDictionaryWords = await dictionaryStore.allCustomWords()
+        }
+
+        if settings.translationHistoryEnabled {
+            let syncedHistoryEntries = updatedSnap.translationHistory.map {
+                TranslationHistoryEntry(
+                    id: $0.id,
+                    sourceLanguageCode: $0.sourceLanguage,
+                    targetLanguageCode: $0.targetLanguage,
+                    sourceText: $0.sourceText,
+                    translatedText: $0.translatedText,
+                    timestamp: $0.createdAt
+                )
+            }
+            if !syncedHistoryEntries.isEmpty {
+                translationHistory = await translationHistoryStore.mergeSyncedEntries(syncedHistoryEntries)
+            }
+        }
+
+        availableTonePresets = updatedSnap.activeTonePresets.isEmpty
+            ? MacRayCore.TonePreset.builtInPresets
+            : updatedSnap.activeTonePresets
+        ecosystemEntitlement = await EntitlementSyncBridge.shared.currentSyncedEntitlement()
     }
 
     // MARK: - Backup Export / Import (Local JSON)

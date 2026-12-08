@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import Foundation
+import MacRayDesktopKit
 import MacRayCore
 import Testing
 

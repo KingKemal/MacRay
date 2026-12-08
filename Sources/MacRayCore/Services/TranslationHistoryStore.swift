@@ -110,6 +110,34 @@ public actor TranslationHistoryStore {
         return entries
     }
 
+    @discardableResult
+    public func mergeSyncedEntries(_ incoming: [TranslationHistoryEntry]) -> [TranslationHistoryEntry] {
+        guard !incoming.isEmpty else { return entries }
+        var combined = entries
+        for item in incoming {
+            let cleanSrc = item.sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleanDst = item.translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleanSrc.isEmpty,
+                  !cleanDst.isEmpty,
+                  cleanSrc.caseInsensitiveCompare(cleanDst) != .orderedSame else {
+                continue
+            }
+            let exists = combined.contains {
+                $0.id == item.id ||
+                ($0.sourceLanguageCode == item.sourceLanguageCode &&
+                 $0.targetLanguageCode == item.targetLanguageCode &&
+                 $0.sourceText == cleanSrc)
+            }
+            if !exists {
+                combined.append(item)
+            }
+        }
+        combined.sort { $0.timestamp > $1.timestamp }
+        entries = Array(combined.prefix(maxEntries))
+        persist()
+        return entries
+    }
+
     public func clearAll() {
         entries.removeAll()
         persist()

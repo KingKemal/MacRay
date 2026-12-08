@@ -1,4 +1,5 @@
 import AppKit
+import MacRayDesktopKit
 import MacRayCore
 import SwiftUI
 import Translation
@@ -351,14 +352,34 @@ public struct MenuBarPopoverView: View {
                         }
 
                         Button {
+                            state.toggleExpandedWindow()
+                        } label: {
+                            Image(systemName: state.isExpandedReadingMode ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        }
+                        .buttonStyle(GlassClusterIconButtonStyle(isActive: state.isExpandedReadingMode))
+                        .keyboardShortcut("f", modifiers: [.command, .shift])
+                        .help(state.localizer.languageCode == "ru" ? "Развернуть / свернуть окно (⌘⇧F)" : "Expand / restore window (⌘⇧F)")
+
+                        clusterSeparator
+
+                        Button {
                             withAnimation(.snappy(duration: 0.20)) {
-                                state.toggleTranslatorPin()
+                                if state.isFloatingPanelDetached {
+                                    state.toggleFloatingDetached()
+                                } else {
+                                    state.toggleTranslatorPin()
+                                }
                             }
                         } label: {
-                            Image(systemName: state.isTranslatorPinned ? "pin.fill" : "pin")
+                            Image(systemName: (state.isTranslatorPinned || state.isFloatingPanelDetached) ? "pin.fill" : "pin")
                         }
-                        .buttonStyle(GlassClusterIconButtonStyle(isActive: state.isTranslatorPinned))
+                        .buttonStyle(GlassClusterIconButtonStyle(isActive: state.isTranslatorPinned || state.isFloatingPanelDetached))
                         .help(state.t("translator.pin"))
+                        .contextMenu {
+                            Button(state.isFloatingPanelDetached ? (state.localizer.languageCode == "ru" ? "Вернуть в поповер" : "Dock to Menu Bar") : (state.localizer.languageCode == "ru" ? "Открепить как окно" : "Detach as Floating Panel")) {
+                                state.toggleFloatingDetached()
+                            }
+                        }
 
                         clusterSeparator
 
@@ -502,16 +523,33 @@ public struct MenuBarPopoverView: View {
 
         return VStack(spacing: 0) {
             ZStack(alignment: .center) {
-                HStack(spacing: 0) {
+                HStack(spacing: 10) {
                     leftInputTextArea
-                    Rectangle()
-                        .fill(hairlineColor)
-                        .frame(width: 0.5)
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(
+                                    colorScheme == .dark ? Color.white.opacity(0.14) : Color.white.opacity(0.75),
+                                    lineWidth: 0.85
+                                )
+                        }
+
                     rightOutputTextArea
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(
+                                    colorScheme == .dark ? Color.white.opacity(0.14) : Color.white.opacity(0.75),
+                                    lineWidth: 0.85
+                                )
+                        }
                 }
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                // Floating 36x36 Apple Liquid Glass circular swap lens centered on the 0.5pt hairline divider
+                // Floating 36x36 Apple Liquid Glass circular swap lens centered between both Liquid Glass cards
                 CircularSwapButton(rotation: swapRotation) {
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
                         swapRotation += 180
@@ -521,6 +559,10 @@ public struct MenuBarPopoverView: View {
                 .help(state.t("translator.swap"))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            toneAndRefinementStrip
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
 
             Rectangle()
                 .fill(hairlineColor)
@@ -536,6 +578,83 @@ public struct MenuBarPopoverView: View {
             .frame(height: MacRayLayoutMetrics.bottomToolbarHeight)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func tonePresetTitle(_ id: String) -> String {
+        let isRU = state.localizer.languageCode == "ru"
+        switch id {
+        case "casual": return isRU ? "Живой" : "Casual"
+        case "neutral": return isRU ? "Обычный" : "Neutral"
+        case "polite": return isRU ? "Вежливый" : "Polite"
+        case "shorter": return isRU ? "Короче" : "Shorter"
+        case "simpler": return isRU ? "Проще" : "Simpler"
+        case "smarter": return isRU ? "Грамотнее" : "Smarter"
+        default: return id.capitalized
+        }
+    }
+
+    private var toneAndRefinementStrip: some View {
+        let toneIDs = ["casual", "neutral", "polite"]
+        let refineIDs = ["shorter", "simpler", "smarter"]
+
+        return HStack(spacing: 8) {
+            LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+                HStack(spacing: 3) {
+                    ForEach(toneIDs, id: \.self) { id in
+                        let isSelected = (state.selectedToneID == id)
+                        Button {
+                            state.selectTonePreset(id)
+                        } label: {
+                            Text(tonePresetTitle(id))
+                                .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                                .foregroundStyle(isSelected ? Color.white : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                                .lineLimit(1)
+                                .padding(.horizontal, 9)
+                                .frame(height: 24)
+                                .background {
+                                    if isSelected {
+                                        Capsule().fill(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                                    }
+                                }
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+                HStack(spacing: 3) {
+                    ForEach(refineIDs, id: \.self) { id in
+                        let preset = state.availableTonePresets.first(where: { $0.id == id })
+                            ?? MacRayCore.TonePreset.builtInPresets.first(where: { $0.id == id })
+                        let isLoading = (state.activeRefinementID == id)
+                        Button {
+                            if let preset {
+                                state.applyRefinementPreset(preset)
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                if isLoading {
+                                    ProgressView().controlSize(.mini).scaleEffect(0.65)
+                                }
+                                Text(tonePresetTitle(id))
+                                    .font(.system(size: 11.5, weight: isLoading ? .semibold : .medium))
+                                    .foregroundStyle(isLoading ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme) : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 9)
+                            .frame(height: 24)
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && state.translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+            }
+        }
     }
 
     private var leftInputTextArea: some View {
@@ -589,7 +708,8 @@ public struct MenuBarPopoverView: View {
         }
         .animation(.easeOut(duration: 0.16), value: state.translatorSourceText.isEmpty)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(colorScheme == .dark ? Color.white.opacity(0.02) : Color.white.opacity(0.52))
+        .background(.ultraThinMaterial)
+        .background(colorScheme == .dark ? Color.white.opacity(0.03) : Color.white.opacity(0.45))
     }
 
     private var rightOutputTextArea: some View {
@@ -632,20 +752,50 @@ public struct MenuBarPopoverView: View {
             }
         }
         .padding(.top, 14)
-        .padding(.leading, 28)
+        .padding(.leading, 22)
         .padding(.trailing, 16)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(colorScheme == .dark ? Color.black.opacity(0.10) : Color.white.opacity(0.28))
+        .background(.thinMaterial)
+        .background(colorScheme == .dark ? Color.black.opacity(0.16) : Color.white.opacity(0.28))
     }
 
     private var leftBottomToolbar: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 8) {
             paneIconButton(systemName: "doc.on.clipboard", tooltip: state.t("translator.pasteClipboard")) {
                 state.pasteClipboardIntoTranslator()
             }
 
-            Spacer(minLength: 8)
+            Button {
+                state.toggleVoiceInput()
+            } label: {
+                HStack(spacing: 5) {
+                    if state.voiceService.isTranscribing {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .scaleEffect(0.72)
+                    } else {
+                        Image(systemName: state.voiceService.isRecording ? "waveform" : "mic.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(state.voiceService.isRecording ? Color.red : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                    }
+                    if state.voiceService.isRecording {
+                        Text(state.localizer.languageCode == "ru" ? "Стоп" : "Stop")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.red)
+                    }
+                }
+                .padding(.horizontal, state.voiceService.isRecording ? 10 : 8)
+                .frame(height: 30)
+                .background(
+                    Capsule()
+                        .fill(state.voiceService.isRecording ? Color.red.opacity(0.14) : Color.clear)
+                )
+            }
+            .buttonStyle(CleanIconButtonStyle())
+            .help(state.localizer.languageCode == "ru" ? "Голосовой ввод (Apple Speech / Whisper)" : "Voice dictation (Apple Speech / Whisper)")
+
+            Spacer(minLength: 4)
 
             Button {
                 HapticFeedback.medium()
@@ -654,8 +804,7 @@ public struct MenuBarPopoverView: View {
                 Text(state.t("translator.translateNow"))
                     .lineLimit(1)
             }
-            .buttonStyle(PrimaryPillButtonStyle(minWidth: 118))
-            .keyboardShortcut(.return, modifiers: .command)
+            .buttonStyle(PrimaryPillButtonStyle(minWidth: 108))
             .disabled(state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(.horizontal, 14)
@@ -697,12 +846,13 @@ public struct MenuBarPopoverView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "arrow.up.forward.app")
                         .font(.system(size: 13, weight: .semibold))
-                    Text(state.t("translator.pasteIntoApp"))
+                    Text("\(state.t("translator.pasteIntoApp")) ⌘↩")
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: true)
                 }
             }
             .buttonStyle(PrimaryPillButtonStyle(fullWidth: true))
+            .keyboardShortcut(.return, modifiers: .command)
             .disabled(state.translatorOutputText.isEmpty)
         }
         .padding(.horizontal, 14)

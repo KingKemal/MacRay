@@ -30,6 +30,10 @@
     <true/>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>MacRay uses the microphone for optional voice dictation and speech-to-text translation.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>MacRay uses speech recognition to transcribe your voice into the translator input box.</string>
     <key>NSSupportsAutomaticTermination</key>
     <false/>
 </dict>
