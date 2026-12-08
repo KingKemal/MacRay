@@ -22,13 +22,21 @@ public actor ErrorLogService {
         self.formatter = fmt
     }
 
-    public static func defaultLogFileURL() -> URL {
+    public static func defaultLogDirectoryURL() -> URL {
         let libraryDir = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library", isDirectory: true)
         return libraryDir
             .appendingPathComponent("Logs", isDirectory: true)
             .appendingPathComponent("MacRay", isDirectory: true)
-            .appendingPathComponent("macray.log")
+    }
+
+    public static func defaultLogFileURL() -> URL {
+        defaultLogDirectoryURL().appendingPathComponent("macray.log")
+    }
+
+    public func logDirectoryURL() -> URL {
+        _ = ensureLogFileExists()
+        return fileURL.deletingLastPathComponent()
     }
 
     /// Strips any accidental API keys, bearer tokens, or query-string secrets before writing to disk.
@@ -46,6 +54,7 @@ public actor ErrorLogService {
             (#"(x-goog-api-key\s*[:=]\s*)[^\s,;\"']+"#, "$1[REDACTED]"),
             (#"(Bearer\s+)[A-Za-z0-9\-._~+/]+=*"#, "$1[REDACTED_TOKEN]"),
             (#"(api[_-]?key\s*[:=]\s*)[^\s,;\"']+"#, "$1[REDACTED]"),
+            (#"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"#, "[REDACTED_EMAIL]"),
         ]
 
         for (pattern, replacement) in patterns {
@@ -106,10 +115,13 @@ public actor ErrorLogService {
         accessibilityGranted: Bool,
         eventTapRunning: Bool,
         hasGeminiKeyConfigured: Bool,
-        maxLogLines: Int = 60,
+        maxLogLines: Int = 80,
         platformBranch: String = "macOS Desktop (Apple Silicon arm64 — MacRay macOS, not iOS/iPhone)",
         bundleIdentifier: String = "com.kingkemal.macray",
-        aiProviderSummary: String? = nil
+        aiProviderSummary: String? = nil,
+        themeSummary: String? = nil,
+        windowSummary: String? = nil,
+        syncSummary: String? = nil
     ) -> String {
         let lines = recentLines(limit: maxLogLines)
         var sections: [String] = [
@@ -126,6 +138,15 @@ public actor ErrorLogService {
         ]
         if let aiProviderSummary, !aiProviderSummary.isEmpty {
             sections.append("Translation Routing: \(aiProviderSummary)")
+        }
+        if let themeSummary, !themeSummary.isEmpty {
+            sections.append("Theme: \(themeSummary)")
+        }
+        if let windowSummary, !windowSummary.isEmpty {
+            sections.append("Window: \(windowSummary)")
+        }
+        if let syncSummary, !syncSummary.isEmpty {
+            sections.append("Core / Sync: \(syncSummary)")
         }
         sections.append(contentsOf: [
             "Log File: \(fileURL.path)",

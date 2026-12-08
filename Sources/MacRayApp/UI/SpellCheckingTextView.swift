@@ -103,6 +103,7 @@ struct SpellCheckingTextView: NSViewRepresentable {
             context.coordinator.isProgrammaticUpdate = true
             let selected = textView.selectedRange()
             textView.string = text
+            textView.applyDynamicAppearanceColors(isDarkOverride: isDarkMode, force: true)
             let newLength = (text as NSString).length
             let clampedLoc = min(selected.location, newLength)
             textView.setSelectedRange(NSRange(location: clampedLoc, length: 0))
@@ -423,11 +424,18 @@ final class MacRayTranslatorNSTextView: NSTextView {
     /// Immediately refreshes dynamic system colors on macOS Light/Dark theme changes
     /// (never leaves stale resolved CGColor/NSColor text attributes behind).
     /// Uses crisp deep charcoal ink (`#171A21`) in Light Mode and native `.labelColor` in Dark Mode.
-    func applyDynamicAppearanceColors(isDarkOverride: Bool? = nil) {
+    private var lastAppliedIsDark: Bool?
+
+    func applyDynamicAppearanceColors(isDarkOverride: Bool? = nil, force: Bool = false) {
+        let isDark = isDarkOverride ?? (effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
+        if !force, lastAppliedIsDark == isDark {
+            return
+        }
+        lastAppliedIsDark = isDark
+
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineSpacing = 4
         let font = NSFont.systemFont(ofSize: 15.5, weight: .regular)
-        let isDark = isDarkOverride ?? (effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
         let inkColor: NSColor = isDark
             ? .labelColor
             : NSColor(srgbRed: 0.09, green: 0.10, blue: 0.13, alpha: 1.0)

@@ -12,18 +12,18 @@ public enum MacRayMotion {
     public static let swapSpring = Animation.spring(response: 0.30, dampingFraction: 0.74)
     public static let hoverEase = Animation.easeOut(duration: 0.13)
     public static let textFade = Animation.easeInOut(duration: 0.16)
+    /// Smooth 120Hz crossfade for Light / Dark / Auto appearance transitions without bounce or geometry relayout.
+    public static let themeFade = Animation.easeInOut(duration: 0.20)
 }
 
 // MARK: - 1. True Translucent macOS Liquid Glass Window Backing (NSVisualEffectView)
 
-/// Custom `NSVisualEffectView` subclass that immediately redraws and refreshes vibrancy
-/// whenever macOS switches Light/Dark mode or changes wallpaper appearance.
+/// Custom `NSVisualEffectView` subclass that refreshes vibrancy cleanly on appearance changes
+/// without triggering unnecessary geometry relayouts.
 final class DynamicLiquidGlassEffectView: NSVisualEffectView {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        needsLayout = true
         needsDisplay = true
-        layer?.setNeedsDisplay()
     }
 }
 
@@ -56,17 +56,26 @@ public struct LiquidGlassVisualEffectBackground: NSViewRepresentable {
 
     public func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
         let desired = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+        var changed = false
         if nsView.appearance?.name != desired?.name {
             nsView.appearance = desired
+            changed = true
         }
         if nsView.material != material {
             nsView.material = material
+            changed = true
         }
         if nsView.blendingMode != blendingMode {
             nsView.blendingMode = blendingMode
+            changed = true
         }
-        nsView.state = .active
-        nsView.needsDisplay = true
+        if nsView.state != .active {
+            nsView.state = .active
+            changed = true
+        }
+        if changed {
+            nsView.needsDisplay = true
+        }
     }
 }
 
@@ -74,19 +83,25 @@ public struct LiquidGlassVisualEffectBackground: NSViewRepresentable {
 /// Liquid Glass themes aligned with MacRay Mobile:
 /// - **Dark Mode**: Deep midnight-navy translucent glass with soft cyan/blue atmospheric glow & refractive edge.
 /// - **Light Mode**: Luminous icy-frosted white glass with crisp outer hairline & bright specular top sheen.
+/// Both layers remain permanently mounted and crossfade smoothly at 120Hz without view teardown or geometry relayout.
 public struct LiquidGlassPopoverCanvas: View {
     @Environment(\.colorScheme) private var colorScheme
 
     public init() {}
 
     public var body: some View {
+        let isDark = colorScheme == .dark
         ZStack {
+            // Keep a single stable `.popover` vibrancy material across themes so WindowServer
+            // never tears down and rebuilds the backdrop shader during a Light <-> Dark switch.
             LiquidGlassVisualEffectBackground(
-                material: colorScheme == .dark ? .popover : .hudWindow,
+                material: .popover,
                 blendingMode: .behindWindow,
                 colorScheme: colorScheme
             )
-            if colorScheme == .dark {
+
+            // Dark Liquid Glass atmosphere layer
+            ZStack {
                 LinearGradient(
                     colors: [
                         Color(red: 0.04, green: 0.06, blue: 0.11).opacity(0.66),
@@ -113,11 +128,16 @@ public struct LiquidGlassPopoverCanvas: View {
                     startRadius: 10,
                     endRadius: 320
                 )
-            } else {
+            }
+            .opacity(isDark ? 1.0 : 0.0)
+            .allowsHitTesting(false)
+
+            // Light Liquid Glass frosted veil layer
+            ZStack {
                 LinearGradient(
                     colors: [
-                        Color(red: 0.95, green: 0.97, blue: 1.00).opacity(0.90),
-                        Color(red: 0.89, green: 0.93, blue: 0.98).opacity(0.84),
+                        Color(red: 0.95, green: 0.97, blue: 1.00).opacity(0.91),
+                        Color(red: 0.89, green: 0.93, blue: 0.98).opacity(0.85),
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
@@ -132,12 +152,15 @@ public struct LiquidGlassPopoverCanvas: View {
                     endRadius: 320
                 )
             }
+            .opacity(isDark ? 0.0 : 1.0)
+            .allowsHitTesting(false)
         }
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(colorScheme == .dark ? Color.white.opacity(0.18) : Color.white.opacity(0.96))
+                .fill(isDark ? Color.white.opacity(0.18) : Color.white.opacity(0.96))
                 .frame(height: 1.0)
         }
+        .animation(MacRayMotion.themeFade, value: isDark)
         .ignoresSafeArea()
     }
 }
@@ -152,9 +175,10 @@ public struct LiquidGlassPopoverBorderOverlay: View {
     }
 
     public var body: some View {
+        let isDark = colorScheme == .dark
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         ZStack {
-            if colorScheme == .light {
+            Group {
                 shape
                     .strokeBorder(Color.black.opacity(0.11), lineWidth: 0.75)
                 shape
@@ -171,22 +195,25 @@ public struct LiquidGlassPopoverBorderOverlay: View {
                         ),
                         lineWidth: 1.0
                     )
-            } else {
-                shape
-                    .strokeBorder(
-                        LinearGradient(
-                            stops: [
-                                .init(color: Color.white.opacity(0.24), location: 0.0),
-                                .init(color: Color.white.opacity(0.08), location: 0.48),
-                                .init(color: Color.cyan.opacity(0.16), location: 1.0),
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.85
-                    )
             }
+            .opacity(isDark ? 0.0 : 1.0)
+
+            shape
+                .strokeBorder(
+                    LinearGradient(
+                        stops: [
+                            .init(color: Color.white.opacity(0.24), location: 0.0),
+                            .init(color: Color.white.opacity(0.08), location: 0.48),
+                            .init(color: Color.cyan.opacity(0.16), location: 1.0),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.85
+                )
+                .opacity(isDark ? 1.0 : 0.0)
         }
+        .animation(MacRayMotion.themeFade, value: isDark)
         .allowsHitTesting(false)
     }
 }

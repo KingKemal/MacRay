@@ -370,7 +370,34 @@ struct GeneralSettingsSection: View {
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
 
+            HStack(spacing: 6) {
+                Image(systemName: "folder.badge.gearshape")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.orange)
+                Text("~/Library/Logs/MacRay/macray.log")
+                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+            )
+
             HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                Button {
+                    state.openErrorLogFolder()
+                } label: {
+                    Label(state.localizer.languageCode == "ru" ? "Папка логов" : "Logs Folder", systemImage: "folder")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
+
                 Button {
                     state.openErrorLogFile()
                 } label: {
@@ -1911,6 +1938,28 @@ struct AboutCreatorMacView: View {
                         }
                         .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
                     }
+                }
+
+                HStack(spacing: MacRayLayoutMetrics.buttonSpacing) {
+                    Button {
+                        HapticFeedback.light()
+                        state.openErrorLogFolder()
+                    } label: {
+                        Label(isRU ? "Папка логов" : "Logs Folder", systemImage: "folder")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
+
+                    Button {
+                        HapticFeedback.light()
+                        state.copyErrorReportToClipboard()
+                    } label: {
+                        Label(isRU ? "Скопировать диагностику" : "Copy Diagnostics", systemImage: "doc.on.clipboard")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
                 }
 
                 Text("© 2026 KMLD MUSIC LAB. All rights reserved.")

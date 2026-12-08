@@ -35,6 +35,10 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     private var isUserActivelyResizing: Bool = false
     private var currentThemeMode: MacRayThemeMode = .system
     private var currentSystemIsDark: Bool = MacRayAppState.readSystemIsDarkMode()
+    private var lastAppliedAppearanceName: NSAppearance.Name?
+    private var lastAppliedThemeMode: MacRayThemeMode?
+    private var interactiveResizeStartSize: NSSize?
+    private var interactiveResizeStartTime: Date?
     private var isClosingWithAnimation: Bool = false
     private var isTransitioningPresentationMode: Bool = false
     private var isExplicitClose: Bool = false
@@ -57,9 +61,20 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.currentSystemIsDark = MacRayAppState.readSystemIsDarkMode()
-                self.refreshPopoverAppearanceImmediately()
+                self.refreshPopoverAppearanceImmediately(animated: true)
             }
         }
+    }
+
+    private func logWindowEvent(_ message: String) {
+        guard let logger = appState?.errorLogService else { return }
+        Task {
+            await logger.log(.info, category: "Window/Resize", message: message)
+        }
+    }
+
+    private func formatSize(_ size: NSSize) -> String {
+        "\(Int(round(size.width)))x\(Int(round(size.height)))"
     }
 
     private func concreteNSAppearance(for mode: MacRayThemeMode, systemIsDark: Bool) -> NSAppearance? {
@@ -67,42 +82,89 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         return NSAppearance(named: useDark ? .darkAqua : .aqua)
     }
 
-    public func applyThemeMode(_ mode: MacRayThemeMode, systemIsDark: Bool? = nil) {
+    public func applyThemeMode(_ mode: MacRayThemeMode, systemIsDark: Bool? = nil, animated: Bool = false) {
         currentThemeMode = mode
         if let systemIsDark {
             currentSystemIsDark = systemIsDark
         } else {
             currentSystemIsDark = MacRayAppState.readSystemIsDarkMode()
         }
-        refreshPopoverAppearanceImmediately()
+        refreshPopoverAppearanceImmediately(animated: animated)
     }
 
-    private func refreshPopoverAppearanceImmediately() {
-        let concrete = concreteNSAppearance(for: currentThemeMode, systemIsDark: currentSystemIsDark)
-        NSApp.appearance = (currentThemeMode == .system) ? nil : concrete
+    private func applyFadeTransitionIfVisible(to view: NSView?) {
+        guard let view, view.window?.isVisible == true else { return }
+        view.wantsLayer = true
+        guard let layer = view.layer else { return }
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.18
+        fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        layer.add(fade, forKey: "macray.themeCrossfade")
+    }
 
-        popover.appearance = concrete
+    /// Synchronizes AppKit `NSAppearance` across `NSApp`, popover, floating panel, and secondary windows
+    /// in a single transaction without geometry relayouts or expensive shadow invalidation.
+    private func refreshPopoverAppearanceImmediately(animated: Bool = false) {
+        let concrete = concreteNSAppearance(for: currentThemeMode, systemIsDark: currentSystemIsDark)
+        let targetAppAppearance: NSAppearance? = (currentThemeMode == .system) ? nil : concrete
+
+        let appearanceChanged = (lastAppliedAppearanceName != concrete?.name)
+        let modeChanged = (lastAppliedThemeMode != currentThemeMode)
+        guard appearanceChanged || modeChanged else { return }
+        lastAppliedAppearanceName = concrete?.name
+        lastAppliedThemeMode = currentThemeMode
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+
+        if animated && appearanceChanged {
+            applyFadeTransitionIfVisible(to: popover.contentViewController?.view)
+            applyFadeTransitionIfVisible(to: floatingPanel?.contentView)
+        }
+
+        if NSApp.appearance?.name != targetAppAppearance?.name {
+            NSApp.appearance = targetAppAppearance
+        }
+
+        if popover.appearance?.name != concrete?.name {
+            popover.appearance = concrete
+        }
         if let view = popover.contentViewController?.view {
-            view.appearance = concrete
-            view.needsLayout = true
-            view.needsDisplay = true
-            view.layoutSubtreeIfNeeded()
-            view.window?.appearance = concrete
-            view.window?.invalidateShadow()
+            if view.appearance?.name != concrete?.name {
+                view.appearance = concrete
+            }
+            if view.window?.appearance?.name != concrete?.name {
+                view.window?.appearance = concrete
+            }
+            if appearanceChanged {
+                view.needsDisplay = true
+            }
         }
         if let panel = floatingPanel {
-            panel.appearance = concrete
-            panel.contentView?.appearance = concrete
-            panel.contentView?.needsLayout = true
-            panel.contentView?.needsDisplay = true
-            panel.invalidateShadow()
+            if panel.appearance?.name != concrete?.name {
+                panel.appearance = concrete
+            }
+            if panel.contentView?.appearance?.name != concrete?.name {
+                panel.contentView?.appearance = concrete
+            }
+            if appearanceChanged {
+                panel.contentView?.needsDisplay = true
+            }
         }
-        for window in NSApp.windows where window !== floatingPanel {
-            window.appearance = concrete
-            window.contentView?.appearance = concrete
-            window.contentView?.needsDisplay = true
-            window.invalidateShadow()
+        for window in NSApp.windows where window !== floatingPanel && window !== popover.contentViewController?.view.window {
+            if window.appearance?.name != concrete?.name {
+                window.appearance = concrete
+            }
+            if window.contentView?.appearance?.name != concrete?.name {
+                window.contentView?.appearance = concrete
+            }
+            if appearanceChanged && window.isVisible {
+                window.contentView?.needsDisplay = true
+            }
         }
+
+        CATransaction.commit()
     }
 
     public var isShown: Bool {
@@ -267,6 +329,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         } else {
             popover.behavior = pinned ? .applicationDefined : .transient
         }
+        logWindowEvent("pin=\(pinned) mode=\(isFloatingPanelVisible ? "floatingPanel" : "popover") size=\(formatSize(currentSize))")
     }
 
     public func setFloatingDetached(_ detached: Bool, state: MacRayAppState) {
@@ -287,9 +350,11 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             currentContentSize = clampSize(currentContentSize)
             showPopover(state: state)
         }
+        logWindowEvent("detached=\(detached) size=\(formatSize(currentContentSize))")
     }
 
     public func toggleExpandedWindow(state: MacRayAppState) {
+        let previousSize = currentSize
         let targetExpanded = !state.isExpandedReadingMode
         state.isExpandedReadingMode = targetExpanded
         if targetExpanded {
@@ -306,12 +371,14 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             }
             showFloatingPanel(state: state, targetSize: expandedSize, forceCenter: true)
             isTransitioningPresentationMode = false
+            logWindowEvent("expandToggle expanded=true from=\(formatSize(previousSize)) to=\(formatSize(expandedSize))")
         } else {
             let compactSize = preExpandSize.width >= Self.minSize.width ? preExpandSize : Self.defaultTranslatorSize
             updatePopoverSize(compactSize, animated: true)
             if let panel = floatingPanel, panel.isVisible {
                 positionPanel(panel, size: compactSize, forceCenter: true, animated: true)
             }
+            logWindowEvent("expandToggle expanded=false from=\(formatSize(previousSize)) to=\(formatSize(compactSize))")
         }
     }
 
@@ -409,6 +476,8 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
 
     public func beginInteractiveResize() {
         isUserActivelyResizing = true
+        interactiveResizeStartSize = currentSize
+        interactiveResizeStartTime = Date()
     }
 
     /// Smooth, zero-jitter interactive window resize driven directly by global AppKit mouse coordinates
@@ -440,12 +509,21 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
 
     public func endInteractiveResize() {
         isUserActivelyResizing = false
-        recordUserBaselineSize(currentSize)
+        let finalSize = currentSize
+        recordUserBaselineSize(finalSize)
         if let panel = floatingPanel, panel.isVisible {
             panel.invalidateShadow()
         } else {
             popover.contentViewController?.view.window?.invalidateShadow()
         }
+        if let startSize = interactiveResizeStartSize {
+            let durationMs = interactiveResizeStartTime.map { max(0, Int(round(Date().timeIntervalSince($0) * 1000))) } ?? 0
+            if abs(startSize.width - finalSize.width) >= 2 || abs(startSize.height - finalSize.height) >= 2 {
+                logWindowEvent("manualResize mode=\(isFloatingPanelVisible ? "floatingPanel" : "popover") from=\(formatSize(startSize)) to=\(formatSize(finalSize)) durationMs=\(durationMs)")
+            }
+        }
+        interactiveResizeStartSize = nil
+        interactiveResizeStartTime = nil
     }
 
     public func recordUserBaselineSize(_ size: NSSize) {
@@ -454,8 +532,10 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     }
 
     public func resetToCompactSize(animated: Bool = true) {
+        let previousSize = currentSize
         userPreferredBaselineSize = Self.defaultTranslatorSize
         updatePopoverSize(Self.defaultTranslatorSize, animated: animated)
+        logWindowEvent("resetToCompact from=\(formatSize(previousSize)) to=\(formatSize(Self.defaultTranslatorSize)) animated=\(animated)")
     }
 
     /// Smoothly expands the translator window to fit long/multi-line texts and shrinks back
@@ -476,8 +556,10 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             visibleScreenSize: visibleSize
         )
         let target = NSSize(width: recommended.width, height: recommended.height)
-        if abs(currentSize.width - target.width) > 8 || abs(currentSize.height - target.height) > 10 {
+        let previousSize = currentSize
+        if abs(previousSize.width - target.width) > 8 || abs(previousSize.height - target.height) > 10 {
             updatePopoverSize(target, animated: true)
+            logWindowEvent("autoSize srcChars=\(sourceText.count) outChars=\(outputText.count) from=\(formatSize(previousSize)) to=\(formatSize(target))")
         }
     }
 

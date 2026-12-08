@@ -13,8 +13,11 @@ All notable changes to **MacRay** are documented in this file.
 - **Native 120Hz Zero-Jitter Resize & Dynamic Auto-Sizing (`FloatingOverlays.swift`, `MacRaySettings.swift`)**:
   - Implemented `NativeWindowResizeGrip` using global AppKit screen coordinates (`NSEvent.mouseLocation`) with `CATransaction.setDisableActions(true)` for butter-smooth corner and bottom-edge resizing (double-click resets to compact size).
   - Added `TranslatorWindowSizer` to expand smoothly for long/multi-line texts inside screen bounds and return to the compact baseline when cleared.
-- **Live Light / Dark / Auto Theme Switching (`MacRayAppState.swift`, `FloatingOverlays.swift`, `LiquidGlassDesignSystem.swift`, `SpellCheckingTextView.swift`)**:
-  - Replaced sticky `.preferredColorScheme(nil)` with live OS `AppleInterfaceStyle` tracking and concrete `.light` / `.dark` + `NSAppearance` propagation across `NSApp`, `NSPopover`, `NSPanel`, `NSTextView`, Settings, and Onboarding.
+- **Smooth 120Hz Light / Dark / Auto Theme Switching (`MacRayAppState.swift`, `FloatingOverlays.swift`, `LiquidGlassDesignSystem.swift`, `SpellCheckingTextView.swift`)**:
+  - Synchronized AppKit `NSAppearance` (`CATransaction` + subtle `0.18s` fade transition, zero geometry relayout or shadow invalidation) with SwiftUI `withAnimation(MacRayMotion.themeFade)` and permanently mounted `opacity`-crossfaded Dark/Light glass layers on a stable `.popover` material for jitter-free 120Hz switching across all windows, Settings, Onboarding, and `NSTextView`.
+- **Enhanced Zero-PII Diagnostics & Quick Logs Access (`ErrorLogService.swift`, `MacRayAppState.swift`, `FloatingOverlays.swift`, `SettingsSectionsViews.swift`)**:
+  - Added structured operational logging for `[Theme]`, `[Window/Resize]`, `[Translator]` (provider/model, character count, tone/refinement, fallback reason, duration in ms, status), and `[Core/Sync]` — strictly zero user text, clipboard, passwords, emails, or API keys.
+  - Added one-click **Logs Folder** (`~/Library/Logs/MacRay`), **Open Log**, and **Copy Diagnostics** controls in Settings.
 - **Mixed-Language Auto Detection & Multi-Line Apple Offline (`TranslationRouterService.swift`, `MenuBarPopoverView.swift`)**:
   - Replaced single-character script checks with proportional script-ratio detection (`detectEffectiveSourceLanguage`) so mixed EN+RU texts translate cleanly into Russian instead of passing through untranslated.
   - Preserved exact line breaks for long multi-line texts in Apple Offline via batched `TranslationSession.translations(from:)`.

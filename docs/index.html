@@ -497,30 +497,30 @@
        Hero + Interactive Liquid Glass Popover Showcase
        ===================================================================== */
     .hero {
-      padding: 80px 0 60px;
+      padding: 46px 0 38px;
     }
 
     .hero-top {
       text-align: center;
-      max-width: 840px;
-      margin: 0 auto 44px;
+      max-width: 780px;
+      margin: 0 auto 32px;
     }
 
     .eyebrow {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 14px;
+      padding: 5px 13px;
       border-radius: 999px;
       background: var(--glass-pill);
       border: 1px solid var(--border-hairline);
       box-shadow: inset 0 1px 0 var(--specular-top), var(--shadow-btn);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       color: var(--text-secondary);
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
 
     .status-dot {
@@ -532,39 +532,40 @@
     }
 
     .hero h1 {
-      font-size: clamp(2.3rem, 5.2vw, 4.2rem);
-      line-height: 1.06;
-      letter-spacing: -0.035em;
+      font-size: clamp(1.68rem, 3.2vw, 2.55rem);
+      line-height: 1.14;
+      letter-spacing: -0.028em;
       font-weight: 800;
       background: var(--headline-grad);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      margin-bottom: 18px;
+      max-width: 24ch;
+      margin: 0 auto 14px;
     }
 
     .hero-lead {
-      font-size: clamp(1.03rem, 1.75vw, 1.22rem);
-      line-height: 1.6;
+      font-size: clamp(0.95rem, 1.2vw, 1.05rem);
+      line-height: 1.58;
       color: var(--text-secondary);
       max-width: 64ch;
-      margin: 0 auto 28px;
+      margin: 0 auto 22px;
     }
 
     .hero-cta {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 12px;
-      margin-bottom: 20px;
+      gap: 10px;
+      margin-bottom: 16px;
     }
 
     .hero-meta {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 10px 20px;
-      font-size: 13.5px;
+      gap: 8px 18px;
+      font-size: 13px;
       color: var(--text-muted);
     }
 
@@ -1049,47 +1050,47 @@
        Sections, Glass Cards & Comparison / Subscription Layout
        ===================================================================== */
     section {
-      padding: 72px 0;
+      padding: 54px 0;
     }
 
     .section-head {
-      max-width: 740px;
-      margin-bottom: 34px;
+      max-width: 720px;
+      margin-bottom: 24px;
     }
 
     .section-tag {
       display: inline-block;
-      font-size: 12.5px;
+      font-size: 11.5px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.09em;
+      letter-spacing: 0.085em;
       color: var(--accent-solid);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .section-head h2 {
-      font-size: clamp(1.8rem, 3.5vw, 2.7rem);
-      letter-spacing: -0.03em;
+      font-size: clamp(1.32rem, 2.2vw, 1.82rem);
+      letter-spacing: -0.022em;
       font-weight: 800;
-      line-height: 1.13;
-      margin-bottom: 12px;
+      line-height: 1.2;
+      margin-bottom: 10px;
     }
 
     .section-head p {
       color: var(--text-secondary);
-      font-size: 16px;
-      line-height: 1.6;
+      font-size: 15px;
+      line-height: 1.58;
     }
 
     .glass-card {
       position: relative;
-      border-radius: 22px;
+      border-radius: 20px;
       background: var(--glass-card);
       backdrop-filter: blur(24px) saturate(180%);
       -webkit-backdrop-filter: blur(24px) saturate(180%);
       border: 1px solid var(--border-hairline);
       box-shadow: var(--shadow-card), inset 0 1px 0 var(--specular-top);
-      padding: 28px;
+      padding: 22px;
       overflow: hidden;
       transition: transform 0.25s var(--ease-apple), border-color 0.25s ease, box-shadow 0.25s ease;
     }
@@ -1162,25 +1163,26 @@
     .icon-teal { background: var(--teal-soft); color: var(--teal); }
 
     .glass-card h3 {
-      font-size: 19px;
+      font-size: 17px;
+      line-height: 1.3;
       font-weight: 700;
-      letter-spacing: -0.02em;
-      margin-bottom: 10px;
+      letter-spacing: -0.018em;
+      margin-bottom: 8px;
     }
 
     .glass-card p {
-      font-size: 14.8px;
+      font-size: 14.3px;
       color: var(--text-secondary);
-      line-height: 1.6;
+      line-height: 1.58;
     }
 
     .feature-list {
       list-style: none;
-      margin-top: 14px;
+      margin-top: 12px;
       display: flex;
       flex-direction: column;
-      gap: 9px;
-      font-size: 14px;
+      gap: 7px;
+      font-size: 13.7px;
       color: var(--text-secondary);
     }
 
@@ -1642,16 +1644,57 @@
 
     @media (max-width: 640px) {
       .hero {
-        padding: 36px 0 32px;
+        padding: 26px 0 24px;
+      }
+
+      .hero-top {
+        margin-bottom: 24px;
+      }
+
+      .eyebrow {
+        font-size: 11.8px;
+        padding: 4px 11px;
+        margin-bottom: 12px;
+      }
+
+      .hero h1 {
+        font-size: 1.52rem;
+        line-height: 1.18;
+      }
+
+      .hero-lead {
+        font-size: 0.94rem;
+        margin-bottom: 18px;
+      }
+
+      .hero-meta {
+        font-size: 12.2px;
+        gap: 6px 12px;
       }
 
       section {
-        padding: 44px 0;
+        padding: 34px 0;
+      }
+
+      .section-head {
+        margin-bottom: 18px;
+      }
+
+      .section-head h2 {
+        font-size: 1.28rem;
+      }
+
+      .section-head p {
+        font-size: 14px;
       }
 
       .glass-card {
-        padding: 20px;
-        border-radius: 18px;
+        padding: 17px;
+        border-radius: 16px;
+      }
+
+      .glass-card h3 {
+        font-size: 16px;
       }
 
       .hero-cta .btn {
@@ -2093,12 +2136,74 @@
         </div>
 
         <div id="changelogList" class="changelog-list" aria-live="polite">
-          <noscript>
-            <article class="glass-card release-card is-latest">
-              <h3>MacRay v2.3.1 (build 26)</h3>
-              <p>Полный список изменений доступен на <a href="https://github.com/KingKemal/MacRay/releases" style="color:var(--accent-solid);">GitHub Releases</a>.</p>
-            </article>
-          </noscript>
+          <!-- Static pre-rendered latest releases (mirrored & expanded by docs/changelog-data.js) -->
+          <article class="glass-card release-card is-latest">
+            <div class="release-head">
+              <div class="release-ver-group">
+                <span class="release-ver-pill">v2.3.1 (build 26)</span>
+                <span class="release-tag">Актуальный релиз</span>
+                <span class="release-date">2026-12-08</span>
+              </div>
+              <div class="release-tags">
+                <span class="release-tag">macOS</span>
+                <span class="release-tag">Liquid Glass</span>
+                <span class="release-tag">120 Гц</span>
+                <span class="release-tag">AI-перевод</span>
+              </div>
+            </div>
+            <h3>Симметричная сетка Liquid Glass, 120 Гц, живые темы и плавный ресайз</h3>
+            <ul class="feature-list">
+              <li>Чистая верхняя шапка окна с кнопками 30×30 (шаг 6 pt) и кнопкой закрытия ✕, зеркальный языковой ряд с ⇄ строго по центру и 4 симметричные нижние кнопки высотой 36 pt.</li>
+              <li>Нативный AppKit-ресайз за правый нижний угол и нижнюю кромку на 120 Гц без рывков + автоматическое расширение под длинные тексты с возвратом к компактному виду при очистке.</li>
+              <li>Мягкое 120 Гц переключение тем (Авто / Светлая / Тёмная) без рывков и перерисовки геометрии во всех окнах, поповерах, Настройках, Мастере настройки и поле ввода.</li>
+              <li>Расширенное приватное логирование диагностики ([Theme], [Window/Resize], [Translator], [Core/Sync] без текстов, буфера и ключей) и быстрый доступ к папке логов в Настройках.</li>
+              <li>Исправлено автоопределение смешанных языков (EN + RU больше не пропускаются без перевода при цели «Русский»), добавлен построчный перевод длинных текстов в Apple Offline.</li>
+              <li>Аудит и очистка репозитория: удалён неиспользуемый голосовой модуль и лишние разрешения Info.plist, полностью очищены личные контакты.</li>
+            </ul>
+          </article>
+
+          <article class="glass-card release-card">
+            <div class="release-head">
+              <div class="release-ver-group">
+                <span class="release-ver-pill muted">v2.3.0 (build 25)</span>
+                <span class="release-tag">Экосистема и ИИ</span>
+                <span class="release-date">2026-12-08</span>
+              </div>
+              <div class="release-tags">
+                <span class="release-tag">MacRayCore</span>
+                <span class="release-tag">AI-каскад</span>
+                <span class="release-tag">KMLD MUSIC LAB</span>
+              </div>
+            </div>
+            <h3>Каскад 3 бесплатных ИИ, тоны/доработки, MacRayCore и раздел разработчика</h3>
+            <ul class="feature-list">
+              <li>Адаптирован мульти-провайдерный каскад ИИ: Groq → Google Gemini → OpenRouter + резервные Mistral, OpenAI, DeepSeek, Local Ollama и Apple Offline с автопереходом и эскалацией пауз (60 → 120 → 300 с).</li>
+              <li>Добавлены полосы тонов (Живой / Обычный / Вежливый) и ИИ-доработок (Короче / Проще / Грамотнее) с живой проверкой API-ключей и безопасным откатом при сбое.</li>
+              <li>Подключено общее кроссплатформенное ядро MacRayCore: синхронизация словаря (LWW), истории, тонов, облачных ключей (iCloud Keychain) и единого статуса подписки MacRay Pro между macOS и iOS.</li>
+              <li>Добавлены экран разработчика KMLD MUSIC LAB, защита от HTTP 413/429 для Groq и кэширование ETag/304 для проверки обновлений GitHub Releases.</li>
+            </ul>
+          </article>
+
+          <article class="glass-card release-card">
+            <div class="release-head">
+              <div class="release-ver-group">
+                <span class="release-ver-pill muted">v2.2.1 (build 22)</span>
+                <span class="release-tag">Стабильность раскладки</span>
+                <span class="release-date">2026-11-28</span>
+              </div>
+              <div class="release-tags">
+                <span class="release-tag">Раскладка</span>
+                <span class="release-tag">CGEventTap</span>
+                <span class="release-tag">Light Mode</span>
+              </div>
+            </div>
+            <h3>Пунктуация коротких слов, защита CGEventTap и Light Mode Liquid Glass</h3>
+            <ul class="feature-list">
+              <li>Сохранение пунктуации в 2-буквенных словах EN → RU (ye, → ну,, lf, → да,, Ye → Ну) и поддержка КАПС-вариантов.</li>
+              <li>Усилена устойчивость CGEventTap при таймаутах macOS и сброс буфера ввода после Backspace на границе слов.</li>
+              <li>Улучшена контрастность светлой темы Liquid Glass в Мастере настройки и всех вкладках Настроек.</li>
+            </ul>
+          </article>
         </div>
 
         <div class="changelog-actions reveal" style="--delay: 80ms;">
@@ -2282,7 +2387,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite">Скопировано в буфер обмена</div>
 
-  <script src="changelog-data.js"></script>
+  <script src="changelog-data.js?v=2.3.1-26"></script>
   <script>
     (function () {
       var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

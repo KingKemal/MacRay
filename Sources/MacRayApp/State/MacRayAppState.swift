@@ -152,6 +152,8 @@ public final class MacRayAppState {
     private var cooldownRefreshTask: Task<Void, Never>?
     private var completedRefinementClearTask: Task<Void, Never>?
     private var finalizedHistoryGeneration: UInt64?
+    private var activeTranslationStartTime: Date?
+    private var activeTranslationModelUsed: String?
     private var lastCompletedSnapshot: (sourceLang: String, targetLang: String, sourceText: String, translatedText: String)?
     private var lastTranslatedSignature: (text: String, source: String, target: String, tone: String, mode: TranslationRoutingMode, single: MacRayAIProvider?)?
 
@@ -264,6 +266,11 @@ public final class MacRayAppState {
                 .info,
                 category: "App",
                 message: "Started MacRay [macOS Desktop / arm64] v\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild)); bundle=\(Bundle.main.bundleIdentifier ?? "com.kingkemal.macray"); accessibility=\(self.permissions.accessibilityGranted); eventTap=\(self.isEventTapRunning)"
+            )
+            await self.errorLogService.log(
+                .info,
+                category: "Theme",
+                message: "mode=\(loadedSettings.themeMode.rawValue) effective=\(self.isEffectiveDarkMode ? "dark" : "light") osDark=\(self.systemIsDarkMode) source=startup"
             )
 
             if !loadedSettings.hasCompletedOnboarding {
@@ -1003,8 +1010,26 @@ public final class MacRayAppState {
 
     public func refreshSystemThemeFromOS() {
         let osIsDark = Self.readSystemIsDarkMode()
-        systemIsDarkMode = osIsDark
-        StatusBarPopoverController.shared.applyThemeMode(settings.themeMode, systemIsDark: osIsDark)
+        let previousEffective = isEffectiveDarkMode
+        let start = Date()
+        if systemIsDarkMode != osIsDark {
+            withAnimation(MacRayMotion.themeFade) {
+                systemIsDarkMode = osIsDark
+            }
+        }
+        StatusBarPopoverController.shared.applyThemeMode(settings.themeMode, systemIsDark: osIsDark, animated: true)
+        let newEffective = isEffectiveDarkMode
+        if previousEffective != newEffective {
+            let durationMs = Int(round(Date().timeIntervalSince(start) * 1000))
+            let modeRaw = settings.themeMode.rawValue
+            Task {
+                await self.errorLogService.log(
+                    .info,
+                    category: "Theme",
+                    message: "mode=\(modeRaw) effective=\(newEffective ? "dark" : "light") osDark=\(osIsDark) source=os durationMs=\(durationMs)"
+                )
+            }
+        }
     }
 
     public func shutdown() async {
@@ -1105,12 +1130,29 @@ public final class MacRayAppState {
     }
 
     public func setThemeMode(_ mode: MacRayThemeMode) {
-        HapticFeedback.light()
-        settings.themeMode = mode
+        let previousMode = settings.themeMode
         let osIsDark = Self.readSystemIsDarkMode()
-        systemIsDarkMode = osIsDark
-        StatusBarPopoverController.shared.applyThemeMode(mode, systemIsDark: osIsDark)
+        let start = Date()
+        HapticFeedback.light()
+        StatusBarPopoverController.shared.applyThemeMode(mode, systemIsDark: osIsDark, animated: true)
+        withAnimation(MacRayMotion.themeFade) {
+            if settings.themeMode != mode {
+                settings.themeMode = mode
+            }
+            if systemIsDarkMode != osIsDark {
+                systemIsDarkMode = osIsDark
+            }
+        }
         persistSettings()
+        let effectiveDark = mode.resolvesToDark(systemIsDark: osIsDark)
+        let durationMs = Int(round(Date().timeIntervalSince(start) * 1000))
+        Task {
+            await self.errorLogService.log(
+                .info,
+                category: "Theme",
+                message: "mode=\(previousMode.rawValue)->\(mode.rawValue) effective=\(effectiveDark ? "dark" : "light") osDark=\(osIsDark) source=user durationMs=\(durationMs)"
+            )
+        }
     }
 
     public func cycleThemeMode() {
@@ -1259,6 +1301,8 @@ public final class MacRayAppState {
         let previousOutput = translatorOutputText
         let previousSource = translatorEngineSource
 
+        activeTranslationStartTime = Date()
+        activeTranslationModelUsed = nil
         loadingRefinement = refinement
         activeRefinementID = refinement.rawValue
         completedRefinement = nil
@@ -1306,6 +1350,7 @@ public final class MacRayAppState {
                 self.selectedRefinement = refinement
                 self.completedRefinement = refinement
                 self.refinementErrorMessage = nil
+                let usedModel = outcome.usedProvider.map { self.settings.modelName(for: $0) }
                 await self.handlePopoverTranslationSuccess(
                     sourceText: cleanSource.isEmpty ? baseText : cleanSource,
                     translatedText: refinedText,
@@ -1313,6 +1358,8 @@ public final class MacRayAppState {
                     source: outcome.engineSource,
                     fallbackShortHint: outcome.didFallbackBetweenAIProviders ? outcome.fallbackShortHint : nil,
                     fallbackDetail: outcome.didFallbackBetweenAIProviders ? outcome.fallbackDetail : nil,
+                    modelUsed: usedModel,
+                    refinementTag: refinement.rawValue,
                     generation: requestGeneration
                 )
                 self.completedRefinementClearTask = Task { @MainActor [weak self] in
@@ -1342,7 +1389,12 @@ public final class MacRayAppState {
                 if let detail = outcome.fallbackDetail, !detail.isEmpty {
                     let dedupKey = "refine:\(refinement.rawValue):\(outcome.fallbackShortHint ?? "fail")"
                     if await self.translationRouter.shouldEmitFallbackLog(dedupKey: dedupKey) {
-                        await self.errorLogService.log(.warn, category: "Translator", message: "Refinement '\(refinement.rawValue)' rolled back: \(detail)")
+                        let durationMs = self.elapsedTranslationMilliseconds()
+                        await self.errorLogService.log(
+                            .warn,
+                            category: "Translator",
+                            message: "refinement=\(refinement.rawValue) pair=\(resolvedSource)->\(targetCode) chars=\(baseText.count) status=rollback durationMs=\(durationMs) reason=\(detail)"
+                        )
                     }
                 }
             }
@@ -1636,6 +1688,8 @@ public final class MacRayAppState {
             translatorOutputText = ""
         }
         isTranslatingInPopover = true
+        activeTranslationStartTime = Date()
+        activeTranslationModelUsed = nil
         translatorStatusNote = nil
         translatorFallbackShortHint = nil
         translatorFallbackDetail = nil
@@ -1715,6 +1769,7 @@ public final class MacRayAppState {
                                         source: streamSpec.engineBadge,
                                         fallbackShortHint: skippedHint,
                                         fallbackDetail: skippedHint,
+                                        modelUsed: streamSpec.model,
                                         generation: requestGeneration
                                     )
                                     return
@@ -1801,6 +1856,7 @@ public final class MacRayAppState {
                             await self.errorLogService.log(.info, category: "Translator", message: "Cascade failover \(skipped.provider.shortPillName) -> \(used.shortPillName) (\(skipped.reason))")
                         }
                     }
+                    let usedModel = cascadeOutcome.usedProvider.map { self.settings.modelName(for: $0) }
                     await self.handlePopoverTranslationSuccess(
                         sourceText: trimmed,
                         translatedText: translated,
@@ -1808,6 +1864,7 @@ public final class MacRayAppState {
                         source: cascadeOutcome.engineSource,
                         fallbackShortHint: backupHint,
                         fallbackDetail: backupDetail,
+                        modelUsed: usedModel,
                         generation: requestGeneration
                     )
                 } else {
@@ -1820,10 +1877,11 @@ public final class MacRayAppState {
                     if !finalReason.isEmpty {
                         let dedupKey = "\(finalHint ?? "ai-fallback"):\(resolvedSource)->\(target)"
                         if await self.translationRouter.shouldEmitFallbackLog(dedupKey: dedupKey) {
+                            let durationMs = self.elapsedTranslationMilliseconds()
                             await self.errorLogService.log(
                                 .warn,
                                 category: "Translator",
-                                message: "AI cascade fallback to Apple Offline (\(resolvedSource)->\(target)): \(finalReason)"
+                                message: "provider=AppleOffline pair=\(resolvedSource)->\(target) chars=\(trimmed.count) status=fallback durationMs=\(durationMs) reason=\(finalReason)"
                             )
                         }
                     }
@@ -1849,6 +1907,27 @@ public final class MacRayAppState {
         }
     }
 
+    private func elapsedTranslationMilliseconds() -> Int {
+        guard let start = activeTranslationStartTime else { return 0 }
+        return max(0, Int(round(Date().timeIntervalSince(start) * 1000)))
+    }
+
+    private func diagnosticModelName(for source: TranslationEngineSource, overrideModel: String? = nil) -> String {
+        if let overrideModel, !overrideModel.isEmpty {
+            return overrideModel
+        }
+        switch source {
+        case .appleOffline:
+            return "apple-translation"
+        case .geminiAI:
+            return settings.modelName(for: .gemini)
+        case .aiProvider(let provider):
+            return settings.modelName(for: provider)
+        case .openAICompatible:
+            return settings.openAIModel.isEmpty ? "openai-compatible" : settings.openAIModel
+        }
+    }
+
     public func handlePopoverTranslationSuccess(
         sourceText: String,
         translatedText: String,
@@ -1856,9 +1935,12 @@ public final class MacRayAppState {
         source: TranslationEngineSource = .appleOffline,
         fallbackShortHint: String? = nil,
         fallbackDetail: String? = nil,
+        modelUsed: String? = nil,
+        refinementTag: String? = nil,
         generation: UInt64? = nil
     ) async {
         if let generation, generation != translationGeneration { return }
+        let durationMs = elapsedTranslationMilliseconds()
         let src = resolvedSource ?? translatorDetectedSourceCode ?? settings.translationSourceLanguage
         translatorOutputText = translatedText
         translatorEngineSource = source
@@ -1874,6 +1956,18 @@ public final class MacRayAppState {
         let targetCode = settings.translationTargetLanguage
         let cleanSrc = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanDst = translatedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedModel = diagnosticModelName(for: source, overrideModel: modelUsed)
+        activeTranslationModelUsed = resolvedModel
+        let activeFallbackReason = fallbackShortHint ?? translatorFallbackShortHint
+        let statusTag = (activeFallbackReason != nil) ? "fallback" : "ok"
+        let toneTag = settings.selectedTranslationStyle.rawValue
+        let refinePart = refinementTag.map { " refinement=\($0)" } ?? ""
+        let fallbackPart = activeFallbackReason.map { " fallback=\($0)" } ?? ""
+        await errorLogService.log(
+            .info,
+            category: "Translator",
+            message: "provider=\(source.badgeTitle) model=\(resolvedModel) pair=\(src)->\(targetCode) chars=\(cleanSrc.count) outChars=\(cleanDst.count) tone=\(toneTag)\(refinePart) status=\(statusTag)\(fallbackPart) durationMs=\(durationMs)"
+        )
         let isMeaningfulTranslation = !cleanSrc.isEmpty
             && !cleanDst.isEmpty
             && cleanSrc.caseInsensitiveCompare(cleanDst) != .orderedSame
@@ -1973,10 +2067,11 @@ public final class MacRayAppState {
             )
         } else {
             let statusMsg = fallback.statusMessage ?? errorMessage
+            let durationMs = elapsedTranslationMilliseconds()
             await errorLogService.log(
                 .warn,
                 category: "Translator",
-                message: "Translation failed for \(settings.translationSourceLanguage)->\(settings.translationTargetLanguage): \(statusMsg)"
+                message: "provider=AppleOffline pair=\(settings.translationSourceLanguage)->\(settings.translationTargetLanguage) chars=\(sourceText.count) status=error durationMs=\(durationMs) reason=\(statusMsg)"
             )
             translatorStatusNote = localizedTranslationStatus(statusMsg)
         }
@@ -1991,11 +2086,27 @@ public final class MacRayAppState {
         }
     }
 
+    public func openErrorLogFolder() {
+        Task {
+            let fileURL = await errorLogService.ensureLogFileExists()
+            NSWorkspace.shared.activateFileViewerSelecting([fileURL])
+        }
+    }
+
     public func copyErrorReportToClipboard() {
         Task {
             let activeCascade = configuredCascadeProviders.map { "\($0.shortPillName)(\(settings.modelName(for: $0)))" }.joined(separator: " -> ")
             let cascadeText = activeCascade.isEmpty ? "Apple Offline only" : "\(activeCascade) -> Apple Offline"
             let providerSummary = "\(settings.translationRoutingMode.rawValue) [cascade: \(cascadeText); autoFallback: \(settings.autoFallbackOnLimit)]"
+            let themeSummary = "mode=\(settings.themeMode.rawValue) effective=\(isEffectiveDarkMode ? "dark" : "light") osDark=\(systemIsDarkMode)"
+            let currentWinSize = StatusBarPopoverController.shared.currentSize
+            let presentation = isFloatingPanelDetached ? "floatingPanel" : "popover"
+            let windowSummary = "presentation=\(presentation) size=\(Int(round(currentWinSize.width)))x\(Int(round(currentWinSize.height))) pinned=\(isTranslatorPinned) expanded=\(isExpandedReadingMode)"
+            let entitlementTag: String = {
+                guard let ent = ecosystemEntitlement else { return "none" }
+                return ent.isCurrentlyValid ? "proActive" : "free"
+            }()
+            let syncSummary = "mode=\(cloudSyncMode) iCloudEnabled=\(iCloudSyncEnabled) appleSignedIn=\(appleAuth.isSignedIn) dict=\(customDictionaryWords.count) history=\(translationHistory.count) entitlement=\(entitlementTag)"
             let report = await errorLogService.buildDiagnosticReport(
                 appVersion: AppUpdateConfig.currentVersion,
                 buildNumber: AppUpdateConfig.currentBuild,
@@ -2003,16 +2114,20 @@ public final class MacRayAppState {
                 accessibilityGranted: permissions.accessibilityGranted,
                 eventTapRunning: isEventTapRunning,
                 hasGeminiKeyConfigured: hasGeminiAPIKey,
+                maxLogLines: 80,
                 bundleIdentifier: Bundle.main.bundleIdentifier ?? "com.kingkemal.macray",
-                aiProviderSummary: providerSummary
+                aiProviderSummary: providerSummary,
+                themeSummary: themeSummary,
+                windowSummary: windowSummary,
+                syncSummary: syncSummary
             )
             await clipboardService.copyPlainText(report)
             if localizer.languageCode == "ru" {
-                showToast("Отчёт об ошибке скопирован в буфер ✓")
+                showToast("Диагностический отчёт скопирован в буфер ✓")
             } else if localizer.languageCode == "th" {
-                showToast("คัดลอกรายงานข้อผิดพลาดแล้ว ✓")
+                showToast("คัดลอกรายงานการวินิจฉัยแล้ว ✓")
             } else {
-                showToast("Error report copied to clipboard ✓")
+                showToast("Diagnostic report copied to clipboard ✓")
             }
         }
     }
@@ -2068,31 +2183,48 @@ public final class MacRayAppState {
     }
 
     public func bootstrapEcosystemSync() async {
+        let start = Date()
         appleAuth.restoreCachedSession()
         await appleAuth.refreshCredentialState()
 
         // Sync free/core 3-provider keys (Groq, Gemini, OpenRouter) seamlessly from iCloud Keychain if present
+        var restoredKeyCount = 0
         for provider in MacRayAIProvider.freeProviders {
             guard let ref = mappedCoreCredentialRef(for: provider), ref.supportsCloudSync else { continue }
             if KeychainStore.loadProviderKey(for: provider, legacyOpenAIPreset: settings.openAIPreset) == nil,
                let synced = SynchronizableKeychainStore.shared.loadAPIKey(for: ref),
                !synced.isEmpty {
-                _ = KeychainStore.saveProviderKey(synced, for: provider)
+                if KeychainStore.saveProviderKey(synced, for: provider) {
+                    restoredKeyCount += 1
+                }
             }
         }
         refreshConfiguredProviderKeyFlags()
 
         cloudSyncMode = await CloudSyncEngine.shared.start()
-        await syncEcosystemSnapshot()
+        await syncEcosystemSnapshot(trigger: "bootstrap")
+        let durationMs = max(0, Int(round(Date().timeIntervalSince(start) * 1000)))
+        await errorLogService.log(
+            .info,
+            category: "Core/Sync",
+            message: "bootstrap complete mode=\(cloudSyncMode) appleSignedIn=\(appleAuth.isSignedIn) restoredKeys=\(restoredKeyCount) durationMs=\(durationMs)"
+        )
     }
 
     public func syncEcosystemNow() {
         Task { @MainActor [weak self] in
             guard let self else { return }
+            let start = Date()
             self.isSyncingCloud = true
             defer { self.isSyncingCloud = false }
             await CloudSyncEngine.shared.fetchNow()
-            await self.syncEcosystemSnapshot()
+            await self.syncEcosystemSnapshot(trigger: "manual")
+            let durationMs = max(0, Int(round(Date().timeIntervalSince(start) * 1000)))
+            await self.errorLogService.log(
+                .info,
+                category: "Core/Sync",
+                message: "manualSync complete mode=\(self.cloudSyncMode) durationMs=\(durationMs)"
+            )
             self.showToast(self.localizer.languageCode == "ru" ? "Синхронизация завершена ✓" : "Ecosystem sync complete ✓")
         }
     }
@@ -2102,9 +2234,11 @@ public final class MacRayAppState {
             guard let self else { return }
             _ = await self.appleAuth.signIn()
             if let err = self.appleAuth.lastErrorMessage {
+                await self.errorLogService.log(.warn, category: "Core/Sync", message: "appleAuth signIn failed: \(err)")
                 self.showToast(err)
             } else if self.appleAuth.isSignedIn {
-                await self.syncEcosystemSnapshot()
+                await self.errorLogService.log(.info, category: "Core/Sync", message: "appleAuth signedIn=true")
+                await self.syncEcosystemSnapshot(trigger: "appleSignIn")
             }
         }
     }
@@ -2112,9 +2246,13 @@ public final class MacRayAppState {
     public func signOutFromApple() {
         appleAuth.signOut()
         ecosystemEntitlement = nil
+        Task {
+            await self.errorLogService.log(.info, category: "Core/Sync", message: "appleAuth signedOut=true")
+        }
     }
 
-    private func syncEcosystemSnapshot() async {
+    private func syncEcosystemSnapshot(trigger: String = "snapshot") async {
+        let start = Date()
         let existingLocalWords = await dictionaryStore.allCustomWords()
         let existingLocalEntries = existingLocalWords.map {
             DictionaryEntry(
@@ -2161,6 +2299,17 @@ public final class MacRayAppState {
             : updatedSnap.activeTonePresets
         ecosystemEntitlement = await EntitlementSyncBridge.shared.currentSyncedEntitlement()
         lastEcosystemSyncDate = Date()
+
+        let durationMs = max(0, Int(round(Date().timeIntervalSince(start) * 1000)))
+        let proStatus: String = {
+            guard let ent = ecosystemEntitlement else { return "none" }
+            return ent.isCurrentlyValid ? "proActive" : "free"
+        }()
+        await errorLogService.log(
+            .info,
+            category: "Core/Sync",
+            message: "snapshot trigger=\(trigger) mode=\(cloudSyncMode) dict=\(customDictionaryWords.count) history=\(translationHistory.count) tones=\(availableTonePresets.count) entitlement=\(proStatus) durationMs=\(durationMs)"
+        )
     }
 
     // MARK: - Backup Export / Import (Local JSON)

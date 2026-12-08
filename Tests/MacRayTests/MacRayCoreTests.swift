@@ -1403,6 +1403,46 @@ struct UpdateDonationLocalizationTests {
         }
     }
 
+    @Test("ErrorLogService redacts emails/keys and includes Theme, Window, and Core/Sync summaries in diagnostic reports")
+    func enhancedDiagnosticsReportAndRedaction() async {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macray-diag-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fileURL = dir.appendingPathComponent("macray.log")
+        let logger = ErrorLogService(fileURL: fileURL)
+
+        await logger.log(.info, category: "Theme", message: "mode=auto->dark effective=dark osDark=false source=user durationMs=2")
+        await logger.log(.info, category: "Window/Resize", message: "manualResize mode=popover from=760x410 to=880x500 durationMs=340")
+        await logger.log(.info, category: "Translator", message: "provider=Groq model=openai/gpt-oss-120b pair=ru->th chars=42 outChars=48 status=ok durationMs=310")
+        await logger.log(.warn, category: "Core/Sync", message: "contact user@example.com key=gsk_1234567890abcdef123456")
+
+        let logDir = await logger.logDirectoryURL()
+        #expect(logDir.standardizedFileURL.path == dir.standardizedFileURL.path)
+
+        let report = await logger.buildDiagnosticReport(
+            appVersion: "2.3.1",
+            buildNumber: "26",
+            macOSVersion: "macOS 26.0",
+            accessibilityGranted: true,
+            eventTapRunning: true,
+            hasGeminiKeyConfigured: false,
+            aiProviderSummary: "auto [cascade: Groq -> Apple Offline]",
+            themeSummary: "mode=dark effective=dark osDark=false",
+            windowSummary: "presentation=popover size=880x500 pinned=false expanded=false",
+            syncSummary: "mode=localOnly iCloudEnabled=true appleSignedIn=false dict=3 history=5 entitlement=none"
+        )
+        #expect(report.contains("Theme: mode=dark effective=dark osDark=false"))
+        #expect(report.contains("Window: presentation=popover size=880x500 pinned=false expanded=false"))
+        #expect(report.contains("Core / Sync: mode=localOnly"))
+        #expect(report.contains("[Theme]"))
+        #expect(report.contains("[Window/Resize]"))
+        #expect(report.contains("[Translator]"))
+        #expect(report.contains("[Core/Sync]"))
+        #expect(!report.contains("user@example.com"))
+        #expect(report.contains("[REDACTED_EMAIL]"))
+        #expect(!report.contains("gsk_1234567890abcdef123456"))
+        #expect(report.contains("[REDACTED_API_KEY]"))
+    }
+
     @Test("Every v1.3 localization key has non-empty EN, RU, and TH translations")
     func localizationAudit() {
         #expect(!LocalizedStringCatalog.allKeys.isEmpty)
