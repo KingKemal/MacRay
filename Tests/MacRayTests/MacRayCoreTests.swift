@@ -477,11 +477,12 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v2.2.1, 2.2.2, 2.10, and v2.2.0 accurately")
+    @Test("SemanticVersion compares v2.2.1, v2.3.0, 2.10, and v2.2.0 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "2.2.1")
-        #expect(AppUpdateConfig.currentBuild == "24")
+        #expect(AppUpdateConfig.currentVersion == "2.3.0")
+        #expect(AppUpdateConfig.currentBuild == "25")
         #expect(SemanticVersion("2.2.0") < SemanticVersion("2.2.1"))
+        #expect(SemanticVersion("2.2.1") < SemanticVersion("2.3.0"))
         #expect(SemanticVersion("2.2.1") < SemanticVersion("2.2.2"))
         #expect(SemanticVersion("2.2.1") < SemanticVersion("2.10"))
         #expect(SemanticVersion("v2.2") == SemanticVersion("2.2.0"))
