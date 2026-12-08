@@ -953,11 +953,19 @@ struct UpdateDonationLocalizationTests {
         #expect(TranslationRouterService.detectEffectiveSourceLanguage(for: pureRussian, targetCode: "ru") == "ru")
     }
 
-    @Test("MacRayThemeMode cycles cleanly and persists with backward-compatible decoding")
+    @Test("MacRayThemeMode cycles cleanly, resolves Light/Dark/Auto accurately, and persists")
     func themeModeSettingsPersistence() throws {
         #expect(MacRayThemeMode.system.nextMode == .light)
         #expect(MacRayThemeMode.light.nextMode == .dark)
         #expect(MacRayThemeMode.dark.nextMode == .system)
+
+        // Live resolution: Auto follows OS dark/light dynamically; Light & Dark stay explicit
+        #expect(MacRayThemeMode.system.resolvesToDark(systemIsDark: true) == true)
+        #expect(MacRayThemeMode.system.resolvesToDark(systemIsDark: false) == false)
+        #expect(MacRayThemeMode.light.resolvesToDark(systemIsDark: true) == false)
+        #expect(MacRayThemeMode.light.resolvesToDark(systemIsDark: false) == false)
+        #expect(MacRayThemeMode.dark.resolvesToDark(systemIsDark: true) == true)
+        #expect(MacRayThemeMode.dark.resolvesToDark(systemIsDark: false) == true)
 
         var settings = MacRaySettings()
         #expect(settings.themeMode == .system)
@@ -971,9 +979,20 @@ struct UpdateDonationLocalizationTests {
         #expect(legacyDecoded.themeMode == .system)
     }
 
-    @Test("TranslatorWindowSizer stays compact for short text, auto-grows for long text, and clamps to screen")
+    @Test("TranslatorWindowSizer supports top-bar stepping, auto-grow for long text, compact return when empty, and screen clamping")
     func dynamicWindowSizer() {
         let screen = CGSize(width: 1512, height: 945)
+
+        // Top-bar size stepping down/up safely clamped to [minSize, screenMax]
+        let smaller = TranslatorWindowSizer.steppedSize(from: TranslatorWindowSizer.compactSize, stepDelta: -1, visibleScreenSize: screen)
+        #expect(smaller.height < TranslatorWindowSizer.compactSize.height)
+        #expect(smaller.width >= TranslatorWindowSizer.minSize.width)
+        #expect(smaller.height >= TranslatorWindowSizer.minSize.height)
+
+        let larger = TranslatorWindowSizer.steppedSize(from: TranslatorWindowSizer.compactSize, stepDelta: 1, visibleScreenSize: screen)
+        #expect(larger.height > TranslatorWindowSizer.compactSize.height)
+        #expect(larger.width > TranslatorWindowSizer.compactSize.width)
+
         let shortSize = TranslatorWindowSizer.recommendedSize(
             sourceText: "Привет мир",
             outputText: "Hello world",
@@ -985,6 +1004,7 @@ struct UpdateDonationLocalizationTests {
         let grownSize = TranslatorWindowSizer.recommendedSize(
             sourceText: longMultiLine,
             outputText: "",
+            baselineSize: smaller,
             visibleScreenSize: screen
         )
         #expect(grownSize.height > TranslatorWindowSizer.compactSize.height)
@@ -992,14 +1012,23 @@ struct UpdateDonationLocalizationTests {
         #expect(grownSize.width <= TranslatorWindowSizer.maxAutoGrowSize.width)
         #expect(grownSize.height <= TranslatorWindowSizer.maxAutoGrowSize.height)
 
+        // When text is cleared, returns cleanly to the user's compact baseline
+        let restoredAfterClear = TranslatorWindowSizer.recommendedSize(
+            sourceText: "",
+            outputText: "",
+            baselineSize: smaller,
+            visibleScreenSize: screen
+        )
+        #expect(restoredAfterClear == smaller)
+
         let tinyScreen = CGSize(width: 800, height: 500)
         let clampedSize = TranslatorWindowSizer.recommendedSize(
             sourceText: longMultiLine,
             outputText: longMultiLine,
             visibleScreenSize: tinyScreen
         )
-        #expect(clampedSize.width <= tinyScreen.width - 48)
-        #expect(clampedSize.height <= tinyScreen.height - 96)
+        #expect(clampedSize.width <= tinyScreen.width - 44)
+        #expect(clampedSize.height <= tinyScreen.height - 92)
     }
 
     @Test("ErrorLogService writes diagnostics locally, redacts secrets, and formats diagnostic report")

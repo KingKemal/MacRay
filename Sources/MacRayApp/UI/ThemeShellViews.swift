@@ -51,8 +51,35 @@ public struct InWindowSettingsView: View {
                 }
             }
 
-            // Single clean circular frosted glass `×` close button on top right (no duplicate left `←` button)
+            // Top-left compact window size steppers (− / +) & top-right circular frosted glass `×` close button
             HStack {
+                LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 2) {
+                    HStack(spacing: 1) {
+                        Button {
+                            state.stepWindowSize(by: -1)
+                        } label: {
+                            Image(systemName: "minus")
+                                .font(.system(size: 11, weight: .bold))
+                        }
+                        .buttonStyle(GlassClusterIconButtonStyle())
+                        .help(state.localizer.languageCode == "ru" ? "Уменьшить окно (⌘-)" : "Smaller window (⌘-)")
+
+                        Button {
+                            state.stepWindowSize(by: 1)
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 11, weight: .bold))
+                        }
+                        .buttonStyle(GlassClusterIconButtonStyle())
+                        .help(state.localizer.languageCode == "ru" ? "Увеличить окно (⌘+)" : "Larger window (⌘+)")
+                    }
+                }
+                .contextMenu {
+                    Button(state.localizer.languageCode == "ru" ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
+                        state.resetWindowSizeToCompact()
+                    }
+                }
+
                 Spacer()
                 Button {
                     HapticFeedback.light()

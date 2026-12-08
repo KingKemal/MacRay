@@ -96,8 +96,11 @@ private struct SendableTranslationSessionBox: @unchecked Sendable {
 /// scale-from-anchor transitions, animated language pills, circular swap control, source engine badge,
 /// toggleable history popover, and symmetrical bottom action bars.
 public struct MenuBarPopoverView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
+
+    private var colorScheme: ColorScheme {
+        state.resolvedSwiftUIColorScheme
+    }
 
     @State private var copiedFeedback: Bool = false
     @State private var debounceTask: Task<Void, Never>?
@@ -105,6 +108,8 @@ public struct MenuBarPopoverView: View {
     @State private var isHistoryPopoverPresented: Bool = false
     @State private var savedTranslatorSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
     @State private var dragStartSize: NSSize?
+    @State private var topDragStartSize: NSSize?
+    @State private var isTopEdgeResizeHovered: Bool = false
 
     @Namespace private var sourceTabNamespace
     @Namespace private var targetTabNamespace
@@ -146,6 +151,9 @@ public struct MenuBarPopoverView: View {
                     .allowsHitTesting(false)
             }
         }
+        .overlay(alignment: .top) {
+            topEdgeResizeHandle
+        }
         .overlay(alignment: .bottomTrailing) {
             popoverResizeHandle
         }
@@ -165,7 +173,8 @@ public struct MenuBarPopoverView: View {
         .scaleEffect(state.isPopoverContentExpanded ? 1.0 : 0.94, anchor: .top)
         .opacity(state.isPopoverContentExpanded ? 1.0 : 0.0)
         .animation(MacRayMotion.panelSpring, value: state.isPopoverContentExpanded)
-        .preferredColorScheme(state.preferredSwiftUIColorScheme)
+        .environment(\.colorScheme, state.resolvedSwiftUIColorScheme)
+        .preferredColorScheme(state.resolvedSwiftUIColorScheme)
         .environment(\.layoutDirection, state.localizer.isRightToLeft ? .rightToLeft : .leftToRight)
         .animation(MacRayMotion.textFade, value: state.toastMessage)
         .onExitCommand {
@@ -262,10 +271,16 @@ public struct MenuBarPopoverView: View {
         let current = controller.currentSize
         if showingSettings {
             savedTranslatorSize = current
-            let target = NSSize(width: max(current.width, 680), height: max(current.height, 520))
+            let target = NSSize(width: max(current.width, 720), height: max(current.height, 520))
             controller.updatePopoverSize(target, animated: true)
         } else {
             controller.updatePopoverSize(savedTranslatorSize, animated: true)
+            controller.adjustAutoSizeIfNeeded(
+                sourceText: state.translatorSourceText,
+                outputText: state.translatorOutputText,
+                isSettingsOrOnboarding: false,
+                isExpandedReadingMode: state.isExpandedReadingMode
+            )
         }
     }
 
@@ -279,6 +294,60 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    /// Subtle top-edge vertical drag bar allowing the user to shrink or enlarge window height right from the top.
+    private var topEdgeResizeHandle: some View {
+        ZStack {
+            Color.clear
+            Capsule()
+                .fill(
+                    AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme)
+                        .opacity(isTopEdgeResizeHovered || topDragStartSize != nil ? 0.55 : 0.0)
+                )
+                .frame(width: 44, height: 3)
+                .animation(MacRayMotion.hoverEase, value: isTopEdgeResizeHovered)
+        }
+        .frame(width: 140, height: 7)
+        .contentShape(Rectangle())
+        .onHover { hovering in
+            isTopEdgeResizeHovered = hovering
+            if hovering {
+                NSCursor.resizeUpDown.push()
+            } else {
+                NSCursor.pop()
+            }
+        }
+        .onTapGesture(count: 2) {
+            state.resetWindowSizeToCompact()
+            savedTranslatorSize = StatusBarPopoverController.defaultTranslatorSize
+        }
+        .gesture(
+            DragGesture(minimumDistance: 1)
+                .onChanged { value in
+                    let base = topDragStartSize ?? StatusBarPopoverController.shared.currentSize
+                    if topDragStartSize == nil {
+                        topDragStartSize = base
+                    }
+                    let proposed = NSSize(
+                        width: base.width,
+                        height: base.height + value.translation.height
+                    )
+                    StatusBarPopoverController.shared.updatePopoverSize(proposed, animated: false)
+                    if !state.isShowingSettingsInWindow && !state.showOnboarding {
+                        savedTranslatorSize = StatusBarPopoverController.shared.currentSize
+                    }
+                }
+                .onEnded { _ in
+                    StatusBarPopoverController.shared.recordUserBaselineSize(StatusBarPopoverController.shared.currentSize)
+                    topDragStartSize = nil
+                }
+        )
+        .help(
+            state.localizer.languageCode == "ru"
+                ? "Потяните вверх/вниз для изменения высоты · двойной клик — компактный размер"
+                : "Drag up/down to resize height · double-click to reset compact size"
+        )
+    }
+
     /// Subtle interactive resize grip in the bottom-right corner dynamically resizing the native `NSPopover`.
     /// Double-click resets the window smoothly back to compact auto-sizing mode.
     private var popoverResizeHandle: some View {
@@ -289,8 +358,7 @@ public struct MenuBarPopoverView: View {
             .frame(width: 16, height: 16)
             .contentShape(Rectangle())
             .onTapGesture(count: 2) {
-                HapticFeedback.light()
-                StatusBarPopoverController.shared.resetToCompactSize(animated: true)
+                state.resetWindowSizeToCompact()
                 savedTranslatorSize = StatusBarPopoverController.defaultTranslatorSize
             }
             .gesture(
@@ -299,7 +367,6 @@ public struct MenuBarPopoverView: View {
                         let base = dragStartSize ?? StatusBarPopoverController.shared.currentSize
                         if dragStartSize == nil {
                             dragStartSize = base
-                            StatusBarPopoverController.shared.markUserManualResize()
                         }
                         let proposed = NSSize(
                             width: base.width + value.translation.width,
@@ -311,6 +378,7 @@ public struct MenuBarPopoverView: View {
                         }
                     }
                     .onEnded { _ in
+                        StatusBarPopoverController.shared.recordUserBaselineSize(StatusBarPopoverController.shared.currentSize)
                         dragStartSize = nil
                     }
             )
@@ -410,9 +478,9 @@ public struct MenuBarPopoverView: View {
             }
             .layoutPriority(1)
 
-            // Sleek Apple Liquid Glass utility capsule (`History | Theme | Expand | Pin | ⚙`)
+            // Sleek Apple Liquid Glass utility capsule (`History | - / + | Theme | Expand | Pin | ⚙`)
             LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                HStack(alignment: .center, spacing: 2) {
+                HStack(alignment: .center, spacing: 1) {
                     if state.settings.translationHistoryEnabled {
                         Button {
                             HapticFeedback.light()
@@ -428,6 +496,38 @@ public struct MenuBarPopoverView: View {
 
                         clusterSeparator
                     }
+
+                    Button {
+                        state.stepWindowSize(by: -1)
+                    } label: {
+                        Image(systemName: "minus")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                    .buttonStyle(GlassClusterIconButtonStyle())
+                    .keyboardShortcut("-", modifiers: .command)
+                    .help(state.localizer.languageCode == "ru" ? "Уменьшить окно (⌘-)" : "Smaller window (⌘-)")
+                    .contextMenu {
+                        Button(state.localizer.languageCode == "ru" ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
+                            state.resetWindowSizeToCompact()
+                        }
+                    }
+
+                    Button {
+                        state.stepWindowSize(by: 1)
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                    .buttonStyle(GlassClusterIconButtonStyle())
+                    .keyboardShortcut("=", modifiers: .command)
+                    .help(state.localizer.languageCode == "ru" ? "Увеличить окно (⌘+)" : "Larger window (⌘+)")
+                    .contextMenu {
+                        Button(state.localizer.languageCode == "ru" ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
+                            state.resetWindowSizeToCompact()
+                        }
+                    }
+
+                    clusterSeparator
 
                     Button {
                         withAnimation(MacRayMotion.selectionSpring) {
@@ -769,6 +869,7 @@ public struct MenuBarPopoverView: View {
                     spellCheckEnabled: state.settings.translatorSpellCheckEnabled,
                     autoCorrectEnabled: state.settings.translatorAutoCorrectEnabled,
                     languageCode: state.localizer.languageCode,
+                    isDarkMode: state.isEffectiveDarkMode,
                     onSubmit: {
                         state.triggerPopoverTranslation(finalizeHistory: true, force: true)
                     },
@@ -1047,6 +1148,8 @@ public struct MenuBarPopoverView: View {
         .overlay {
             LiquidGlassPopoverBorderOverlay(cornerRadius: 12)
         }
+        .environment(\.colorScheme, state.resolvedSwiftUIColorScheme)
+        .preferredColorScheme(state.resolvedSwiftUIColorScheme)
     }
 
     private func paneIconButton(

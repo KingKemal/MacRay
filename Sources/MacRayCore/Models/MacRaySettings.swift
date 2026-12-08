@@ -45,15 +45,25 @@ public enum MacRayThemeMode: String, Codable, CaseIterable, Identifiable, Sendab
         case .dark: return .system
         }
     }
+
+    public func resolvesToDark(systemIsDark: Bool) -> Bool {
+        switch self {
+        case .system: return systemIsDark
+        case .light: return false
+        case .dark: return true
+        }
+    }
 }
 
 /// Pure, testable calculator for dynamic translator window auto-sizing based on text length and line breaks.
-/// Keeps short inputs compact (`760×410`), smoothly expands up to comfortable reading size for long/multi-line text,
-/// and always clamps safely inside the active display's visible frame.
+/// Keeps empty/short inputs at the user's compact baseline (`760×410` default, resizable down to `720×330`),
+/// smoothly expands up to comfortable reading size for long/multi-line text, and always clamps safely inside
+/// the active display's visible frame without overlapping controls.
 public enum TranslatorWindowSizer {
-    public static let minSize = CGSize(width: 720, height: 370)
+    public static let minSize = CGSize(width: 720, height: 330)
     public static let compactSize = CGSize(width: 760, height: 410)
-    public static let maxAutoGrowSize = CGSize(width: 900, height: 640)
+    public static let maxAutoGrowSize = CGSize(width: 960, height: 680)
+    public static let maxManualSize = CGSize(width: 1440, height: 1000)
 
     public static func estimatedVisualLines(for text: String, charsPerLine: Int = 34) -> Int {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -71,38 +81,57 @@ public enum TranslatorWindowSizer {
         return lines
     }
 
+    public static func steppedSize(
+        from current: CGSize,
+        stepDelta: Int,
+        visibleScreenSize: CGSize
+    ) -> CGSize {
+        let maxSafeWidth = max(minSize.width, min(maxManualSize.width, visibleScreenSize.width - 32))
+        let maxSafeHeight = max(minSize.height, min(maxManualSize.height, visibleScreenSize.height - 64))
+        let widthDelta = CGFloat(stepDelta) * 70.0
+        let heightDelta = CGFloat(stepDelta) * 55.0
+        let nextW = round(min(max(current.width + widthDelta, minSize.width), maxSafeWidth))
+        let nextH = round(min(max(current.height + heightDelta, minSize.height), maxSafeHeight))
+        return CGSize(width: nextW, height: nextH)
+    }
+
     public static func recommendedSize(
         sourceText: String,
         outputText: String,
+        baselineSize: CGSize = compactSize,
         visibleScreenSize: CGSize
     ) -> CGSize {
-        let maxSafeWidth = max(minSize.width, min(maxAutoGrowSize.width, visibleScreenSize.width - 48))
-        let maxSafeHeight = max(minSize.height, min(maxAutoGrowSize.height, visibleScreenSize.height - 96))
+        let maxSafeWidth = max(minSize.width, min(maxAutoGrowSize.width, visibleScreenSize.width - 44))
+        let maxSafeHeight = max(minSize.height, min(maxAutoGrowSize.height, visibleScreenSize.height - 92))
+        let safeBaseW = round(min(max(baselineSize.width, minSize.width), maxSafeWidth))
+        let safeBaseH = round(min(max(baselineSize.height, minSize.height), maxSafeHeight))
 
         let cleanSource = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanOutput = outputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanSource.isEmpty || !cleanOutput.isEmpty else {
+            return CGSize(width: safeBaseW, height: safeBaseH)
+        }
+
         let maxChars = max(cleanSource.count, cleanOutput.count)
         let maxLines = max(
             estimatedVisualLines(for: cleanSource, charsPerLine: 34),
             estimatedVisualLines(for: cleanOutput, charsPerLine: 34)
         )
 
-        guard maxChars > 130 || maxLines > 4 else {
-            return CGSize(
-                width: min(compactSize.width, maxSafeWidth),
-                height: min(compactSize.height, maxSafeHeight)
-            )
+        guard maxChars > 110 || maxLines > 3 else {
+            return CGSize(width: safeBaseW, height: safeBaseH)
         }
 
-        let extraLines = max(0, maxLines - 4)
-        let lineGrowthHeight = CGFloat(extraLines) * 23.0
-        let charGrowthHeight = maxChars > 240 ? CGFloat(min(180, (maxChars - 240) / 8)) : 0
-        let desiredHeight = compactSize.height + max(lineGrowthHeight, charGrowthHeight)
+        let extraLines = max(0, maxLines - 3)
+        let lineGrowthHeight = CGFloat(extraLines) * 24.0
+        let charGrowthHeight = maxChars > 200 ? CGFloat(min(220, (maxChars - 200) / 7)) : 0
+        let desiredHeight = max(safeBaseH, compactSize.height + max(lineGrowthHeight, charGrowthHeight))
 
-        let widthProgress = min(1.0, max(0.0, Double(maxChars - 130) / 900.0))
-        let lineWidthBoost = maxLines >= 10 ? 0.45 : 0.0
+        let widthProgress = min(1.0, max(0.0, Double(maxChars - 110) / 850.0))
+        let lineWidthBoost = maxLines >= 9 ? 0.50 : 0.0
         let effectiveWidthProgress = min(1.0, max(widthProgress, lineWidthBoost))
-        let desiredWidth = compactSize.width + CGFloat(effectiveWidthProgress) * (maxAutoGrowSize.width - compactSize.width)
+        let grownWidth = compactSize.width + CGFloat(effectiveWidthProgress) * (maxAutoGrowSize.width - compactSize.width)
+        let desiredWidth = max(safeBaseW, grownWidth)
 
         let clampedWidth = round(min(max(desiredWidth, minSize.width), maxSafeWidth))
         let clampedHeight = round(min(max(desiredHeight, minSize.height), maxSafeHeight))

@@ -10,6 +10,7 @@ struct SpellCheckingTextView: NSViewRepresentable {
     var spellCheckEnabled: Bool
     var autoCorrectEnabled: Bool
     var languageCode: String
+    var isDarkMode: Bool
     var onSubmit: () -> Void
     var onSuggestionApplied: () -> Void
     var onResetAutoSwitchBuffer: () -> Void
@@ -29,7 +30,7 @@ struct SpellCheckingTextView: NSViewRepresentable {
 
         let textView = MacRayTranslatorNSTextView()
         textView.delegate = context.coordinator
-        textView.appearance = nil
+        textView.appearance = NSAppearance(named: isDarkMode ? .darkAqua : .aqua)
         textView.drawsBackground = false
         textView.backgroundColor = .clear
         textView.isRichText = false
@@ -46,7 +47,7 @@ struct SpellCheckingTextView: NSViewRepresentable {
         textView.textContainer?.containerSize = NSSize(width: 260, height: CGFloat.greatestFiniteMagnitude)
         textView.textContainerInset = NSSize(width: 14, height: 14)
 
-        textView.applyDynamicAppearanceColors()
+        textView.applyDynamicAppearanceColors(isDarkOverride: isDarkMode)
 
         // Keep translation text clean from smart quotes/dashes while enabling native spellchecking
         textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -91,7 +92,11 @@ struct SpellCheckingTextView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? MacRayTranslatorNSTextView else { return }
         MacRayTranslatorNSTextView.registerActive(textView)
 
-        textView.applyDynamicAppearanceColors()
+        let desiredAppearance = NSAppearance(named: isDarkMode ? .darkAqua : .aqua)
+        if textView.appearance?.name != desiredAppearance?.name {
+            textView.appearance = desiredAppearance
+        }
+        textView.applyDynamicAppearanceColors(isDarkOverride: isDarkMode)
         applySpellConfiguration(to: textView)
 
         if textView.string != text {
@@ -418,11 +423,11 @@ final class MacRayTranslatorNSTextView: NSTextView {
     /// Immediately refreshes dynamic system colors on macOS Light/Dark theme changes
     /// (never leaves stale resolved CGColor/NSColor text attributes behind).
     /// Uses crisp deep charcoal ink (`#171A21`) in Light Mode and native `.labelColor` in Dark Mode.
-    func applyDynamicAppearanceColors() {
+    func applyDynamicAppearanceColors(isDarkOverride: Bool? = nil) {
         let paragraphStyle = NSMutableParagraphStyle()
         paragraphStyle.lineSpacing = 4
         let font = NSFont.systemFont(ofSize: 15.5, weight: .regular)
-        let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let isDark = isDarkOverride ?? (effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
         let inkColor: NSColor = isDark
             ? .labelColor
             : NSColor(srgbRed: 0.09, green: 0.10, blue: 0.13, alpha: 1.0)
@@ -542,6 +547,7 @@ final class SpellSuggestionBubbleController {
             defer: false
         )
         panel.isFloatingPanel = true
+        panel.appearance = parentWindow.appearance
         panel.level = .popUpMenu
         panel.backgroundColor = .clear
         panel.isOpaque = false

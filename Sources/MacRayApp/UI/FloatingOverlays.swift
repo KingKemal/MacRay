@@ -28,11 +28,12 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     private var floatingPanel: FloatingTranslatorPanel?
     private weak var appState: MacRayAppState?
     private var currentContentSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
+    private var userPreferredBaselineSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
     private var preExpandSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
     private var savedFloatingPanelOrigin: NSPoint?
-    private var hasUserManuallyResized: Bool = false
     private var isProgrammaticResize: Bool = false
     private var currentThemeMode: MacRayThemeMode = .system
+    private var currentSystemIsDark: Bool = MacRayAppState.readSystemIsDarkMode()
     private var isClosingWithAnimation: Bool = false
     private var isTransitioningPresentationMode: Bool = false
     private var isExplicitClose: Bool = false
@@ -53,41 +54,53 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.refreshPopoverAppearanceImmediately()
+                guard let self else { return }
+                self.currentSystemIsDark = MacRayAppState.readSystemIsDarkMode()
+                self.refreshPopoverAppearanceImmediately()
             }
         }
     }
 
-    private func resolvedNSAppearance(for mode: MacRayThemeMode) -> NSAppearance? {
-        switch mode {
-        case .system: return nil
-        case .light: return NSAppearance(named: .aqua)
-        case .dark: return NSAppearance(named: .darkAqua)
-        }
+    private func concreteNSAppearance(for mode: MacRayThemeMode, systemIsDark: Bool) -> NSAppearance? {
+        let useDark = mode.resolvesToDark(systemIsDark: systemIsDark)
+        return NSAppearance(named: useDark ? .darkAqua : .aqua)
     }
 
-    public func applyThemeMode(_ mode: MacRayThemeMode) {
+    public func applyThemeMode(_ mode: MacRayThemeMode, systemIsDark: Bool? = nil) {
         currentThemeMode = mode
+        if let systemIsDark {
+            currentSystemIsDark = systemIsDark
+        } else {
+            currentSystemIsDark = MacRayAppState.readSystemIsDarkMode()
+        }
         refreshPopoverAppearanceImmediately()
     }
 
     private func refreshPopoverAppearanceImmediately() {
-        let targetAppearance = resolvedNSAppearance(for: currentThemeMode)
-        popover.appearance = targetAppearance
+        let concrete = concreteNSAppearance(for: currentThemeMode, systemIsDark: currentSystemIsDark)
+        NSApp.appearance = (currentThemeMode == .system) ? nil : concrete
+
+        popover.appearance = concrete
         if let view = popover.contentViewController?.view {
-            view.appearance = targetAppearance
+            view.appearance = concrete
             view.needsLayout = true
             view.needsDisplay = true
             view.layoutSubtreeIfNeeded()
-            view.window?.appearance = targetAppearance
+            view.window?.appearance = concrete
             view.window?.invalidateShadow()
         }
         if let panel = floatingPanel {
-            panel.appearance = targetAppearance
-            panel.contentView?.appearance = targetAppearance
+            panel.appearance = concrete
+            panel.contentView?.appearance = concrete
             panel.contentView?.needsLayout = true
             panel.contentView?.needsDisplay = true
             panel.invalidateShadow()
+        }
+        for window in NSApp.windows where window !== floatingPanel {
+            window.appearance = concrete
+            window.contentView?.appearance = concrete
+            window.contentView?.needsDisplay = true
+            window.invalidateShadow()
         }
     }
 
@@ -98,6 +111,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     public func install(state: MacRayAppState) {
         self.appState = state
         self.currentThemeMode = state.settings.themeMode
+        self.currentSystemIsDark = state.systemIsDarkMode
 
         if statusItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -311,7 +325,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
                 backing: .buffered,
                 defer: false
             )
-            p.appearance = resolvedNSAppearance(for: currentThemeMode)
+            p.appearance = concreteNSAppearance(for: currentThemeMode, systemIsDark: currentSystemIsDark)
             p.titleVisibility = .hidden
             p.titlebarAppearsTransparent = true
             p.standardWindowButton(.closeButton)?.isHidden = true
@@ -339,7 +353,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             panel = p
         }
 
-        panel.appearance = resolvedNSAppearance(for: currentThemeMode)
+        panel.appearance = concreteNSAppearance(for: currentThemeMode, systemIsDark: currentSystemIsDark)
         positionPanel(panel, size: clamped, forceCenter: forceCenter, animated: panel.isVisible)
         panel.invalidateShadow()
         NSApp.activate(ignoringOtherApps: true)
@@ -388,17 +402,31 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         isProgrammaticResize = false
     }
 
-    public func markUserManualResize() {
-        hasUserManuallyResized = true
+    public func recordUserBaselineSize(_ size: NSSize) {
+        let activeScreen = (floatingPanel?.isVisible == true ? floatingPanel?.screen : statusItem?.button?.window?.screen)
+        userPreferredBaselineSize = clampSize(size, for: activeScreen)
+    }
+
+    public func stepWindowSize(by delta: Int) {
+        let activeScreen = (floatingPanel?.isVisible == true ? floatingPanel?.screen : statusItem?.button?.window?.screen)
+        let visibleSize = activeScreenVisibleFrame(for: activeScreen).size
+        let next = TranslatorWindowSizer.steppedSize(
+            from: CGSize(width: currentSize.width, height: currentSize.height),
+            stepDelta: delta,
+            visibleScreenSize: visibleSize
+        )
+        let nextNSSize = NSSize(width: next.width, height: next.height)
+        userPreferredBaselineSize = nextNSSize
+        updatePopoverSize(nextNSSize, animated: true)
     }
 
     public func resetToCompactSize(animated: Bool = true) {
-        hasUserManuallyResized = false
+        userPreferredBaselineSize = Self.defaultTranslatorSize
         updatePopoverSize(Self.defaultTranslatorSize, animated: animated)
     }
 
-    /// Smoothly expands or restores the translator window to fit long/multi-line texts
-    /// while respecting manual user resizes and keeping the window safely inside screen bounds.
+    /// Smoothly expands the translator window to fit long/multi-line texts and shrinks back
+    /// to the user's compact baseline when text is empty or short, always clamped inside screen bounds.
     public func adjustAutoSizeIfNeeded(
         sourceText: String,
         outputText: String,
@@ -406,28 +434,16 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         isExpandedReadingMode: Bool
     ) {
         guard !isSettingsOrOnboarding, !isExpandedReadingMode else { return }
-        let trimmedSource = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedOutput = outputText.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        if trimmedSource.isEmpty && trimmedOutput.isEmpty {
-            guard !hasUserManuallyResized else { return }
-            let target = Self.defaultTranslatorSize
-            if abs(currentSize.width - target.width) > 8 || abs(currentSize.height - target.height) > 8 {
-                updatePopoverSize(target, animated: true)
-            }
-            return
-        }
-
-        guard !hasUserManuallyResized else { return }
         let activeScreen = (floatingPanel?.isVisible == true ? floatingPanel?.screen : statusItem?.button?.window?.screen)
         let visibleSize = activeScreenVisibleFrame(for: activeScreen).size
         let recommended = TranslatorWindowSizer.recommendedSize(
-            sourceText: trimmedSource,
-            outputText: trimmedOutput,
+            sourceText: sourceText,
+            outputText: outputText,
+            baselineSize: CGSize(width: userPreferredBaselineSize.width, height: userPreferredBaselineSize.height),
             visibleScreenSize: visibleSize
         )
         let target = NSSize(width: recommended.width, height: recommended.height)
-        if abs(currentSize.width - target.width) > 10 || abs(currentSize.height - target.height) > 12 {
+        if abs(currentSize.width - target.width) > 8 || abs(currentSize.height - target.height) > 10 {
             updatePopoverSize(target, animated: true)
         }
     }
@@ -526,9 +542,6 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
 
     public func windowDidResize(_ notification: Notification) {
         if let panel = floatingPanel, panel.isVisible {
-            if !isProgrammaticResize {
-                hasUserManuallyResized = true
-            }
             let safeFrame = clampedFrameOnScreen(panel.frame, screen: panel.screen)
             if safeFrame != panel.frame {
                 isProgrammaticResize = true
@@ -536,6 +549,13 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
                 isProgrammaticResize = false
             }
             currentContentSize = panel.contentLayoutRect.size
+            if !isProgrammaticResize {
+                let isEmpty = (appState?.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+                    && (appState?.translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+                if isEmpty || appState?.isExpandedReadingMode == false {
+                    userPreferredBaselineSize = currentContentSize
+                }
+            }
             savedFloatingPanelOrigin = panel.frame.origin
             panel.invalidateShadow()
         }

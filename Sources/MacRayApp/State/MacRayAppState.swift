@@ -86,6 +86,7 @@ public final class MacRayAppState {
     public var isTranslatorPinned: Bool = false
     public var isFloatingPanelDetached: Bool = false
     public var isExpandedReadingMode: Bool = false
+    public var systemIsDarkMode: Bool = MacRayAppState.readSystemIsDarkMode()
     public var isStreamingAI: Bool = false
     public var selectedToneID: String = "neutral"
     public var activeRefinementID: String? = nil
@@ -142,6 +143,7 @@ public final class MacRayAppState {
 
     private var workspaceObserver: NSObjectProtocol?
     private var inputSourceObserver: NSObjectProtocol?
+    private var systemThemeObserver: NSObjectProtocol?
     private var permissionPollTask: Task<Void, Never>?
     private var dailyUpdateTimerTask: Task<Void, Never>?
     private var saveDebounceTask: Task<Void, Never>?
@@ -220,7 +222,8 @@ public final class MacRayAppState {
             self.selectedToneID = loadedSettings.selectedTranslationStyle.rawValue
             self.refreshConfiguredProviderKeyFlags(for: loadedSettings)
             HapticFeedback.isEnabled = loadedSettings.hapticFeedbackEnabled
-            StatusBarPopoverController.shared.applyThemeMode(loadedSettings.themeMode)
+            self.systemIsDarkMode = Self.readSystemIsDarkMode()
+            StatusBarPopoverController.shared.applyThemeMode(loadedSettings.themeMode, systemIsDark: self.systemIsDarkMode)
             self.showOnboarding = !loadedSettings.hasCompletedOnboarding
             await self.perAppLayoutService.updateConfiguration(
                 rules: loadedSettings.appRules,
@@ -977,9 +980,38 @@ public final class MacRayAppState {
                 }
             }
         }
+
+        systemThemeObserver = DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.refreshSystemThemeFromOS()
+            }
+        }
+    }
+
+    public static func readSystemIsDarkMode() -> Bool {
+        if let globalStyle = UserDefaults.standard
+            .persistentDomain(forName: UserDefaults.globalDomain)?["AppleInterfaceStyle"] as? String {
+            return globalStyle.caseInsensitiveCompare("Dark") == .orderedSame
+        }
+        return false
+    }
+
+    public func refreshSystemThemeFromOS() {
+        let osIsDark = Self.readSystemIsDarkMode()
+        systemIsDarkMode = osIsDark
+        StatusBarPopoverController.shared.applyThemeMode(settings.themeMode, systemIsDark: osIsDark)
     }
 
     public func shutdown() async {
+        if let systemThemeObserver {
+            DistributedNotificationCenter.default().removeObserver(systemThemeObserver)
+            self.systemThemeObserver = nil
+        }
         permissionPollTask?.cancel()
         dailyUpdateTimerTask?.cancel()
         saveDebounceTask?.cancel()
@@ -1058,24 +1090,45 @@ public final class MacRayAppState {
         }
     }
 
+    public var isEffectiveDarkMode: Bool {
+        settings.themeMode.resolvesToDark(systemIsDark: systemIsDarkMode)
+    }
+
+    /// Always returns a concrete `.dark` or `.light` scheme (never `nil`) so macOS SwiftUI popovers/panels
+    /// switch cleanly between Light, Dark, and live OS Auto mode without ever sticking on a previous override.
+    public var resolvedSwiftUIColorScheme: ColorScheme {
+        isEffectiveDarkMode ? .dark : .light
+    }
+
     public var preferredSwiftUIColorScheme: ColorScheme? {
-        switch settings.themeMode {
-        case .system: return nil
-        case .light: return .light
-        case .dark: return .dark
-        }
+        resolvedSwiftUIColorScheme
     }
 
     public func setThemeMode(_ mode: MacRayThemeMode) {
-        guard settings.themeMode != mode else { return }
         HapticFeedback.light()
         settings.themeMode = mode
-        StatusBarPopoverController.shared.applyThemeMode(mode)
+        let osIsDark = Self.readSystemIsDarkMode()
+        systemIsDarkMode = osIsDark
+        StatusBarPopoverController.shared.applyThemeMode(mode, systemIsDark: osIsDark)
         persistSettings()
     }
 
     public func cycleThemeMode() {
         setThemeMode(settings.themeMode.nextMode)
+    }
+
+    public func stepWindowSize(by delta: Int) {
+        HapticFeedback.light()
+        if isExpandedReadingMode {
+            isExpandedReadingMode = false
+        }
+        StatusBarPopoverController.shared.stepWindowSize(by: delta)
+    }
+
+    public func resetWindowSizeToCompact() {
+        HapticFeedback.light()
+        isExpandedReadingMode = false
+        StatusBarPopoverController.shared.resetToCompactSize(animated: true)
     }
 
     public func toggleTranslatorPin() {
