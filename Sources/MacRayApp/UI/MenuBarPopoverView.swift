@@ -986,7 +986,7 @@ public struct MenuBarPopoverView: View {
                     Button(state.t("onboarding.perm.openSettings")) {
                         PermissionsService.openTranslationLanguageSettings()
                     }
-                    .buttonStyle(CleanBorderedButtonStyle())
+                    .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
                 }
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
@@ -1139,7 +1139,7 @@ public struct MenuBarPopoverView: View {
                     Button(state.t("translator.clearHistory")) {
                         state.clearTranslationHistory()
                     }
-                    .buttonStyle(CleanBorderedButtonStyle())
+                    .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
                 }
             }
 

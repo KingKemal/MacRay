@@ -555,7 +555,7 @@ private struct ApplePrimaryGlassButtonBody: View {
             .font(.system(size: height <= 30 ? 13 : 13.5, weight: .semibold))
             .lineLimit(1)
             .fixedSize(horizontal: !fullWidth, vertical: true)
-            .foregroundStyle(Color.white.opacity(isEnabled ? 1.0 : 0.65))
+            .foregroundStyle(Color.white.opacity(isEnabled ? 1.0 : 0.76))
             .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
             .frame(
                 minWidth: minWidth,
@@ -566,7 +566,7 @@ private struct ApplePrimaryGlassButtonBody: View {
             )
             .background {
                 ZStack {
-                    Capsule().fill(AppleLiquidGlassTokens.systemBlueFill(colorScheme: colorScheme, opacity: isEnabled ? 1.0 : 0.42))
+                    Capsule().fill(AppleLiquidGlassTokens.systemBlueFill(colorScheme: colorScheme, opacity: isEnabled ? 1.0 : 0.48))
                     Capsule().fill(AppleLiquidGlassTokens.primaryTopSpecularSheen(isPressed: pressed))
                     Capsule()
                         .strokeBorder(
@@ -649,7 +649,7 @@ private struct AppleSecondaryGlassButtonBody: View {
             .fixedSize(horizontal: !fullWidth, vertical: true)
             .foregroundStyle(
                 (tintColor ?? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                    .opacity(isEnabled ? 1.0 : 0.42)
+                    .opacity(isEnabled ? 1.0 : 0.56)
             )
             .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
             .frame(

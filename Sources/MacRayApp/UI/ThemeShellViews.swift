@@ -399,7 +399,7 @@ public struct OnboardingWizardView: View {
                         PermissionsService.promptAccessibilityPermission()
                         PermissionsService.openAccessibilitySettings()
                     }
-                    .buttonStyle(PrimaryPillButtonStyle())
+                    .buttonStyle(PrimaryPillButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
                 }
 
                 HStack {
@@ -413,7 +413,7 @@ public struct OnboardingWizardView: View {
                         )
                         .lineLimit(1)
                     }
-                    .buttonStyle(CleanBorderedButtonStyle())
+                    .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
                 }
             }
         }

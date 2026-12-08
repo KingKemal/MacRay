@@ -86,7 +86,7 @@ struct GeneralSettingsSection: View {
                 Button(state.t("menubar.recheckAccess")) {
                     state.recheckOrGrantAccessibility()
                 }
-                .buttonStyle(PrimaryPillButtonStyle())
+                .buttonStyle(PrimaryPillButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
             }
         }
 
@@ -1448,7 +1448,7 @@ private struct AIProviderSettingsRow: View {
                             } label: {
                                 Image(systemName: "doc.on.clipboard")
                             }
-                            .buttonStyle(CleanIconButtonStyle(diameter: 30))
+                            .buttonStyle(CleanIconButtonStyle(diameter: MacRayLayoutMetrics.settingsButtonHeight))
                             .help(isRU ? "Вставить ключ из буфера" : "Paste key from clipboard")
 
                             Button(state.t("setting.geminiKey.save")) {
@@ -1482,7 +1482,7 @@ private struct AIProviderSettingsRow: View {
                                 } label: {
                                     Image(systemName: "trash")
                                 }
-                                .buttonStyle(CleanIconButtonStyle(tint: .red, diameter: 30))
+                                .buttonStyle(CleanIconButtonStyle(tint: .red, diameter: MacRayLayoutMetrics.settingsButtonHeight))
                                 .help(state.t("common.remove"))
                             }
                         }
@@ -1639,7 +1639,7 @@ struct PerAppRulesInlineContent: View {
                     newBundleID = ""
                     newAppName = ""
                 }
-                .buttonStyle(PrimaryPillButtonStyle(minWidth: 100))
+                .buttonStyle(PrimaryPillButtonStyle(minWidth: 100, height: MacRayLayoutMetrics.settingsButtonHeight))
             }
 
             ForEach($state.settings.appRules) { $rule in
@@ -1659,7 +1659,7 @@ struct PerAppRulesInlineContent: View {
                         } label: {
                             Image(systemName: "trash")
                         }
-                        .buttonStyle(CleanIconButtonStyle(tint: .red))
+                        .buttonStyle(CleanIconButtonStyle(tint: .red, diameter: MacRayLayoutMetrics.settingsButtonHeight))
                     }
                 }
                 .padding(.vertical, 4)
@@ -1695,7 +1695,7 @@ struct DictionaryInlineContent: View {
                 .onSubmit(addCurrentWord)
 
                 Button(state.t("common.add"), action: addCurrentWord)
-                    .buttonStyle(PrimaryPillButtonStyle(minWidth: 100))
+                    .buttonStyle(PrimaryPillButtonStyle(minWidth: 100, height: MacRayLayoutMetrics.settingsButtonHeight))
             }
 
             if state.customDictionaryWords.isEmpty {
