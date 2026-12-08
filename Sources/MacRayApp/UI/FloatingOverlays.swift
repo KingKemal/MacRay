@@ -32,6 +32,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     private var preExpandSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
     private var savedFloatingPanelOrigin: NSPoint?
     private var isProgrammaticResize: Bool = false
+    private var isUserActivelyResizing: Bool = false
     private var currentThemeMode: MacRayThemeMode = .system
     private var currentSystemIsDark: Bool = MacRayAppState.readSystemIsDarkMode()
     private var isClosingWithAnimation: Bool = false
@@ -106,6 +107,10 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
 
     public var isShown: Bool {
         popover.isShown || (floatingPanel?.isVisible ?? false)
+    }
+
+    public var isFloatingPanelVisible: Bool {
+        floatingPanel?.isVisible == true
     }
 
     public func install(state: MacRayAppState) {
@@ -402,22 +407,50 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         isProgrammaticResize = false
     }
 
+    public func beginInteractiveResize() {
+        isUserActivelyResizing = true
+    }
+
+    /// Smooth, zero-jitter interactive window resize driven directly by global AppKit mouse coordinates
+    /// with CoreAnimation implicit actions disabled so the frame tracks the cursor 1:1 at 120Hz.
+    public func resizeInteractively(to proposed: NSSize) {
+        let activeScreen = (floatingPanel?.isVisible == true ? floatingPanel?.screen : statusItem?.button?.window?.screen)
+        let clamped = clampSize(proposed, for: activeScreen)
+        currentContentSize = clamped
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+
+        if let panel = floatingPanel, panel.isVisible {
+            var frame = panel.frame
+            let topEdgeY = frame.maxY
+            frame.size = clamped
+            frame.origin.y = topEdgeY - clamped.height
+            let safeFrame = clampedFrameOnScreen(frame, screen: panel.screen)
+            isProgrammaticResize = true
+            panel.setFrame(safeFrame, display: true, animate: false)
+            isProgrammaticResize = false
+            savedFloatingPanelOrigin = safeFrame.origin
+            return
+        }
+
+        popover.contentSize = clamped
+    }
+
+    public func endInteractiveResize() {
+        isUserActivelyResizing = false
+        recordUserBaselineSize(currentSize)
+        if let panel = floatingPanel, panel.isVisible {
+            panel.invalidateShadow()
+        } else {
+            popover.contentViewController?.view.window?.invalidateShadow()
+        }
+    }
+
     public func recordUserBaselineSize(_ size: NSSize) {
         let activeScreen = (floatingPanel?.isVisible == true ? floatingPanel?.screen : statusItem?.button?.window?.screen)
         userPreferredBaselineSize = clampSize(size, for: activeScreen)
-    }
-
-    public func stepWindowSize(by delta: Int) {
-        let activeScreen = (floatingPanel?.isVisible == true ? floatingPanel?.screen : statusItem?.button?.window?.screen)
-        let visibleSize = activeScreenVisibleFrame(for: activeScreen).size
-        let next = TranslatorWindowSizer.steppedSize(
-            from: CGSize(width: currentSize.width, height: currentSize.height),
-            stepDelta: delta,
-            visibleScreenSize: visibleSize
-        )
-        let nextNSSize = NSSize(width: next.width, height: next.height)
-        userPreferredBaselineSize = nextNSSize
-        updatePopoverSize(nextNSSize, animated: true)
     }
 
     public func resetToCompactSize(animated: Bool = true) {
@@ -433,7 +466,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         isSettingsOrOnboarding: Bool,
         isExpandedReadingMode: Bool
     ) {
-        guard !isSettingsOrOnboarding, !isExpandedReadingMode else { return }
+        guard !isUserActivelyResizing, !isSettingsOrOnboarding, !isExpandedReadingMode else { return }
         let activeScreen = (floatingPanel?.isVisible == true ? floatingPanel?.screen : statusItem?.button?.window?.screen)
         let visibleSize = activeScreenVisibleFrame(for: activeScreen).size
         let recommended = TranslatorWindowSizer.recommendedSize(
@@ -558,6 +591,107 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             }
             savedFloatingPanelOrigin = panel.frame.origin
             panel.invalidateShadow()
+        }
+    }
+}
+
+// MARK: - Native AppKit 120Hz Zero-Jitter Resize Handles (Global Screen Coordinates)
+
+public enum WindowResizeGripMode: Sendable {
+    case bottomRightCorner
+    case bottomEdge
+}
+
+/// Native AppKit resize grip that tracks `NSEvent.mouseLocation` in global screen coordinates inside
+/// a dedicated mouse-tracking loop — completely eliminating SwiftUI `.local` coordinate feedback jitter.
+public struct NativeWindowResizeGrip: NSViewRepresentable {
+    public let mode: WindowResizeGripMode
+    public let onDoubleClickReset: @MainActor () -> Void
+
+    public init(mode: WindowResizeGripMode, onDoubleClickReset: @escaping @MainActor () -> Void) {
+        self.mode = mode
+        self.onDoubleClickReset = onDoubleClickReset
+    }
+
+    public func makeNSView(context: Context) -> NativeResizeTrackingNSView {
+        let view = NativeResizeTrackingNSView(mode: mode)
+        view.onDoubleClickReset = onDoubleClickReset
+        return view
+    }
+
+    public func updateNSView(_ nsView: NativeResizeTrackingNSView, context: Context) {
+        nsView.mode = mode
+        nsView.onDoubleClickReset = onDoubleClickReset
+    }
+}
+
+public final class NativeResizeTrackingNSView: NSView {
+    var mode: WindowResizeGripMode
+    var onDoubleClickReset: (@MainActor () -> Void)?
+
+    init(mode: WindowResizeGripMode) {
+        self.mode = mode
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override public func resetCursorRects() {
+        super.resetCursorRects()
+        let cursor: NSCursor = {
+            switch mode {
+            case .bottomRightCorner:
+                if #available(macOS 15.0, *) {
+                    return NSCursor.frameResize(position: .bottomRight, directions: .all)
+                }
+                return NSCursor.crosshair
+            case .bottomEdge:
+                return NSCursor.resizeUpDown
+            }
+        }()
+        addCursorRect(bounds, cursor: cursor)
+    }
+
+    override public func mouseDown(with event: NSEvent) {
+        if event.clickCount >= 2 {
+            onDoubleClickReset?()
+            return
+        }
+
+        let controller = StatusBarPopoverController.shared
+        let startMouse = NSEvent.mouseLocation
+        let startSize = controller.currentSize
+        let widthMultiplier: CGFloat = controller.isFloatingPanelVisible ? 1.0 : 1.4
+
+        controller.beginInteractiveResize()
+        defer { controller.endInteractiveResize() }
+
+        guard let window else { return }
+        while let nextEvent = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            if nextEvent.type == .leftMouseUp {
+                break
+            }
+            let currentMouse = NSEvent.mouseLocation
+            let dx = currentMouse.x - startMouse.x
+            let dy = startMouse.y - currentMouse.y
+
+            let proposed: NSSize
+            switch mode {
+            case .bottomRightCorner:
+                proposed = NSSize(
+                    width: startSize.width + dx * widthMultiplier,
+                    height: startSize.height + dy
+                )
+            case .bottomEdge:
+                proposed = NSSize(
+                    width: startSize.width,
+                    height: startSize.height + dy
+                )
+            }
+            controller.resizeInteractively(to: proposed)
         }
     }
 }

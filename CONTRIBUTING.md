@@ -41,4 +41,4 @@ Thank you for your interest in improving **MacRay**! MacRay is 100% free, open-s
 1. Fork the repository and create a topic branch (`git checkout -b feat/my-improvement`).
 2. Include unit tests for any new logic or bug fixes.
 3. Open a Pull Request using the PR template.
-4. For bug reports or ideas, open a GitHub Issue or email **kulievelnur1986@gmail.com**.
+4. For bug reports or ideas, open a [GitHub Issue](https://github.com/KingKemal/MacRay/issues).

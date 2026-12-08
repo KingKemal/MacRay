@@ -107,9 +107,6 @@ public struct MenuBarPopoverView: View {
     @State private var swapRotation: Double = 0
     @State private var isHistoryPopoverPresented: Bool = false
     @State private var savedTranslatorSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
-    @State private var dragStartSize: NSSize?
-    @State private var topDragStartSize: NSSize?
-    @State private var isTopEdgeResizeHovered: Bool = false
 
     @Namespace private var sourceTabNamespace
     @Namespace private var targetTabNamespace
@@ -153,8 +150,8 @@ public struct MenuBarPopoverView: View {
                     .allowsHitTesting(false)
             }
         }
-        .overlay(alignment: .top) {
-            topEdgeResizeHandle
+        .overlay(alignment: .bottom) {
+            bottomEdgeResizeHandle
         }
         .overlay(alignment: .bottomTrailing) {
             popoverResizeHandle
@@ -296,100 +293,41 @@ public struct MenuBarPopoverView: View {
         }
     }
 
-    /// Subtle top-edge vertical drag bar allowing the user to shrink or enlarge window height right from the top.
-    private var topEdgeResizeHandle: some View {
-        ZStack {
-            Color.clear
-            Capsule()
-                .fill(
-                    AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme)
-                        .opacity(isTopEdgeResizeHovered || topDragStartSize != nil ? 0.55 : 0.0)
-                )
-                .frame(width: 44, height: 3)
-                .animation(MacRayMotion.hoverEase, value: isTopEdgeResizeHovered)
-        }
-        .frame(width: 140, height: 7)
-        .contentShape(Rectangle())
-        .onHover { hovering in
-            isTopEdgeResizeHovered = hovering
-            if hovering {
-                NSCursor.resizeUpDown.push()
-            } else {
-                NSCursor.pop()
-            }
-        }
-        .onTapGesture(count: 2) {
+    /// Native AppKit bottom-edge vertical resize strip (120Hz global-coordinate tracking, zero jitter).
+    private var bottomEdgeResizeHandle: some View {
+        NativeWindowResizeGrip(mode: .bottomEdge) {
             state.resetWindowSizeToCompact()
             savedTranslatorSize = StatusBarPopoverController.defaultTranslatorSize
         }
-        .gesture(
-            DragGesture(minimumDistance: 1)
-                .onChanged { value in
-                    let base = topDragStartSize ?? StatusBarPopoverController.shared.currentSize
-                    if topDragStartSize == nil {
-                        topDragStartSize = base
-                    }
-                    let proposed = NSSize(
-                        width: base.width,
-                        height: base.height + value.translation.height
-                    )
-                    StatusBarPopoverController.shared.updatePopoverSize(proposed, animated: false)
-                    if !state.isShowingSettingsInWindow && !state.showOnboarding {
-                        savedTranslatorSize = StatusBarPopoverController.shared.currentSize
-                    }
-                }
-                .onEnded { _ in
-                    StatusBarPopoverController.shared.recordUserBaselineSize(StatusBarPopoverController.shared.currentSize)
-                    topDragStartSize = nil
-                }
-        )
+        .frame(width: 140, height: 6)
         .help(
             state.localizer.languageCode == "ru"
-                ? "Потяните вверх/вниз для изменения высоты · двойной клик — компактный размер"
-                : "Drag up/down to resize height · double-click to reset compact size"
+                ? "Потяните за нижний край для изменения высоты · двойной клик — компактный размер"
+                : "Drag bottom edge to resize height · double-click to reset compact size"
         )
     }
 
-    /// Subtle interactive resize grip in the bottom-right corner dynamically resizing the native `NSPopover`.
-    /// Double-click resets the window smoothly back to compact auto-sizing mode.
+    /// Native AppKit bottom-right corner resize grip (120Hz global-coordinate tracking, zero jitter).
     private var popoverResizeHandle: some View {
-        Image(systemName: "line.3.horizontal.decrease")
-            .font(.system(size: 9, weight: .semibold))
-            .rotationEffect(.degrees(-45))
-            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.65))
-            .frame(width: 16, height: 16)
-            .contentShape(Rectangle())
-            .onTapGesture(count: 2) {
+        ZStack {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.system(size: 9, weight: .semibold))
+                .rotationEffect(.degrees(-45))
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.62))
+                .allowsHitTesting(false)
+
+            NativeWindowResizeGrip(mode: .bottomRightCorner) {
                 state.resetWindowSizeToCompact()
                 savedTranslatorSize = StatusBarPopoverController.defaultTranslatorSize
             }
-            .gesture(
-                DragGesture(minimumDistance: 1)
-                    .onChanged { value in
-                        let base = dragStartSize ?? StatusBarPopoverController.shared.currentSize
-                        if dragStartSize == nil {
-                            dragStartSize = base
-                        }
-                        let proposed = NSSize(
-                            width: base.width + value.translation.width,
-                            height: base.height + value.translation.height
-                        )
-                        StatusBarPopoverController.shared.updatePopoverSize(proposed, animated: false)
-                        if !state.isShowingSettingsInWindow && !state.showOnboarding {
-                            savedTranslatorSize = StatusBarPopoverController.shared.currentSize
-                        }
-                    }
-                    .onEnded { _ in
-                        StatusBarPopoverController.shared.recordUserBaselineSize(StatusBarPopoverController.shared.currentSize)
-                        dragStartSize = nil
-                    }
-            )
-            .padding(2)
-            .help(
-                state.localizer.languageCode == "ru"
-                    ? "Потяните для изменения размера · двойной клик — сброс к компактному"
-                    : "Drag to resize · double-click to reset compact size"
-            )
+        }
+        .frame(width: 18, height: 18)
+        .padding(2)
+        .help(
+            state.localizer.languageCode == "ru"
+                ? "Потяните за угол для плавного изменения размера · двойной клик — компактный размер"
+                : "Drag corner to resize smoothly · double-click to reset compact size"
+        )
     }
 
     // MARK: - 1A. Clean Top Window Utility Header (30×30 uniform controls, 6pt spacing, separated from language chips)
@@ -424,36 +362,6 @@ public struct MenuBarPopoverView: View {
                     .help(state.t("translator.history"))
                     .popover(isPresented: $isHistoryPopoverPresented, arrowEdge: .bottom) {
                         historyPopoverContent
-                    }
-                }
-
-                Button {
-                    state.stepWindowSize(by: -1)
-                } label: {
-                    Image(systemName: "minus")
-                        .font(.system(size: 12, weight: .bold))
-                }
-                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
-                .keyboardShortcut("-", modifiers: .command)
-                .help(isRU ? "Уменьшить окно (⌘-)" : "Smaller window (⌘-)")
-                .contextMenu {
-                    Button(isRU ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
-                        state.resetWindowSizeToCompact()
-                    }
-                }
-
-                Button {
-                    state.stepWindowSize(by: 1)
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 12, weight: .bold))
-                }
-                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
-                .keyboardShortcut("=", modifiers: .command)
-                .help(isRU ? "Увеличить окно (⌘+)" : "Larger window (⌘+)")
-                .contextMenu {
-                    Button(isRU ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
-                        state.resetWindowSizeToCompact()
                     }
                 }
 
@@ -526,6 +434,16 @@ public struct MenuBarPopoverView: View {
                         ? (isRU ? "Настройки — доступно обновление!" : "Settings — update available!")
                         : state.t("menubar.action.openSettingsShort")
                 )
+
+                Button {
+                    HapticFeedback.light()
+                    StatusBarPopoverController.shared.closePopover()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .semibold))
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+                .help(isRU ? "Закрыть окно (Esc)" : "Close window (Esc)")
             }
         }
         .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)

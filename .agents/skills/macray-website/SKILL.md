@@ -24,8 +24,8 @@ Use this workflow when updating the MacRay landing page hosted from `main:/docs`
 - Preserve verified links:
   - Primary CTA: `https://github.com/KingKemal/MacRay/releases/latest`
   - Repository: `https://github.com/KingKemal/MacRay`
-  - Contact & public support coordinates matching `Sources/MacRayCore/Config/AppDonationConfig.swift` (`kulievelnur1986@gmail.com`, Kaspi, USDT TRC-20, EVM, TON, BTC) with 1-click copy buttons.
-- **Zero secrets or private PII**: Never include API keys, tokens, passwords, phone numbers, IIN, or IBAN anywhere under `docs/`.
+  - Official studio identity: **KMLD MUSIC LAB** (`https://kingkemal.github.io/MacRay/`, `https://github.com/KingKemal/MacRay/issues`).
+- **Zero secrets or private PII**: Never include API keys, tokens, passwords, personal emails, personal names, bank cards, crypto wallets, phone numbers, IIN, or IBAN anywhere under `docs/`.
 
 ## 3. HTML Structure & Privacy Validation
 Run a local Python validation check after every edit to `docs/index.html`:

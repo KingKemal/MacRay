@@ -51,37 +51,18 @@ public struct InWindowSettingsView: View {
                 }
             }
 
-            // Symmetrical top-left (− / +) & top-right (Theme / ×) uniform 30×30 circular buttons with 6pt spacing
+            // Clean top-left Back to Translator (←) & top-right Theme + Close Window (✕), uniform 30×30 with 6pt spacing
             HStack {
-                HStack(spacing: MacRayLayoutMetrics.utilityButtonSpacing) {
-                    Button {
-                        state.stepWindowSize(by: -1)
-                    } label: {
-                        Image(systemName: "minus")
-                            .font(.system(size: 12, weight: .bold))
-                    }
-                    .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
-                    .help(state.localizer.languageCode == "ru" ? "Уменьшить окно (⌘-)" : "Smaller window (⌘-)")
-                    .contextMenu {
-                        Button(state.localizer.languageCode == "ru" ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
-                            state.resetWindowSizeToCompact()
-                        }
-                    }
-
-                    Button {
-                        state.stepWindowSize(by: 1)
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 12, weight: .bold))
-                    }
-                    .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
-                    .help(state.localizer.languageCode == "ru" ? "Увеличить окно (⌘+)" : "Larger window (⌘+)")
-                    .contextMenu {
-                        Button(state.localizer.languageCode == "ru" ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
-                            state.resetWindowSizeToCompact()
-                        }
-                    }
+                Button {
+                    HapticFeedback.light()
+                    onClose()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 12.5, weight: .semibold))
                 }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+                .keyboardShortcut(.escape, modifiers: [])
+                .help(state.localizer.languageCode == "ru" ? "Вернуться к переводчику (Esc)" : "Back to Translator (Esc)")
 
                 Spacer()
 
@@ -102,14 +83,13 @@ public struct InWindowSettingsView: View {
 
                     Button {
                         HapticFeedback.light()
-                        onClose()
+                        StatusBarPopoverController.shared.closePopover()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(.system(size: 12, weight: .semibold))
                     }
                     .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
-                    .keyboardShortcut(.escape, modifiers: [])
-                    .help(state.localizer.languageCode == "ru" ? "Вернуться к переводчику" : "Back to Translator")
+                    .help(state.localizer.languageCode == "ru" ? "Закрыть окно" : "Close window")
                 }
             }
             .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
@@ -233,19 +213,31 @@ public struct OnboardingWizardView: View {
 
         VStack(spacing: 16) {
             HStack(spacing: 10) {
-                ForEach(1...2, id: \.self) { index in
-                    Capsule()
-                        .fill(
-                            index <= step
-                                ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
-                                : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.24)
-                        )
-                        .frame(height: 5)
-                        .animation(MacRayMotion.layoutSpring, value: step)
+                HStack(spacing: 8) {
+                    ForEach(1...2, id: \.self) { index in
+                        Capsule()
+                            .fill(
+                                index <= step
+                                    ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
+                                    : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.24)
+                            )
+                            .frame(height: 5)
+                            .animation(MacRayMotion.layoutSpring, value: step)
+                    }
                 }
+
+                Button {
+                    HapticFeedback.light()
+                    StatusBarPopoverController.shared.closePopover()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .semibold))
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+                .help(state.localizer.languageCode == "ru" ? "Закрыть окно" : "Close window")
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
 
             ScrollView {
                 Group {

@@ -31,7 +31,6 @@
 		A1FFD0DE082DF1F9CF512F48 /* UpdateService.swift */ = {isa = PBXBuildFile; fileRef = FBEF4330167FBD052060827E /* Sources/MacRayCore/Services/UpdateService.swift */; };
 		35D530C62B8FF434DB62741A /* MacRayApp.swift */ = {isa = PBXBuildFile; fileRef = 0E32472BD3D117A6505B171B /* Sources/MacRayApp/MacRayApp.swift */; };
 		29183A2EBB49F990ECE88FD6 /* MacRayAppState.swift */ = {isa = PBXBuildFile; fileRef = 407E9F0AED78194377732D01 /* Sources/MacRayApp/State/MacRayAppState.swift */; };
-		DA0BCFFAB1E6A2FB99C12561 /* MacRayDesktopVoiceService.swift */ = {isa = PBXBuildFile; fileRef = 4546B5F820BA14F91696AFF7 /* Sources/MacRayApp/State/MacRayDesktopVoiceService.swift */; };
 		08A0B9AF281A9DF6F1FC393E /* FloatingOverlays.swift */ = {isa = PBXBuildFile; fileRef = F7A9B5E469AFEE559A1DE408 /* Sources/MacRayApp/UI/FloatingOverlays.swift */; };
 		A1497B3DEF9B30D6BA4B4E00 /* HapticFeedback.swift */ = {isa = PBXBuildFile; fileRef = 6820BDBF613FA0D19DEA6823 /* Sources/MacRayApp/UI/HapticFeedback.swift */; };
 		0E58D922B360397E68AF3679 /* LiquidGlassComponents.swift */ = {isa = PBXBuildFile; fileRef = A75D6DF1FE55B34B2F350EBC /* Sources/MacRayApp/UI/LiquidGlassComponents.swift */; };
@@ -98,7 +97,6 @@
 		FBEF4330167FBD052060827E /* UpdateService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "UpdateService.swift"; path = "Sources/MacRayCore/Services/UpdateService.swift"; sourceTree = "<group>"; };
 		0E32472BD3D117A6505B171B /* MacRayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacRayApp.swift"; path = "Sources/MacRayApp/MacRayApp.swift"; sourceTree = "<group>"; };
 		407E9F0AED78194377732D01 /* MacRayAppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacRayAppState.swift"; path = "Sources/MacRayApp/State/MacRayAppState.swift"; sourceTree = "<group>"; };
-		4546B5F820BA14F91696AFF7 /* MacRayDesktopVoiceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacRayDesktopVoiceService.swift"; path = "Sources/MacRayApp/State/MacRayDesktopVoiceService.swift"; sourceTree = "<group>"; };
 		F7A9B5E469AFEE559A1DE408 /* FloatingOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FloatingOverlays.swift"; path = "Sources/MacRayApp/UI/FloatingOverlays.swift"; sourceTree = "<group>"; };
 		6820BDBF613FA0D19DEA6823 /* HapticFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HapticFeedback.swift"; path = "Sources/MacRayApp/UI/HapticFeedback.swift"; sourceTree = "<group>"; };
 		A75D6DF1FE55B34B2F350EBC /* LiquidGlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiquidGlassComponents.swift"; path = "Sources/MacRayApp/UI/LiquidGlassComponents.swift"; sourceTree = "<group>"; };
@@ -184,7 +182,6 @@
 			children = (
 				0E32472BD3D117A6505B171B /* MacRayApp.swift */,
 				407E9F0AED78194377732D01 /* MacRayAppState.swift */,
-				4546B5F820BA14F91696AFF7 /* MacRayDesktopVoiceService.swift */,
 				F7A9B5E469AFEE559A1DE408 /* FloatingOverlays.swift */,
 				6820BDBF613FA0D19DEA6823 /* HapticFeedback.swift */,
 				A75D6DF1FE55B34B2F350EBC /* LiquidGlassComponents.swift */,
@@ -368,7 +365,6 @@
 			files = (
 				35D530C62B8FF434DB62741A /* MacRayApp.swift */,
 				29183A2EBB49F990ECE88FD6 /* MacRayAppState.swift */,
-				DA0BCFFAB1E6A2FB99C12561 /* MacRayDesktopVoiceService.swift */,
 				08A0B9AF281A9DF6F1FC393E /* FloatingOverlays.swift */,
 				A1497B3DEF9B30D6BA4B4E00 /* HapticFeedback.swift */,
 				0E58D922B360397E68AF3679 /* LiquidGlassComponents.swift */,

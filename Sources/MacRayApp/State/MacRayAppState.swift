@@ -1117,14 +1117,6 @@ public final class MacRayAppState {
         setThemeMode(settings.themeMode.nextMode)
     }
 
-    public func stepWindowSize(by delta: Int) {
-        HapticFeedback.light()
-        if isExpandedReadingMode {
-            isExpandedReadingMode = false
-        }
-        StatusBarPopoverController.shared.stepWindowSize(by: delta)
-    }
-
     public func resetWindowSizeToCompact() {
         HapticFeedback.light()
         isExpandedReadingMode = false

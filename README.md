@@ -78,9 +78,6 @@ bash Scripts/package_installer.sh
 ## Участие в разработке и обратная связь / Contributing & Contact
 
 - Pull Requests и идеи приветствуются — см. [CONTRIBUTING.md](CONTRIBUTING.md) и [CHANGELOG.md](CHANGELOG.md).
-- По вопросам, идеям и отчётам об ошибках: **kulievelnur1986@gmail.com** (или откройте Issue на GitHub, приложив отчёт из *Настройки → Основные → Скопировать отчёт об ошибке*).
+- По вопросам, идеям и отчётам об ошибках откройте [GitHub Issue](https://github.com/KingKemal/MacRay/issues) (можно приложить отчёт из *Настройки → Основные → Скопировать отчёт об ошибке*).
+- Официальная страница проекта: [https://kingkemal.github.io/MacRay/](https://kingkemal.github.io/MacRay/) · Разработчик: **KMLD MUSIC LAB**.
 - Лицензия: **MIT** ([LICENSE](LICENSE)).
-
-## Поддержка проекта / Support
-
-MacRay полностью бесплатен и открыт под лицензией MIT. Если приложение экономит вам время каждый день, реквизиты для добровольной поддержки (Kaspi / Crypto) находятся внутри раздела **Настройки → Поддержка**.

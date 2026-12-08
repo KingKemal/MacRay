@@ -179,7 +179,7 @@ All notable changes to **MacRay** are documented in this file.
 ### Changed
 - **In-Window Settings (`⚙` → `×`)**: Settings open smoothly inside the same anchored popover with animated category pills (`matchedGeometryEffect`) — no detached Settings window.
 - **Hola-Style Two-Column Polish**: Flag-badged `•••` language menus, circular center `⇄` swap button with spring rotation, animated active blue language pills, and equal-height (`34pt`) symmetrical toolbars with hover/press feedback.
-- Updated feedback contact to `kulievelnur1986@gmail.com`.
+- Updated feedback contact to GitHub Issues.
 
 ### Removed
 - Completely removed custom Snippets (`{cursor}` templates, snippet editor UI, snippet settings, tests, and localization keys) for a leaner, more focused architecture.

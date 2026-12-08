@@ -50,7 +50,6 @@ CORE_SOURCES = sorted([
 APP_SOURCES = sorted([
     "Sources/MacRayApp/MacRayApp.swift",
     "Sources/MacRayApp/State/MacRayAppState.swift",
-    "Sources/MacRayApp/State/MacRayDesktopVoiceService.swift",
     "Sources/MacRayApp/UI/FloatingOverlays.swift",
     "Sources/MacRayApp/UI/HapticFeedback.swift",
     "Sources/MacRayApp/UI/LiquidGlassComponents.swift",
