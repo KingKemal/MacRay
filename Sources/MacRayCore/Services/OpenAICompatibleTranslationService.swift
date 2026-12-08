@@ -14,7 +14,45 @@ public protocol OpenAICompatibleHTTPClient: Sendable {
 /// Optional OpenAI-compatible Chat Completions translator supporting Groq, OpenRouter,
 /// Local Ollama (`http://127.0.0.1:11434/v1`), or any custom OpenAI-compatible endpoint.
 public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
+    /// Conservative payload guard for Groq free-tier TPM ceilings (e.g. `openai/gpt-oss-120b` 8,000 TPM)
+    /// so oversized pastes route cleanly to Apple Offline before triggering HTTP 413.
+    public static let groqMaxRequestCharacters: Int = 2_800
+    public static let groqMaxEstimatedTokens: Int = 3_200
+
     public init() {}
+
+    /// Conservative token estimate (Cyrillic/Thai/CJK tokenize denser than ASCII English).
+    public static func estimatedTokenCount(for text: String) -> Int {
+        guard !text.isEmpty else { return 0 }
+        var asciiChars = 0
+        var nonASCIIChars = 0
+        for scalar in text.unicodeScalars {
+            if scalar.isASCII {
+                asciiChars += 1
+            } else {
+                nonASCIIChars += 1
+            }
+        }
+        // ~3.5 ASCII chars/token, ~1.5 non-ASCII chars/token + ~160 prompt overhead
+        let bodyTokens = Int(ceil(Double(asciiChars) / 3.5 + Double(nonASCIIChars) / 1.5))
+        return bodyTokens + 160
+    }
+
+    /// Returns `true` when `text` is likely to exceed the provider's single-request/TPM ceiling (HTTP 413).
+    public static func exceedsProviderPayloadLimit(
+        text: String,
+        baseURL: String,
+        model: String
+    ) -> Bool {
+        let lowerBase = baseURL.lowercased()
+        let lowerModel = model.lowercased()
+        let isGroq = lowerBase.contains("groq.com") || lowerModel.contains("gpt-oss")
+        guard isGroq else { return false }
+        if text.count > groqMaxRequestCharacters {
+            return true
+        }
+        return estimatedTokenCount(for: text) > groqMaxEstimatedTokens
+    }
 
     public func translate(
         text: String,
@@ -50,6 +88,15 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
             if host == "127.0.0.1" || host == "localhost" { return "Local AI" }
             return "Custom AI"
         }()
+
+        if Self.exceedsProviderPayloadLimit(text: text, baseURL: trimmedBase, model: trimmedModel) {
+            throw TranslationProviderError(
+                providerName: providerLabel,
+                statusCode: 413,
+                serverMessage: "Request exceeds safe \(providerLabel) size limit (\(text.count) chars)",
+                modelName: trimmedModel
+            )
+        }
 
         let sourceDesc = sourceLanguage == "auto" ? "the detected source language" : Self.languageDisplayName(sourceLanguage)
         let targetDesc = Self.languageDisplayName(targetLanguage)
@@ -96,40 +143,62 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
 
-        do {
-            let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse else {
-                throw TranslationProviderError(providerName: providerLabel, serverMessage: "Invalid HTTP response", modelName: trimmedModel)
-            }
-            guard (200..<300).contains(http.statusCode) else {
-                let msg = TranslationProviderError.parseServerErrorMessage(from: data, statusCode: http.statusCode)
-                throw TranslationProviderError(
-                    providerName: providerLabel,
-                    statusCode: http.statusCode,
-                    serverMessage: msg,
-                    modelName: trimmedModel
-                )
-            }
+        for attempt in 0..<2 {
+            try Task.checkCancellation()
+            do {
+                let (data, response) = try await session.data(for: request)
+                guard let http = response as? HTTPURLResponse else {
+                    throw TranslationProviderError(providerName: providerLabel, serverMessage: "Invalid HTTP response", modelName: trimmedModel)
+                }
+                guard (200..<300).contains(http.statusCode) else {
+                    let msg = TranslationProviderError.parseServerErrorMessage(from: data, statusCode: http.statusCode)
+                    let retryAfter = TranslationProviderError.parseRetryAfterSeconds(
+                        headerValue: http.value(forHTTPHeaderField: "Retry-After"),
+                        serverMessage: msg
+                    )
+                    if http.statusCode == 429, attempt == 0, let delay = retryAfter, delay > 0, delay <= 2.5 {
+                        let clampedDelay = max(0.6, min(delay, 2.5))
+                        try await Task.sleep(nanoseconds: UInt64(clampedDelay * 1_000_000_000))
+                        continue
+                    }
+                    throw TranslationProviderError(
+                        providerName: providerLabel,
+                        statusCode: http.statusCode,
+                        serverMessage: msg,
+                        modelName: trimmedModel,
+                        retryAfterSeconds: retryAfter
+                    )
+                }
 
-            guard let parsed = Self.extractAssistantText(from: data), !parsed.isEmpty else {
+                guard let parsed = Self.extractAssistantText(from: data), !parsed.isEmpty else {
+                    throw TranslationProviderError(
+                        providerName: providerLabel,
+                        statusCode: http.statusCode,
+                        serverMessage: "Empty assistant message returned",
+                        modelName: trimmedModel
+                    )
+                }
+                return parsed
+            } catch let providerErr as TranslationProviderError {
+                throw providerErr
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
                 throw TranslationProviderError(
                     providerName: providerLabel,
-                    statusCode: http.statusCode,
-                    serverMessage: "Empty assistant message returned",
+                    statusCode: nil,
+                    serverMessage: error.localizedDescription,
                     modelName: trimmedModel
                 )
             }
-            return parsed
-        } catch let providerErr as TranslationProviderError {
-            throw providerErr
-        } catch {
-            throw TranslationProviderError(
-                providerName: providerLabel,
-                statusCode: nil,
-                serverMessage: error.localizedDescription,
-                modelName: trimmedModel
-            )
         }
+
+        throw TranslationProviderError(
+            providerName: providerLabel,
+            statusCode: 429,
+            serverMessage: "Rate limit exceeded",
+            modelName: trimmedModel
+        )
     }
 
     /// Pure JSON extractor for standard OpenAI Chat Completions responses (unit-testable offline).

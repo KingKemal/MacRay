@@ -36,7 +36,7 @@ public struct SemanticVersion: Comparable, Equatable, Sendable {
     }
 }
 
-public struct ReleaseInfo: Equatable, Sendable {
+public struct ReleaseInfo: Codable, Equatable, Sendable {
     public let versionString: String
     public let title: String
     public let releaseNotes: String
@@ -66,7 +66,72 @@ public enum UpdateCheckResult: Equatable, Sendable {
     case noReleasesPublished(currentVersion: String)
     case updateAvailable(ReleaseInfo)
     case skippedRecentlyChecked
+    case rateLimited(retryAfter: Date?)
     case failed(String)
+}
+
+public struct UpdateHTTPResponse: Sendable {
+    public let statusCode: Int
+    public let data: Data
+    public let headers: [String: String]
+
+    public init(statusCode: Int, data: Data, headers: [String: String] = [:]) {
+        self.statusCode = statusCode
+        self.data = data
+        self.headers = headers
+    }
+
+    public func headerValue(for name: String) -> String? {
+        let target = name.lowercased()
+        return headers.first(where: { $0.key.lowercased() == target })?.value
+    }
+}
+
+public protocol UpdateHTTPClient: Sendable {
+    func fetch(url: URL, etag: String?, userAgent: String) async throws -> UpdateHTTPResponse
+}
+
+public struct URLSessionUpdateHTTPClient: UpdateHTTPClient {
+    public init() {}
+
+    public func fetch(url: URL, etag: String?, userAgent: String) async throws -> UpdateHTTPResponse {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 12
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        if let etag, !etag.isEmpty {
+            request.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        }
+
+        let config = URLSessionConfiguration.ephemeral
+        config.waitsForConnectivity = false
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+        var headerMap: [String: String] = [:]
+        for (k, v) in http.allHeaderFields {
+            if let keyStr = k as? String, let valStr = v as? String {
+                headerMap[keyStr] = valStr
+            } else if let keyStr = k as? String {
+                headerMap[keyStr] = String(describing: v)
+            }
+        }
+        return UpdateHTTPResponse(statusCode: http.statusCode, data: data, headers: headerMap)
+    }
+}
+
+private struct UpdateCheckCache: Codable, Sendable {
+    var etag: String?
+    var lastAttemptDate: Date?
+    var lastSuccessfulCheckDate: Date?
+    var backoffUntilDate: Date?
+    var lastFailureKind: String?
+    var cachedRelease: ReleaseInfo?
+    var noReleasesPublished: Bool?
 }
 
 private struct GitHubReleaseDTO: Decodable {
@@ -81,70 +146,198 @@ private struct GitHubReleaseDTO: Decodable {
     let assets: [AssetDTO]?
 }
 
-/// Non-intrusive GitHub Releases update checker.
+/// Non-intrusive GitHub Releases update checker with persistent ETag/304 caching and rate-limit backoff.
 /// Checks at most once per 24 hours automatically when enabled, or on explicit user click.
 /// NEVER silently overwrites a running app — downloads `.dmg`/`.zip` to `~/Downloads` or opens the release page.
 public actor UpdateService {
     private let currentVersion: SemanticVersion
     private let releaseAPIURL: URL
     private let checkIntervalSeconds: TimeInterval
+    private let cacheFileURL: URL
+    private let httpClient: any UpdateHTTPClient
+    private var cache: UpdateCheckCache
+
+    public static let defaultRateLimitBackoffSeconds: TimeInterval = 3_600
+    public static let minRateLimitBackoffSeconds: TimeInterval = 900
+    public static let maxRateLimitBackoffSeconds: TimeInterval = 21_600
+    public static let transientFailureBackoffSeconds: TimeInterval = 1_800
 
     public init(
         currentVersionString: String = AppUpdateConfig.currentVersion,
         releaseAPIURL: URL = AppUpdateConfig.latestReleaseAPIURL,
-        checkIntervalSeconds: TimeInterval = 86_400
+        checkIntervalSeconds: TimeInterval = 86_400,
+        cacheFileURL: URL? = nil,
+        httpClient: any UpdateHTTPClient = URLSessionUpdateHTTPClient()
     ) {
         self.currentVersion = SemanticVersion(currentVersionString)
         self.releaseAPIURL = releaseAPIURL
         self.checkIntervalSeconds = checkIntervalSeconds
+        let resolvedCacheURL = cacheFileURL ?? Self.defaultCacheFileURL()
+        self.cacheFileURL = resolvedCacheURL
+        self.httpClient = httpClient
+        self.cache = Self.loadCache(from: resolvedCacheURL)
+    }
+
+    public static func defaultCacheFileURL() -> URL {
+        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
+        return appSupport
+            .appendingPathComponent("MacRay", isDirectory: true)
+            .appendingPathComponent("update_cache.json")
+    }
+
+    private static func loadCache(from url: URL) -> UpdateCheckCache {
+        guard let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder().decode(UpdateCheckCache.self, from: data) else {
+            return UpdateCheckCache()
+        }
+        return decoded
+    }
+
+    private func persistCache() {
+        let dir = cacheFileURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if let data = try? JSONEncoder().encode(cache) {
+            try? data.write(to: cacheFileURL, options: .atomic)
+        }
     }
 
     public func shouldPerformAutomaticCheck(lastCheckDate: Date?, now: Date = Date()) -> Bool {
-        guard let lastCheckDate else { return true }
-        return now.timeIntervalSince(lastCheckDate) >= checkIntervalSeconds
+        if let backoffUntil = cache.backoffUntilDate, now < backoffUntil {
+            return false
+        }
+        let effectiveLastSuccess = [lastCheckDate, cache.lastSuccessfulCheckDate]
+            .compactMap { $0 }
+            .max()
+        guard let effectiveLastSuccess else { return true }
+        return now.timeIntervalSince(effectiveLastSuccess) >= checkIntervalSeconds
     }
 
-    public func checkForUpdates(force: Bool, lastCheckDate: Date?) async -> UpdateCheckResult {
-        let (result, _) = await checkForUpdatesDetailed(force: force, lastCheckDate: lastCheckDate)
+    public func checkForUpdates(force: Bool, lastCheckDate: Date?, now: Date = Date()) async -> UpdateCheckResult {
+        let (result, _) = await checkForUpdatesDetailed(force: force, lastCheckDate: lastCheckDate, now: now)
         return result
     }
 
-    /// Checks GitHub Releases and also returns the latest release metadata (so release notes remain expandable even when up to date).
-    public func checkForUpdatesDetailed(force: Bool, lastCheckDate: Date?) async -> (result: UpdateCheckResult, latestRelease: ReleaseInfo?) {
-        if !force && !shouldPerformAutomaticCheck(lastCheckDate: lastCheckDate) {
-            return (.skippedRecentlyChecked, nil)
+    /// Checks GitHub Releases using conditional ETag (`If-None-Match` -> `304 Not Modified`) and
+    /// persistent rate-limit/network backoff so repeated launches never spam GitHub API or logs.
+    public func checkForUpdatesDetailed(
+        force: Bool,
+        lastCheckDate: Date?,
+        now: Date = Date()
+    ) async -> (result: UpdateCheckResult, latestRelease: ReleaseInfo?) {
+        if !force && !shouldPerformAutomaticCheck(lastCheckDate: lastCheckDate, now: now) {
+            return (.skippedRecentlyChecked, cache.cachedRelease)
         }
 
-        var request = URLRequest(url: releaseAPIURL)
-        request.timeoutInterval = 12
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("MacRay/\(AppUpdateConfig.currentVersion)", forHTTPHeaderField: "User-Agent")
+        // Even on manual click, respect an active GitHub API rate-limit window instead of hammering 403/429
+        if force,
+           cache.lastFailureKind == "rateLimit",
+           let backoffUntil = cache.backoffUntilDate,
+           now < backoffUntil {
+            return (.rateLimited(retryAfter: backoffUntil), cache.cachedRelease)
+        }
 
-        let config = URLSessionConfiguration.ephemeral
-        config.waitsForConnectivity = false
-        let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
+        cache.lastAttemptDate = now
+        let userAgent = "MacRay/\(currentVersion.rawString)"
 
         do {
-            let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse else {
-                return (.failed("Invalid server response"), nil)
+            let http = try await httpClient.fetch(
+                url: releaseAPIURL,
+                etag: cache.etag,
+                userAgent: userAgent
+            )
+
+            if http.statusCode == 304 {
+                cache.lastSuccessfulCheckDate = now
+                cache.backoffUntilDate = nil
+                cache.lastFailureKind = nil
+                persistCache()
+                if let cached = cache.cachedRelease {
+                    let result = Self.evaluateReleaseInfo(cached, currentVersion: currentVersion)
+                    return (result, cached)
+                }
+                if cache.noReleasesPublished == true {
+                    return (.noReleasesPublished(currentVersion: currentVersion.rawString), nil)
+                }
+                return (.upToDate(currentVersion: currentVersion.rawString), nil)
             }
+
             if http.statusCode == 404 {
+                cache.lastSuccessfulCheckDate = now
+                cache.backoffUntilDate = nil
+                cache.lastFailureKind = nil
+                cache.cachedRelease = nil
+                cache.noReleasesPublished = true
+                persistCache()
                 return (.noReleasesPublished(currentVersion: currentVersion.rawString), nil)
             }
+
             if http.statusCode == 403 || http.statusCode == 429 {
-                return (.failed("GitHub API rate limit reached — please try again later"), nil)
+                let retryUntil = Self.computeRateLimitBackoffDate(from: http, now: now)
+                cache.backoffUntilDate = retryUntil
+                cache.lastFailureKind = "rateLimit"
+                persistCache()
+                return (.rateLimited(retryAfter: retryUntil), cache.cachedRelease)
             }
+
             guard (200..<300).contains(http.statusCode) else {
-                return (.failed("GitHub API HTTP \(http.statusCode)"), nil)
+                cache.backoffUntilDate = now.addingTimeInterval(Self.transientFailureBackoffSeconds)
+                cache.lastFailureKind = "http"
+                persistCache()
+                return (.failed("GitHub API HTTP \(http.statusCode)"), cache.cachedRelease)
             }
-            let result = Self.evaluateReleasePayload(data: data, currentVersion: currentVersion)
-            let parsedInfo = Self.parseReleaseInfo(from: data)
+
+            let result = Self.evaluateReleasePayload(data: http.data, currentVersion: currentVersion)
+            let parsedInfo = Self.parseReleaseInfo(from: http.data)
+            if let etag = http.headerValue(for: "ETag"), !etag.isEmpty {
+                cache.etag = etag
+            }
+            cache.lastSuccessfulCheckDate = now
+            cache.backoffUntilDate = nil
+            cache.lastFailureKind = nil
+            cache.cachedRelease = parsedInfo
+            if case .noReleasesPublished = result {
+                cache.noReleasesPublished = true
+            } else {
+                cache.noReleasesPublished = false
+            }
+            persistCache()
             return (result, parsedInfo)
         } catch {
-            return (.failed(error.localizedDescription), nil)
+            cache.backoffUntilDate = now.addingTimeInterval(Self.transientFailureBackoffSeconds)
+            cache.lastFailureKind = "network"
+            persistCache()
+            return (.failed(error.localizedDescription), cache.cachedRelease)
         }
+    }
+
+    public static func computeRateLimitBackoffDate(from response: UpdateHTTPResponse, now: Date = Date()) -> Date {
+        if let resetRaw = response.headerValue(for: "X-RateLimit-Reset")?.trimmingCharacters(in: .whitespacesAndNewlines),
+           let epoch = TimeInterval(resetRaw) {
+            let resetDate = Date(timeIntervalSince1970: epoch)
+            let delta = resetDate.timeIntervalSince(now)
+            if delta > 0 {
+                let clamped = min(max(delta, minRateLimitBackoffSeconds), maxRateLimitBackoffSeconds)
+                return now.addingTimeInterval(clamped)
+            }
+        }
+        if let retryRaw = response.headerValue(for: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines),
+           let retrySecs = TimeInterval(retryRaw), retrySecs > 0 {
+            let clamped = min(max(retrySecs, minRateLimitBackoffSeconds), maxRateLimitBackoffSeconds)
+            return now.addingTimeInterval(clamped)
+        }
+        return now.addingTimeInterval(defaultRateLimitBackoffSeconds)
+    }
+
+    public static func evaluateReleaseInfo(
+        _ info: ReleaseInfo,
+        currentVersion: SemanticVersion
+    ) -> UpdateCheckResult {
+        let remoteVersion = SemanticVersion(info.versionString)
+        guard remoteVersion > currentVersion else {
+            return .upToDate(currentVersion: currentVersion.rawString)
+        }
+        return .updateAvailable(info)
     }
 
     /// Parses GitHub release metadata regardless of whether it is newer than the installed version.

@@ -633,7 +633,13 @@ struct UpdateDonationLocalizationTests {
         #expect(editBuf.currentWord.isEmpty)
 
         // 4. 24-hour update check throttle & GitHub Markdown release notes parser
-        let updater = UpdateService(currentVersionString: "2.1.0", checkIntervalSeconds: 86_400)
+        let tempUpdateCacheDir = FileManager.default.temporaryDirectory.appendingPathComponent("macray-throttle-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tempUpdateCacheDir) }
+        let updater = UpdateService(
+            currentVersionString: "2.1.0",
+            checkIntervalSeconds: 86_400,
+            cacheFileURL: tempUpdateCacheDir.appendingPathComponent("update_cache.json")
+        )
         let now = Date()
         #expect(await updater.shouldPerformAutomaticCheck(lastCheckDate: nil, now: now) == true)
         #expect(await updater.shouldPerformAutomaticCheck(lastCheckDate: now.addingTimeInterval(-3600), now: now) == false)
@@ -952,10 +958,193 @@ struct UpdateDonationLocalizationTests {
             eventTapRunning: true,
             hasGeminiKeyConfigured: true
         )
+        #expect(report.contains("Target Platform / Branch: macOS Desktop"))
+        #expect(report.contains("Bundle Identifier: com.kingkemal.macray"))
         #expect(report.contains("App Version: 1.3 (build 13)"))
         #expect(report.contains("Accessibility Permission: Granted"))
         #expect(report.contains("Event Tap Active: Running"))
         #expect(!report.contains("AIzaSySecret1234567890abcd"))
+    }
+
+    @Test("Groq HTTP 413 payload guard routes oversized text cleanly to Apple Offline without hitting API")
+    func groqPayloadGuardAnd429Cooldown() async {
+        actor CountingOpenAIClient: OpenAICompatibleHTTPClient {
+            var callCount = 0
+            var errorToThrow: Error?
+
+            func setError(_ err: Error?) {
+                self.errorToThrow = err
+            }
+
+            func translate(
+                text: String,
+                sourceLanguage: String,
+                targetLanguage: String,
+                baseURL: String,
+                model: String,
+                apiKey: String?
+            ) async throws -> String {
+                callCount += 1
+                if let err = errorToThrow {
+                    throw err
+                }
+                return "Translated: \(text)"
+            }
+        }
+
+        let countingOpenAI = CountingOpenAIClient()
+        let router = TranslationRouterService(
+            nativeBackend: MockNativeTranslator(status: .installed, output: "Офлайн перевод"),
+            geminiClient: MockGeminiClient(result: .failure(URLError(.cannotConnectToHost))),
+            openAIClient: countingOpenAI
+        )
+        let groqConfig = TranslationRequestConfig(
+            routingMode: .openAICompatible,
+            openAIPreset: .groq,
+            openAIBaseURL: OpenAICompatiblePreset.groq.defaultBaseURL,
+            openAIModel: "openai/gpt-oss-120b",
+            openAIAPIKey: "gsk_test_fake_key_0000"
+        )
+
+        // 1. Oversized text triggers pre-flight 413 guard without making a network call
+        let hugeText = String(repeating: "Привет мир! ", count: 300) // ~3600 Cyrillic chars
+        #expect(OpenAICompatibleTranslationService.exceedsProviderPayloadLimit(
+            text: hugeText,
+            baseURL: groqConfig.openAIBaseURL,
+            model: groqConfig.openAIModel
+        ))
+        let largeResult = await router.translate(hugeText, sourceCode: "ru", targetCode: "en", config: groqConfig)
+        #expect(largeResult.source == TranslationEngineSource.appleOffline)
+        #expect(largeResult.fellBackToAppleOffline)
+        #expect(largeResult.fallbackShortHint == "Groq 413 · Offline")
+        #expect(await countingOpenAI.callCount == 0)
+
+        // 2. HTTP 429 parses Retry-After / Groq message and activates cooldown so subsequent requests skip API
+        #expect(TranslationProviderError.parseRetryAfterSeconds(headerValue: "30") == 30)
+        #expect(TranslationProviderError.parseRetryAfterSeconds(serverMessage: "Rate limit reached. Please try again in 1m12.5s.") == 72.5)
+        #expect(TranslationProviderError.parseRetryAfterSeconds(serverMessage: "Please try again in 2.4s") == 2.4)
+
+        await countingOpenAI.setError(
+            TranslationProviderError(
+                providerName: "Groq",
+                statusCode: 429,
+                serverMessage: "Rate limit reached. Please try again in 35s.",
+                modelName: "openai/gpt-oss-120b",
+                retryAfterSeconds: 35
+            )
+        )
+        let first429 = await router.translate("Hello world", sourceCode: "en", targetCode: "ru", config: groqConfig)
+        #expect(first429.source == TranslationEngineSource.appleOffline)
+        #expect(first429.fallbackShortHint == "Groq 429 · Offline")
+        #expect(await countingOpenAI.callCount == 1)
+        #expect(await router.isProviderInCooldown(TranslationRouterService.providerKey(for: .groq)))
+
+        // Immediate second request during cooldown skips Groq completely and uses Apple Offline cleanly
+        let second429 = await router.translate("Another sentence", sourceCode: "en", targetCode: "ru", config: groqConfig)
+        #expect(second429.source == TranslationEngineSource.appleOffline)
+        #expect(second429.fallbackShortHint == "Groq 429 · Offline")
+        #expect(await countingOpenAI.callCount == 1)
+
+        // Fallback log deduplication suppresses repeated warnings inside 60s window
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+        #expect(await router.shouldEmitFallbackLog(dedupKey: "Groq 429:en->ru", cooldownSeconds: 60, now: t0) == true)
+        #expect(await router.shouldEmitFallbackLog(dedupKey: "Groq 429:en->ru", cooldownSeconds: 60, now: t0.addingTimeInterval(10)) == false)
+        #expect(await router.shouldEmitFallbackLog(dedupKey: "Groq 429:en->ru", cooldownSeconds: 60, now: t0.addingTimeInterval(65)) == true)
+    }
+
+    @Test("UpdateService caches ETag/304 responses and respects persistent GitHub API rate-limit backoff")
+    func updateServiceCachingAndRateLimitBackoff() async {
+        actor MockUpdateHTTPClient: UpdateHTTPClient {
+            var responses: [UpdateHTTPResponse]
+            var recordedETags: [String?] = []
+            var fetchCount: Int = 0
+
+            init(responses: [UpdateHTTPResponse]) {
+                self.responses = responses
+            }
+
+            func fetch(url: URL, etag: String?, userAgent: String) async throws -> UpdateHTTPResponse {
+                fetchCount += 1
+                recordedETags.append(etag)
+                if !responses.isEmpty {
+                    return responses.removeFirst()
+                }
+                return UpdateHTTPResponse(statusCode: 500, data: Data())
+            }
+        }
+
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macray-update-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let cacheURL = dir.appendingPathComponent("update_cache.json")
+
+        let releaseJSON = """
+        {
+          "tag_name": "v2.4.0",
+          "name": "MacRay v2.4.0",
+          "body": "- Improved stability",
+          "html_url": "https://github.com/KingKemal/MacRay/releases/tag/v2.4.0",
+          "assets": []
+        }
+        """
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        let resetEpoch = Int(t0.addingTimeInterval(3_600).timeIntervalSince1970)
+        let client = MockUpdateHTTPClient(responses: [
+            UpdateHTTPResponse(statusCode: 200, data: Data(releaseJSON.utf8), headers: ["ETag": "\"etag-v240\""]),
+            UpdateHTTPResponse(statusCode: 304, data: Data(), headers: [:]),
+            UpdateHTTPResponse(statusCode: 403, data: Data(), headers: ["X-RateLimit-Reset": "\(resetEpoch)"]),
+        ])
+
+        let service = UpdateService(
+            currentVersionString: "2.3.0",
+            checkIntervalSeconds: 86_400,
+            cacheFileURL: cacheURL,
+            httpClient: client
+        )
+
+        // 1. Initial check fetches 200 and stores ETag + ReleaseInfo
+        let first = await service.checkForUpdatesDetailed(force: false, lastCheckDate: nil, now: t0)
+        if case .updateAvailable(let info) = first.result {
+            #expect(info.versionString == "2.4.0")
+        } else {
+            Issue.record("Expected updateAvailable, got \(first.result)")
+        }
+        #expect(await client.fetchCount == 1)
+
+        // 2. Subsequent automatic check inside 24h is skipped from cache (0 network calls)
+        let skipped = await service.checkForUpdatesDetailed(force: false, lastCheckDate: nil, now: t0.addingTimeInterval(600))
+        #expect(skipped.result == .skippedRecentlyChecked)
+        #expect(skipped.latestRelease?.versionString == "2.4.0")
+        #expect(await client.fetchCount == 1)
+
+        // 3. Manual refresh sends If-None-Match ETag and handles 304 Not Modified cleanly
+        let notModified = await service.checkForUpdatesDetailed(force: true, lastCheckDate: nil, now: t0.addingTimeInterval(1_200))
+        if case .updateAvailable(let info) = notModified.result {
+            #expect(info.versionString == "2.4.0")
+        } else {
+            Issue.record("Expected cached updateAvailable on 304, got \(notModified.result)")
+        }
+        #expect(await client.recordedETags.last == "\"etag-v240\"")
+        #expect(await client.fetchCount == 2)
+
+        // 4. Rate-limit 403 activates persistent backoff (survives restart via cache file!)
+        let rateLimited = await service.checkForUpdatesDetailed(force: true, lastCheckDate: nil, now: t0.addingTimeInterval(1_300))
+        if case .rateLimited(let retryAfter) = rateLimited.result {
+            #expect(retryAfter != nil)
+        } else {
+            Issue.record("Expected rateLimited, got \(rateLimited.result)")
+        }
+        #expect(await client.fetchCount == 3)
+
+        // Simulate fresh app launch loading the same cache file -> automatic check skips silently!
+        let restartedService = UpdateService(
+            currentVersionString: "2.3.0",
+            checkIntervalSeconds: 86_400,
+            cacheFileURL: cacheURL,
+            httpClient: client
+        )
+        let afterRestart = await restartedService.checkForUpdatesDetailed(force: false, lastCheckDate: nil, now: t0.addingTimeInterval(1_400))
+        #expect(afterRestart.result == .skippedRecentlyChecked)
+        #expect(await client.fetchCount == 3)
     }
 
     @Test("Every v1.3 localization key has non-empty EN, RU, and TH translations")

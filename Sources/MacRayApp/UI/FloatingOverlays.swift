@@ -12,14 +12,14 @@ private final class FloatingTranslatorPanel: NSPanel {
     }
 }
 
-/// Manages the native macOS Menu Bar `NSStatusItem`, anchored `NSPopover` (compact `~560×370`),
+/// Manages the native macOS Menu Bar `NSStatusItem`, anchored `NSPopover` (`740×400` default, `700×360` min),
 /// detachable corner-resizable Liquid Glass floating `NSPanel`, and `⌘⇧F` ~84% screen expand mode.
 @MainActor
 public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWindowDelegate {
     public static let shared = StatusBarPopoverController()
 
-    public static let minSize = NSSize(width: 520, height: 340)
-    public static let defaultTranslatorSize = NSSize(width: 560, height: 370)
+    public static let minSize = NSSize(width: 700, height: 360)
+    public static let defaultTranslatorSize = NSSize(width: 740, height: 400)
     public static let maxSize = NSSize(width: 1440, height: 1000)
 
     private var statusItem: NSStatusItem?
@@ -28,7 +28,10 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     private weak var appState: MacRayAppState?
     private var currentContentSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
     private var preExpandSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
+    private var savedFloatingPanelOrigin: NSPoint?
     private var isClosingWithAnimation: Bool = false
+    private var isTransitioningPresentationMode: Bool = false
+    private var isExplicitClose: Bool = false
     private var themeObserver: NSObjectProtocol?
 
     private override init() {
@@ -139,6 +142,27 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         }
     }
 
+    /// Keeps the anchored popover open while the user is pinned, typing/viewing translation,
+    /// recording voice input, or browsing Settings/Onboarding so focus switches do not discard work.
+    public func shouldHoldPopoverOpen(for state: MacRayAppState) -> Bool {
+        if state.isTranslatorPinned || state.isShowingSettingsInWindow || state.showOnboarding {
+            return true
+        }
+        if state.isTranslatingInPopover || state.isStreamingAI {
+            return true
+        }
+        if state.voiceService.isRecording || state.voiceService.isTranscribing {
+            return true
+        }
+        let hasInput = !state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let hasOutput = !state.translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return hasInput || hasOutput
+    }
+
+    public func syncPopoverBehavior(for state: MacRayAppState) {
+        popover.behavior = shouldHoldPopoverOpen(for: state) ? .applicationDefined : .transient
+    }
+
     public func showPopover(state: MacRayAppState) {
         if statusItem == nil {
             install(state: state)
@@ -152,7 +176,11 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         ensureHostingController(state: state)
         guard let button = statusItem?.button else { return }
         isClosingWithAnimation = false
-        popover.behavior = state.isTranslatorPinned ? .applicationDefined : .transient
+        isExplicitClose = false
+        let clamped = clampSize(currentContentSize, for: button.window?.screen)
+        currentContentSize = clamped
+        popover.contentSize = clamped
+        syncPopoverBehavior(for: state)
 
         if !popover.isShown {
             state.isShowingSettingsInWindow = false
@@ -174,12 +202,14 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
 
     public func closePopover() {
         if let panel = floatingPanel, panel.isVisible {
+            savedFloatingPanelOrigin = panel.frame.origin
             panel.orderOut(nil)
             appState?.isPopoverContentExpanded = false
             return
         }
         guard popover.isShown, !isClosingWithAnimation else { return }
         isClosingWithAnimation = true
+        isExplicitClose = true
         if let state = appState {
             withAnimation(.easeIn(duration: 0.16)) {
                 state.isPopoverContentExpanded = false
@@ -188,24 +218,36 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 155_000_000)
             guard let self else { return }
-            self.popover.performClose(nil)
+            self.popover.close()
             self.isClosingWithAnimation = false
+            self.isExplicitClose = false
         }
     }
 
     public func setPinned(_ pinned: Bool) {
-        popover.behavior = pinned ? .applicationDefined : .transient
+        if let state = appState {
+            syncPopoverBehavior(for: state)
+        } else {
+            popover.behavior = pinned ? .applicationDefined : .transient
+        }
     }
 
     public func setFloatingDetached(_ detached: Bool, state: MacRayAppState) {
         state.isFloatingPanelDetached = detached
         if detached {
-            popover.performClose(nil)
+            isTransitioningPresentationMode = true
+            if popover.isShown {
+                popover.close()
+            }
             showFloatingPanel(state: state, targetSize: currentContentSize)
+            isTransitioningPresentationMode = false
         } else {
-            floatingPanel?.orderOut(nil)
+            if let panel = floatingPanel {
+                savedFloatingPanelOrigin = panel.frame.origin
+                panel.orderOut(nil)
+            }
             state.isExpandedReadingMode = false
-            currentContentSize = Self.defaultTranslatorSize
+            currentContentSize = clampSize(currentContentSize)
             showPopover(state: state)
         }
     }
@@ -215,26 +257,29 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         state.isExpandedReadingMode = targetExpanded
         if targetExpanded {
             preExpandSize = currentContentSize
-            let visible = (floatingPanel?.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
-                ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+            let visible = activeScreenVisibleFrame(for: floatingPanel?.screen)
             let expandedSize = NSSize(
                 width: min(Self.maxSize.width, max(820, round(visible.width * 0.82))),
                 height: min(Self.maxSize.height, max(540, round(visible.height * 0.84)))
             )
             state.isFloatingPanelDetached = true
-            popover.performClose(nil)
-            showFloatingPanel(state: state, targetSize: expandedSize)
+            isTransitioningPresentationMode = true
+            if popover.isShown {
+                popover.close()
+            }
+            showFloatingPanel(state: state, targetSize: expandedSize, forceCenter: true)
+            isTransitioningPresentationMode = false
         } else {
             let compactSize = preExpandSize.width >= Self.minSize.width ? preExpandSize : Self.defaultTranslatorSize
             updatePopoverSize(compactSize, animated: true)
             if let panel = floatingPanel, panel.isVisible {
-                centerPanel(panel, size: compactSize, animated: true)
+                positionPanel(panel, size: compactSize, forceCenter: true, animated: true)
             }
         }
     }
 
-    private func showFloatingPanel(state: MacRayAppState, targetSize: NSSize) {
-        let clamped = clampSize(targetSize)
+    private func showFloatingPanel(state: MacRayAppState, targetSize: NSSize, forceCenter: Bool = false) {
+        let clamped = clampSize(targetSize, for: floatingPanel?.screen)
         currentContentSize = clamped
         state.isPopoverContentExpanded = true
 
@@ -256,6 +301,8 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             p.standardWindowButton(.zoomButton)?.isHidden = true
             p.isMovableByWindowBackground = true
             p.isFloatingPanel = true
+            p.hidesOnDeactivate = false
+            p.isReleasedWhenClosed = false
             p.level = .floating
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             p.isOpaque = false
@@ -269,37 +316,72 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             panel = p
         }
 
-        centerPanel(panel, size: clamped, animated: panel.isVisible)
+        positionPanel(panel, size: clamped, forceCenter: forceCenter, animated: panel.isVisible)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
     }
 
-    private func centerPanel(_ panel: NSPanel, size: NSSize, animated: Bool) {
-        let screenFrame = (panel.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
+    private func activeScreenVisibleFrame(for preferredScreen: NSScreen? = nil) -> NSRect {
+        (preferredScreen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
             ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-        let origin = NSPoint(
-            x: round(screenFrame.midX - size.width * 0.5),
-            y: round(screenFrame.midY - size.height * 0.5)
-        )
-        panel.setFrame(NSRect(origin: origin, size: size), display: true, animate: animated)
     }
 
-    private func clampSize(_ proposed: NSSize) -> NSSize {
-        NSSize(
-            width: min(max(proposed.width, Self.minSize.width), Self.maxSize.width),
-            height: min(max(proposed.height, Self.minSize.height), Self.maxSize.height)
+    private func clampedFrameOnScreen(_ proposed: NSRect, screen: NSScreen?) -> NSRect {
+        let visible = activeScreenVisibleFrame(for: screen)
+        let margin: CGFloat = 12
+        let maxW = max(Self.minSize.width, visible.width - margin * 2)
+        let maxH = max(Self.minSize.height, visible.height - margin * 2)
+        let width = min(max(proposed.size.width, Self.minSize.width), min(Self.maxSize.width, maxW))
+        let height = min(max(proposed.size.height, Self.minSize.height), min(Self.maxSize.height, maxH))
+
+        let minX = visible.minX + margin
+        let maxX = max(minX, visible.maxX - width - margin)
+        let minY = visible.minY + margin
+        let maxY = max(minY, visible.maxY - height - margin)
+
+        let originX = min(max(round(proposed.origin.x), minX), maxX)
+        let originY = min(max(round(proposed.origin.y), minY), maxY)
+        return NSRect(x: originX, y: originY, width: round(width), height: round(height))
+    }
+
+    private func positionPanel(_ panel: NSPanel, size: NSSize, forceCenter: Bool, animated: Bool) {
+        let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first
+        let visible = activeScreenVisibleFrame(for: screen)
+        let preferredOrigin: NSPoint
+        if !forceCenter, let savedOrigin = savedFloatingPanelOrigin {
+            preferredOrigin = savedOrigin
+        } else {
+            preferredOrigin = NSPoint(
+                x: round(visible.midX - size.width * 0.5),
+                y: round(visible.midY - size.height * 0.5)
+            )
+        }
+        let targetFrame = clampedFrameOnScreen(NSRect(origin: preferredOrigin, size: size), screen: screen)
+        panel.setFrame(targetFrame, display: true, animate: animated)
+    }
+
+    private func clampSize(_ proposed: NSSize, for preferredScreen: NSScreen? = nil) -> NSSize {
+        let visible = activeScreenVisibleFrame(for: preferredScreen)
+        let screenCapWidth = max(Self.minSize.width, visible.width - 24)
+        let screenCapHeight = max(Self.minSize.height, visible.height - 40)
+        return NSSize(
+            width: min(max(proposed.width, Self.minSize.width), min(Self.maxSize.width, screenCapWidth)),
+            height: min(max(proposed.height, Self.minSize.height), min(Self.maxSize.height, screenCapHeight))
         )
     }
 
     public func updatePopoverSize(_ proposed: NSSize, animated: Bool = false) {
-        let clamped = clampSize(proposed)
+        let activeScreen = (floatingPanel?.isVisible == true ? floatingPanel?.screen : statusItem?.button?.window?.screen)
+        let clamped = clampSize(proposed, for: activeScreen)
         currentContentSize = clamped
         if let panel = floatingPanel, panel.isVisible {
             var frame = panel.frame
             let deltaH = clamped.height - frame.size.height
             frame.size = clamped
             frame.origin.y -= deltaH
-            panel.setFrame(frame, display: true, animate: animated)
+            let safeFrame = clampedFrameOnScreen(frame, screen: panel.screen)
+            panel.setFrame(safeFrame, display: true, animate: animated)
+            savedFloatingPanelOrigin = safeFrame.origin
             return
         }
         if animated {
@@ -320,22 +402,49 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         return currentContentSize
     }
 
+    public func popoverShouldClose(_ popover: NSPopover) -> Bool {
+        if isExplicitClose || isClosingWithAnimation || isTransitioningPresentationMode {
+            return true
+        }
+        guard let state = appState else { return true }
+        return !shouldHoldPopoverOpen(for: state)
+    }
+
     public func popoverDidClose(_ notification: Notification) {
         isClosingWithAnimation = false
+        isExplicitClose = false
+        guard !isTransitioningPresentationMode else { return }
         if !(floatingPanel?.isVisible ?? false) {
             appState?.isPopoverContentExpanded = false
-            appState?.isTranslatorPinned = false
         }
-        popover.behavior = .transient
+        if let state = appState {
+            syncPopoverBehavior(for: state)
+        } else {
+            popover.behavior = .transient
+        }
     }
 
     public func windowWillClose(_ notification: Notification) {
+        if let panel = floatingPanel {
+            savedFloatingPanelOrigin = panel.frame.origin
+        }
         appState?.isPopoverContentExpanded = false
+    }
+
+    public func windowDidMove(_ notification: Notification) {
+        if let panel = floatingPanel, panel.isVisible {
+            savedFloatingPanelOrigin = panel.frame.origin
+        }
     }
 
     public func windowDidResize(_ notification: Notification) {
         if let panel = floatingPanel, panel.isVisible {
+            let safeFrame = clampedFrameOnScreen(panel.frame, screen: panel.screen)
+            if safeFrame != panel.frame {
+                panel.setFrame(safeFrame, display: true, animate: false)
+            }
             currentContentSize = panel.contentLayoutRect.size
+            savedFloatingPanelOrigin = panel.frame.origin
         }
     }
 }

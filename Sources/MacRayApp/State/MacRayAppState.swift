@@ -141,6 +141,7 @@ public final class MacRayAppState {
     private var pendingHistoryCommitTask: Task<Void, Never>?
     private var finalizedHistoryGeneration: UInt64?
     private var lastCompletedSnapshot: (sourceLang: String, targetLang: String, sourceText: String, translatedText: String)?
+    private var lastTranslatedSignature: (text: String, source: String, target: String, tone: String, mode: TranslationRoutingMode)?
 
     public var localizer: MacRayLocalizer {
         MacRayLocalizer(selectedLanguageCode: settings.uiLanguageCode)
@@ -246,7 +247,7 @@ public final class MacRayAppState {
             await self.errorLogService.log(
                 .info,
                 category: "App",
-                message: "Started MacRay v\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild)); accessibility=\(self.permissions.accessibilityGranted); eventTap=\(self.isEventTapRunning)"
+                message: "Started MacRay [macOS Desktop / arm64] v\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild)); bundle=\(Bundle.main.bundleIdentifier ?? "com.kingkemal.macray"); accessibility=\(self.permissions.accessibilityGranted); eventTap=\(self.isEventTapRunning)"
             )
 
             if !loadedSettings.hasCompletedOnboarding {
@@ -577,13 +578,36 @@ public final class MacRayAppState {
             if manual {
                 showToast(updateStatusText ?? "")
             }
-        case .failed(let message):
-            await errorLogService.log(.warn, category: "Update", message: "Update check failed: \(message)")
+        case .rateLimited(let retryAfter):
+            let formattedTime: String? = retryAfter.map { date in
+                let fmt = DateFormatter()
+                fmt.dateFormat = "HH:mm"
+                return fmt.string(from: date)
+            }
             if manual {
+                if let formattedTime {
+                    updateStatusText = localizer.languageCode == "ru"
+                        ? "Временный лимит GitHub API — повторите после \(formattedTime)"
+                        : "GitHub API rate limit active — try again after \(formattedTime)"
+                } else {
+                    updateStatusText = localizer.languageCode == "ru"
+                        ? "Временный лимит GitHub API — повторите позже"
+                        : "GitHub API rate limit active — try again later"
+                }
+                showToast(updateStatusText ?? "")
+            } else {
+                let untilNote = formattedTime.map { " until \($0)" } ?? ""
+                await errorLogService.log(.info, category: "Update", message: "GitHub Releases check deferred by rate-limit backoff\(untilNote)")
+            }
+        case .failed(let message):
+            if manual {
+                await errorLogService.log(.warn, category: "Update", message: "Manual update check failed: \(message)")
                 updateStatusText = localizer.languageCode == "ru"
                     ? "Не удалось проверить обновления: \(message)"
                     : "Update check failed: \(message)"
                 showToast(updateStatusText ?? "")
+            } else {
+                await errorLogService.log(.info, category: "Update", message: "Automatic update check deferred: \(message)")
             }
         }
     }
@@ -890,7 +914,7 @@ public final class MacRayAppState {
         selectedToneID = presetID
         activeRefinementID = nil
         if !translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            triggerPopoverTranslation(finalizeHistory: true)
+            triggerPopoverTranslation(finalizeHistory: true, force: true)
         }
     }
 
@@ -922,11 +946,35 @@ public final class MacRayAppState {
         Instruction: \(preset.systemPrompt)
         Output ONLY the rewritten text cleanly with no commentary or quotes.
         """
-        isStreamingAI = true
-        translatorOutputText = ""
+        let previousOutput = translatorOutputText
 
         activeTranslationTask = Task { [weak self] in
             guard let self else { return }
+            let eligibility = await self.translationRouter.checkProviderEligibility(
+                providerKey: streamSpec.providerKey,
+                providerDisplayName: streamSpec.providerDisplayName,
+                text: baseText,
+                baseURL: streamSpec.baseURL,
+                model: streamSpec.model
+            )
+            guard eligibility.allowed else {
+                self.isStreamingAI = false
+                self.isTranslatingInPopover = false
+                self.activeRefinementID = nil
+                self.translatorFallbackShortHint = eligibility.shortHint
+                self.translatorFallbackDetail = eligibility.fallbackReason
+                let isRU = self.localizer.languageCode == "ru"
+                let isTooLarge = eligibility.shortHint?.contains("413") == true
+                self.showToast(
+                    isTooLarge
+                        ? (isRU ? "Текст слишком большой для лимита \(streamSpec.providerDisplayName)" : "Text exceeds \(streamSpec.providerDisplayName) size limit")
+                        : (isRU ? "Временный лимит запросов \(streamSpec.providerDisplayName) — попробуйте чуть позже" : "\(streamSpec.providerDisplayName) rate limit active — try again shortly")
+                )
+                return
+            }
+
+            self.isStreamingAI = true
+            self.translatorOutputText = ""
             do {
                 let req = MacRayAIRequest(
                     provider: streamSpec.provider,
@@ -945,6 +993,7 @@ public final class MacRayAppState {
                     self.translatorEngineSource = streamSpec.engineBadge
                 }
                 guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                await self.translationRouter.clearProviderCooldown(streamSpec.providerKey)
                 self.isStreamingAI = false
                 self.activeRefinementID = nil
                 await self.handlePopoverTranslationSuccess(
@@ -959,7 +1008,27 @@ public final class MacRayAppState {
                 self.isStreamingAI = false
                 self.isTranslatingInPopover = false
                 self.activeRefinementID = nil
-                self.showToast(error.localizedDescription)
+                if self.translatorOutputText.isEmpty {
+                    self.translatorOutputText = previousOutput
+                }
+                let parsed = self.parseStreamingError(error, providerDisplayName: streamSpec.providerDisplayName)
+                let recorded = await self.translationRouter.recordProviderFailure(
+                    providerKey: streamSpec.providerKey,
+                    providerDisplayName: streamSpec.providerDisplayName,
+                    statusCode: parsed.statusCode,
+                    serverMessage: parsed.message,
+                    retryAfterSeconds: parsed.retryAfterSeconds
+                )
+                self.translatorFallbackShortHint = recorded.shortHint
+                self.translatorFallbackDetail = recorded.fallbackReason
+                let isRU = self.localizer.languageCode == "ru"
+                if parsed.statusCode == 413 {
+                    self.showToast(isRU ? "Текст слишком большой для лимита \(streamSpec.providerDisplayName)" : "Text exceeds \(streamSpec.providerDisplayName) request size limit")
+                } else if parsed.statusCode == 429 {
+                    self.showToast(isRU ? "Лимит запросов \(streamSpec.providerDisplayName) — попробуйте чуть позже" : "\(streamSpec.providerDisplayName) rate limit reached — please wait")
+                } else {
+                    self.showToast(recorded.shortHint)
+                }
             }
         }
     }
@@ -1006,6 +1075,7 @@ public final class MacRayAppState {
         pendingHistoryCommitTask = nil
         finalizedHistoryGeneration = nil
         lastCompletedSnapshot = nil
+        lastTranslatedSignature = nil
         translationGeneration &+= 1
         translatorSourceText = ""
         translatorOutputText = ""
@@ -1063,8 +1133,33 @@ public final class MacRayAppState {
         )
     }
 
+    /// Adaptive typing debounce so fast typing never floods cloud AI providers (Groq/Gemini/OpenRouter)
+    /// while keeping local Apple Offline translations snappy.
+    public func recommendedTypingDebounceNanoseconds(for trimmedText: String) -> UInt64 {
+        let routeConfig = buildCurrentTranslationConfig()
+        let usesCloudAI: Bool = {
+            switch routeConfig.routingMode {
+            case .appleOfflineOnly:
+                return false
+            case .geminiAPI:
+                return routeConfig.hasGeminiKey
+            case .openAICompatible:
+                return routeConfig.canAttemptOpenAIProvider && routeConfig.openAIPreset != .ollama
+            case .auto:
+                return routeConfig.hasGeminiKey
+                    || (routeConfig.hasOpenAIKey && routeConfig.canAttemptOpenAIProvider && routeConfig.openAIPreset != .ollama)
+            }
+        }()
+        if !usesCloudAI {
+            return 380_000_000
+        }
+        return trimmedText.count > 300 ? 1_100_000_000 : 850_000_000
+    }
+
     private func buildStreamingSpec(for config: TranslationRequestConfig) -> (
         provider: ProviderCredentialRef,
+        providerKey: String,
+        providerDisplayName: String,
         apiKey: String,
         model: String,
         baseURL: String,
@@ -1075,27 +1170,116 @@ public final class MacRayAppState {
             return nil
         case .geminiAPI:
             guard let key = config.geminiAPIKey, !key.isEmpty else { return nil }
-            return (.gemini, key, ProviderCredentialRef.gemini.defaultModel, ProviderCredentialRef.gemini.defaultBaseURL, .geminiAI)
+            return (
+                .gemini,
+                TranslationRouterService.geminiProviderKey,
+                "Gemini",
+                key,
+                ProviderCredentialRef.gemini.defaultModel,
+                ProviderCredentialRef.gemini.defaultBaseURL,
+                .geminiAI
+            )
         case .openAICompatible:
             guard config.canAttemptOpenAIProvider else { return nil }
             let ref = mappedOpenAICredentialRef(for: config.openAIPreset)
-            return (ref, config.openAIAPIKey ?? "", config.openAIModel, config.openAIBaseURL, .openAICompatible(config.openAIPreset))
+            return (
+                ref,
+                TranslationRouterService.providerKey(for: config.openAIPreset),
+                config.openAIPreset.displayName,
+                config.openAIAPIKey ?? "",
+                config.openAIModel,
+                config.openAIBaseURL,
+                .openAICompatible(config.openAIPreset)
+            )
         case .auto:
             if config.canAttemptOpenAIProvider {
                 let ref = mappedOpenAICredentialRef(for: config.openAIPreset)
-                return (ref, config.openAIAPIKey ?? "", config.openAIModel, config.openAIBaseURL, .openAICompatible(config.openAIPreset))
+                return (
+                    ref,
+                    TranslationRouterService.providerKey(for: config.openAIPreset),
+                    config.openAIPreset.displayName,
+                    config.openAIAPIKey ?? "",
+                    config.openAIModel,
+                    config.openAIBaseURL,
+                    .openAICompatible(config.openAIPreset)
+                )
             }
             if let key = config.geminiAPIKey, !key.isEmpty {
-                return (.gemini, key, ProviderCredentialRef.gemini.defaultModel, ProviderCredentialRef.gemini.defaultBaseURL, .geminiAI)
+                return (
+                    .gemini,
+                    TranslationRouterService.geminiProviderKey,
+                    "Gemini",
+                    key,
+                    ProviderCredentialRef.gemini.defaultModel,
+                    ProviderCredentialRef.gemini.defaultBaseURL,
+                    .geminiAI
+                )
             }
             return nil
         }
     }
 
+    private func parseStreamingError(
+        _ error: Error,
+        providerDisplayName: String
+    ) -> (statusCode: Int?, message: String, retryAfterSeconds: TimeInterval?) {
+        if let aiErr = error as? MacRayAIClientError {
+            switch aiErr {
+            case .httpError(let statusCode, let rawBody):
+                let parsedMsg = TranslationProviderError.parseServerErrorMessage(
+                    from: Data(rawBody.utf8),
+                    statusCode: statusCode
+                )
+                let retryAfter = TranslationProviderError.parseRetryAfterSeconds(serverMessage: parsedMsg)
+                return (statusCode, parsedMsg, retryAfter)
+            default:
+                return (nil, aiErr.localizedDescription, nil)
+            }
+        }
+        if let providerErr = error as? TranslationProviderError {
+            return (providerErr.statusCode, providerErr.serverMessage, providerErr.retryAfterSeconds)
+        }
+        return (nil, "\(providerDisplayName) error: \(error.localizedDescription)", nil)
+    }
+
     /// Routes translation according to `settings.translationRoutingMode` with smart auto-flip when
     /// target-language text is pasted into a manually locked source slot, monotonic generation guard,
-    /// and automatic fallback to Apple Offline.
-    public func triggerPopoverTranslation(finalizeHistory: Bool = false) {
+    /// HTTP 413/429 protection, single-attempt deduplication, and calm fallback to Apple Offline.
+    public func triggerPopoverTranslation(finalizeHistory: Bool = false, force: Bool = false) {
+        let trimmed = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            activeTranslationTask?.cancel()
+            activeTranslationTask = nil
+            pendingHistoryCommitTask?.cancel()
+            pendingHistoryCommitTask = nil
+            lastCompletedSnapshot = nil
+            lastTranslatedSignature = nil
+            translatorOutputText = ""
+            translatorDetectedSourceCode = nil
+            translatorStatusNote = nil
+            isTranslatingInPopover = false
+            return
+        }
+
+        // Skip redundant re-requests when the exact text + language pair + tone + routing mode already succeeded
+        let candidateSignature = (
+            text: trimmed,
+            source: settings.translationSourceLanguage,
+            target: settings.translationTargetLanguage,
+            tone: selectedToneID,
+            mode: settings.translationRoutingMode
+        )
+        if !force,
+           !isTranslatingInPopover,
+           !translatorOutputText.isEmpty,
+           let lastSig = lastTranslatedSignature,
+           lastSig == candidateSignature {
+            if finalizeHistory {
+                commitCurrentTranslationToHistory()
+            }
+            return
+        }
+
         activeTranslationTask?.cancel()
         activeTranslationTask = nil
         pendingHistoryCommitTask?.cancel()
@@ -1104,15 +1288,6 @@ public final class MacRayAppState {
         translationGeneration &+= 1
         let requestGeneration = translationGeneration
         finalizedHistoryGeneration = finalizeHistory ? requestGeneration : nil
-
-        let trimmed = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            translatorOutputText = ""
-            translatorDetectedSourceCode = nil
-            translatorStatusNote = nil
-            isTranslatingInPopover = false
-            return
-        }
 
         // Smart Auto-Flip: if user pastes/types text clearly in the target language while source is manually locked
         // (e.g. left=Русский, right=ไทย, pasted Thai text), automatically flip left <-> right before translating!
@@ -1143,6 +1318,13 @@ public final class MacRayAppState {
             translatorEngineSource = .appleOffline
             translatorStatusNote = nil
             isTranslatingInPopover = false
+            lastTranslatedSignature = (
+                text: trimmed,
+                source: settings.translationSourceLanguage,
+                target: settings.translationTargetLanguage,
+                tone: selectedToneID,
+                mode: settings.translationRoutingMode
+            )
             return
         }
 
@@ -1169,18 +1351,28 @@ public final class MacRayAppState {
 
             activeTranslationTask = Task { [weak self] in
                 guard let self else { return }
+                var attemptedProviders: Set<String> = []
+                var primaryFallbackReason: String?
+                var primaryShortHint: String?
 
                 if let streamingSpec {
-                    self.isStreamingAI = true
-                    var streamedOutput = ""
-                    let srcName = TranslatorLanguageOption.label(for: resolvedSource)
-                    let dstName = TranslatorLanguageOption.label(for: target)
-                    let systemPrompt = """
-                    You are MacRay, a precision translator. Translate the user text from \(srcName) (\(resolvedSource)) into \(dstName) (\(target)).
-                    Style / tone: \(tonePrompt)
-                    Preserve line breaks, formatting, code identifiers, and URLs cleanly. Output ONLY the translated text.
-                    """
-                    do {
+                    attemptedProviders.insert(streamingSpec.providerKey)
+                    let eligibility = await self.translationRouter.checkProviderEligibility(
+                        providerKey: streamingSpec.providerKey,
+                        providerDisplayName: streamingSpec.providerDisplayName,
+                        text: trimmed,
+                        baseURL: streamingSpec.baseURL,
+                        model: streamingSpec.model
+                    )
+
+                    if eligibility.allowed {
+                        let srcName = TranslatorLanguageOption.label(for: resolvedSource)
+                        let dstName = TranslatorLanguageOption.label(for: target)
+                        let systemPrompt = """
+                        You are MacRay, a precision translator. Translate the user text from \(srcName) (\(resolvedSource)) into \(dstName) (\(target)).
+                        Style / tone: \(tonePrompt)
+                        Preserve line breaks, formatting, code identifiers, and URLs cleanly. Output ONLY the translated text.
+                        """
                         let req = MacRayAIRequest(
                             provider: streamingSpec.provider,
                             apiKey: streamingSpec.apiKey,
@@ -1190,38 +1382,79 @@ public final class MacRayAppState {
                             userText: trimmed,
                             timeoutSeconds: 18
                         )
-                        for try await chunk in await MacRayAIClient.shared.streamText(req) {
+
+                        for attempt in 0..<2 {
                             guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
-                            streamedOutput += chunk
-                            self.translatorOutputText = streamedOutput
-                            self.translatorEngineSource = streamingSpec.engineBadge
+                            self.isStreamingAI = true
+                            var streamedOutput = ""
+                            do {
+                                for try await chunk in await MacRayAIClient.shared.streamText(req) {
+                                    guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                                    streamedOutput += chunk
+                                    self.translatorOutputText = streamedOutput
+                                    self.translatorEngineSource = streamingSpec.engineBadge
+                                }
+                                self.isStreamingAI = false
+                                let finalClean = streamedOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+                                if !finalClean.isEmpty {
+                                    guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                                    await self.translationRouter.clearProviderCooldown(streamingSpec.providerKey)
+                                    await self.handlePopoverTranslationSuccess(
+                                        sourceText: trimmed,
+                                        translatedText: finalClean,
+                                        resolvedSource: resolvedSource,
+                                        source: streamingSpec.engineBadge,
+                                        fallbackShortHint: nil,
+                                        fallbackDetail: nil,
+                                        generation: requestGeneration
+                                    )
+                                    return
+                                }
+                                primaryFallbackReason = "\(streamingSpec.providerDisplayName) returned empty response"
+                                primaryShortHint = "\(streamingSpec.providerDisplayName) empty"
+                                break
+                            } catch {
+                                self.isStreamingAI = false
+                                if Task.isCancelled { return }
+                                let parsed = self.parseStreamingError(
+                                    error,
+                                    providerDisplayName: streamingSpec.providerDisplayName
+                                )
+                                // Single short cancellable retry for brief HTTP 429 windows (<= 2.5s)
+                                if parsed.statusCode == 429,
+                                   attempt == 0,
+                                   let delay = parsed.retryAfterSeconds,
+                                   delay > 0,
+                                   delay <= 2.5 {
+                                    let clampedDelay = max(0.6, min(delay, 2.5))
+                                    try? await Task.sleep(nanoseconds: UInt64(clampedDelay * 1_000_000_000))
+                                    continue
+                                }
+                                let recorded = await self.translationRouter.recordProviderFailure(
+                                    providerKey: streamingSpec.providerKey,
+                                    providerDisplayName: streamingSpec.providerDisplayName,
+                                    statusCode: parsed.statusCode,
+                                    serverMessage: parsed.message,
+                                    retryAfterSeconds: parsed.retryAfterSeconds
+                                )
+                                primaryFallbackReason = recorded.fallbackReason
+                                primaryShortHint = recorded.shortHint
+                                break
+                            }
                         }
-                        self.isStreamingAI = false
-                        let finalClean = streamedOutput.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !finalClean.isEmpty {
-                            guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
-                            await self.handlePopoverTranslationSuccess(
-                                sourceText: trimmed,
-                                translatedText: finalClean,
-                                resolvedSource: resolvedSource,
-                                source: streamingSpec.engineBadge,
-                                fallbackShortHint: nil,
-                                fallbackDetail: nil,
-                                generation: requestGeneration
-                            )
-                            return
-                        }
-                    } catch {
-                        self.isStreamingAI = false
-                        if Task.isCancelled { return }
+                    } else {
+                        primaryFallbackReason = eligibility.fallbackReason
+                        primaryShortHint = eligibility.shortHint
                     }
                 }
 
-                let (aiResult, fallbackReason, shortHint) = await self.translationRouter.tryAIProviders(
+                // Only try secondary AI providers in `.auto` mode — NEVER double-call the provider that just failed!
+                let (aiResult, secondaryReason, secondaryHint) = await self.translationRouter.tryAIProviders(
                     trimmed,
                     sourceCode: resolvedSource,
                     targetCode: target,
-                    config: routeConfig
+                    config: routeConfig,
+                    skipProviders: attemptedProviders
                 )
                 guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
                 if let aiResult, !aiResult.translatedText.isEmpty {
@@ -1235,14 +1468,21 @@ public final class MacRayAppState {
                         generation: requestGeneration
                     )
                 } else {
-                    self.translatorFallbackShortHint = shortHint
-                    self.translatorFallbackDetail = fallbackReason
-                    if let fallbackReason {
-                        await self.errorLogService.log(
-                            .warn,
-                            category: "Translator",
-                            message: "AI provider fallback to Apple Offline (\(resolvedSource)->\(target)): \(fallbackReason)"
-                        )
+                    let finalReason = [primaryFallbackReason, secondaryReason]
+                        .compactMap { $0 }
+                        .joined(separator: "; ")
+                    let finalHint = primaryShortHint ?? secondaryHint
+                    self.translatorFallbackShortHint = finalHint
+                    self.translatorFallbackDetail = finalReason.isEmpty ? nil : finalReason
+                    if !finalReason.isEmpty {
+                        let dedupKey = "\(finalHint ?? "ai-fallback"):\(resolvedSource)->\(target)"
+                        if await self.translationRouter.shouldEmitFallbackLog(dedupKey: dedupKey) {
+                            await self.errorLogService.log(
+                                .warn,
+                                category: "Translator",
+                                message: "AI provider fallback to Apple Offline (\(resolvedSource)->\(target)): \(finalReason)"
+                            )
+                        }
                     }
                     self.triggerNativeAppleTranslationSession(sourceCode: resolvedSource, targetCode: target)
                 }
@@ -1297,6 +1537,13 @@ public final class MacRayAppState {
 
         if isMeaningfulTranslation {
             lastCompletedSnapshot = (src, targetCode, cleanSrc, cleanDst)
+            lastTranslatedSignature = (
+                text: cleanSrc,
+                source: settings.translationSourceLanguage,
+                target: targetCode,
+                tone: selectedToneID,
+                mode: settings.translationRoutingMode
+            )
         } else {
             lastCompletedSnapshot = nil
         }
@@ -1402,13 +1649,16 @@ public final class MacRayAppState {
 
     public func copyErrorReportToClipboard() {
         Task {
+            let providerSummary = "\(settings.translationRoutingMode.rawValue) (OpenAI preset: \(settings.openAIPreset.displayName), model: \(settings.openAIModel), keyConfigured: \(hasOpenAIAPIKey))"
             let report = await errorLogService.buildDiagnosticReport(
                 appVersion: AppUpdateConfig.currentVersion,
                 buildNumber: AppUpdateConfig.currentBuild,
                 macOSVersion: ProcessInfo.processInfo.operatingSystemVersionString,
                 accessibilityGranted: permissions.accessibilityGranted,
                 eventTapRunning: isEventTapRunning,
-                hasGeminiKeyConfigured: hasGeminiAPIKey
+                hasGeminiKeyConfigured: hasGeminiAPIKey,
+                bundleIdentifier: Bundle.main.bundleIdentifier ?? "com.kingkemal.macray",
+                aiProviderSummary: providerSummary
             )
             await clipboardService.copyPlainText(report)
             if localizer.languageCode == "ru" {

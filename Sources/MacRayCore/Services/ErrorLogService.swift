@@ -61,7 +61,7 @@ public actor ErrorLogService {
         let dir = fileURL.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         if !FileManager.default.fileExists(atPath: fileURL.path) {
-            let header = "# MacRay Diagnostics Log (non-sensitive events only; no typed text, clipboard, passwords, or keys)\n"
+            let header = "# MacRay macOS Desktop (arm64) Diagnostics Log (non-sensitive events only; no typed text, clipboard, passwords, or keys)\n"
             try? Data(header.utf8).write(to: fileURL, options: .atomic)
         }
         return fileURL
@@ -106,22 +106,32 @@ public actor ErrorLogService {
         accessibilityGranted: Bool,
         eventTapRunning: Bool,
         hasGeminiKeyConfigured: Bool,
-        maxLogLines: Int = 60
+        maxLogLines: Int = 60,
+        platformBranch: String = "macOS Desktop (Apple Silicon arm64 — MacRay macOS, not iOS/iPhone)",
+        bundleIdentifier: String = "com.kingkemal.macray",
+        aiProviderSummary: String? = nil
     ) -> String {
         let lines = recentLines(limit: maxLogLines)
         var sections: [String] = [
             "MacRay Diagnostics Report",
             "=========================",
+            "Target Platform / Branch: \(platformBranch)",
+            "Bundle Identifier: \(bundleIdentifier)",
             "App Version: \(appVersion) (build \(buildNumber))",
             "Architecture: arm64 (Apple Silicon)",
             "macOS: \(macOSVersion)",
             "Accessibility Permission: \(accessibilityGranted ? "Granted" : "Not Granted")",
             "Event Tap Active: \(eventTapRunning ? "Running" : "Stopped")",
             "Gemini API Key: \(hasGeminiKeyConfigured ? "Configured in Keychain (redacted)" : "Not Configured (Apple Offline)")",
+        ]
+        if let aiProviderSummary, !aiProviderSummary.isEmpty {
+            sections.append("Translation Routing: \(aiProviderSummary)")
+        }
+        sections.append(contentsOf: [
             "Log File: \(fileURL.path)",
             "",
             "--- Recent Log Entries (\(lines.count)) ---",
-        ]
+        ])
         if lines.isEmpty {
             sections.append("(no log entries yet)")
         } else {

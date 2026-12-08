@@ -127,6 +127,7 @@ public struct MenuBarPopoverView: View {
             idealHeight: StatusBarPopoverController.defaultTranslatorSize.height,
             maxHeight: .infinity
         )
+        .clipped()
         .background(LiquidGlassPopoverCanvas())
         .overlay {
             LiquidGlassPopoverBorderOverlay(cornerRadius: 12)
@@ -136,11 +137,39 @@ public struct MenuBarPopoverView: View {
         .animation(.spring(response: 0.24, dampingFraction: 0.82), value: state.isPopoverContentExpanded)
         .environment(\.layoutDirection, state.localizer.isRightToLeft ? .rightToLeft : .leftToRight)
         .animation(.easeInOut(duration: 0.20), value: state.toastMessage)
+        .onExitCommand {
+            if isHistoryPopoverPresented {
+                isHistoryPopoverPresented = false
+            } else if state.isShowingSettingsInWindow {
+                withAnimation(.snappy(duration: 0.24)) {
+                    state.isShowingSettingsInWindow = false
+                }
+            } else {
+                StatusBarPopoverController.shared.closePopover()
+            }
+        }
         .onChange(of: state.isShowingSettingsInWindow) { _, showingSettings in
             syncPopoverHeightForMode(showingSettings: showingSettings || state.showOnboarding)
+            StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
         }
         .onChange(of: state.showOnboarding) { _, onboarding in
             syncPopoverHeightForMode(showingSettings: onboarding || state.isShowingSettingsInWindow)
+            StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
+        }
+        .onChange(of: state.translatorOutputText) { _, _ in
+            StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
+        }
+        .onChange(of: state.isTranslatingInPopover) { _, _ in
+            StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
+        }
+        .onChange(of: state.isStreamingAI) { _, _ in
+            StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
+        }
+        .onChange(of: state.isTranslatorPinned) { _, _ in
+            StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
+        }
+        .onChange(of: state.voiceService.isRecording) { _, _ in
+            StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
         }
         .translationTask(state.translationConfiguration) { session in
             let (text, generation) = await MainActor.run {
@@ -172,14 +201,16 @@ public struct MenuBarPopoverView: View {
             }
         }
         .onChange(of: state.translatorSourceText) { _, newValue in
+            StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
             debounceTask?.cancel()
             let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else {
                 state.clearTranslator()
                 return
             }
+            let debounceNanoseconds = state.recommendedTypingDebounceNanoseconds(for: trimmed)
             debounceTask = Task {
-                try? await Task.sleep(nanoseconds: 450_000_000)
+                try? await Task.sleep(nanoseconds: debounceNanoseconds)
                 guard !Task.isCancelled else { return }
                 state.triggerPopoverTranslation()
             }
@@ -268,155 +299,150 @@ public struct MenuBarPopoverView: View {
     }
 
     private var topLanguageBar: some View {
-        HStack(alignment: .center, spacing: 0) {
-            // Left header: Unified Apple Liquid Glass Pill Track (`Auto | Русский | English | …`)
-            HStack(alignment: .center, spacing: 0) {
-                LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                    HStack(alignment: .center, spacing: 2) {
-                        ForEach(visibleSourceTabs) { tab in
-                            let isSelected = state.settings.translationSourceLanguage == tab.code
-                            let displayTitle: String = {
-                                if tab.code == "auto", isSelected, let detected = state.translatorDetectedSourceCode {
-                                    return "Auto · \(TranslatorLanguageOption.label(for: detected))"
-                                }
-                                return tab.shortLabel
-                            }()
-                            LanguageTabPillView(
-                                title: displayTitle,
-                                isSelected: isSelected,
-                                matchedID: "sourceActivePill",
-                                namespace: sourceTabNamespace
-                            ) {
-                                HapticFeedback.light()
-                                withAnimation(.snappy(duration: 0.24)) {
-                                    state.settings.translationSourceLanguage = tab.code
-                                }
-                                state.persistSettings()
-                                state.triggerPopoverTranslation()
+        HStack(alignment: .center, spacing: 8) {
+            // Left track: Source language pills (`Auto | Русский | English | …`)
+            LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+                HStack(alignment: .center, spacing: 2) {
+                    ForEach(visibleSourceTabs) { tab in
+                        let isSelected = state.settings.translationSourceLanguage == tab.code
+                        let displayTitle: String = {
+                            if tab.code == "auto", isSelected, let detected = state.translatorDetectedSourceCode {
+                                let shortCode = String(detected.prefix(2)).uppercased()
+                                return "Auto · \(shortCode)"
                             }
-                        }
-
-                        sourceMoreMenu
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.leading, 14)
-            .padding(.trailing, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Right header: Unified Liquid Glass Language Track + Single Unified Utility Glass Capsule (`History | Pin | ⚙`)
-            HStack(alignment: .center, spacing: 8) {
-                LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                    HStack(alignment: .center, spacing: 2) {
-                        ForEach(visibleTargetTabs) { tab in
-                            let isSelected = state.settings.translationTargetLanguage == tab.code
-                            LanguageTabPillView(
-                                title: tab.shortLabel,
-                                isSelected: isSelected,
-                                matchedID: "targetActivePill",
-                                namespace: targetTabNamespace
-                            ) {
-                                HapticFeedback.light()
-                                withAnimation(.snappy(duration: 0.24)) {
-                                    state.settings.translationTargetLanguage = tab.code
-                                }
-                                state.persistSettings()
-                                state.triggerPopoverTranslation()
-                            }
-                        }
-
-                        targetMoreMenu
-                    }
-                }
-
-                Spacer(minLength: 4)
-
-                // Single sleek Apple Liquid Glass utility capsule (`History | Pin | ⚙`)
-                LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                    HStack(alignment: .center, spacing: 2) {
-                        if state.settings.translationHistoryEnabled {
-                            Button {
-                                HapticFeedback.light()
-                                isHistoryPopoverPresented.toggle()
-                            } label: {
-                                Image(systemName: "clock.arrow.circlepath")
-                            }
-                            .buttonStyle(GlassClusterIconButtonStyle(isActive: isHistoryPopoverPresented))
-                            .help(state.t("translator.history"))
-                            .popover(isPresented: $isHistoryPopoverPresented, arrowEdge: .bottom) {
-                                historyPopoverContent
-                            }
-
-                            clusterSeparator
-                        }
-
-                        Button {
-                            state.toggleExpandedWindow()
-                        } label: {
-                            Image(systemName: state.isExpandedReadingMode ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                        }
-                        .buttonStyle(GlassClusterIconButtonStyle(isActive: state.isExpandedReadingMode))
-                        .keyboardShortcut("f", modifiers: [.command, .shift])
-                        .help(state.localizer.languageCode == "ru" ? "Развернуть / свернуть окно (⌘⇧F)" : "Expand / restore window (⌘⇧F)")
-
-                        clusterSeparator
-
-                        Button {
-                            withAnimation(.snappy(duration: 0.20)) {
-                                if state.isFloatingPanelDetached {
-                                    state.toggleFloatingDetached()
-                                } else {
-                                    state.toggleTranslatorPin()
-                                }
-                            }
-                        } label: {
-                            Image(systemName: (state.isTranslatorPinned || state.isFloatingPanelDetached) ? "pin.fill" : "pin")
-                        }
-                        .buttonStyle(GlassClusterIconButtonStyle(isActive: state.isTranslatorPinned || state.isFloatingPanelDetached))
-                        .help(state.t("translator.pin"))
-                        .contextMenu {
-                            Button(state.isFloatingPanelDetached ? (state.localizer.languageCode == "ru" ? "Вернуть в поповер" : "Dock to Menu Bar") : (state.localizer.languageCode == "ru" ? "Открепить как окно" : "Detach as Floating Panel")) {
-                                state.toggleFloatingDetached()
-                            }
-                        }
-
-                        clusterSeparator
-
-                        Button {
+                            return tab.shortLabel
+                        }()
+                        LanguageTabPillView(
+                            title: displayTitle,
+                            isSelected: isSelected,
+                            matchedID: "sourceActivePill",
+                            namespace: sourceTabNamespace
+                        ) {
                             HapticFeedback.light()
                             withAnimation(.snappy(duration: 0.24)) {
-                                if state.availableRelease != nil {
-                                    state.selectedSection = .general
-                                }
-                                state.isShowingSettingsInWindow = true
+                                state.settings.translationSourceLanguage = tab.code
                             }
+                            state.persistSettings()
+                            state.triggerPopoverTranslation()
+                        }
+                    }
+
+                    sourceMoreMenu
+                }
+            }
+            .layoutPriority(1)
+
+            Spacer(minLength: 4)
+
+            // Right track: Target language pills (`ไทย | Русский | English | …`)
+            LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+                HStack(alignment: .center, spacing: 2) {
+                    ForEach(visibleTargetTabs) { tab in
+                        let isSelected = state.settings.translationTargetLanguage == tab.code
+                        LanguageTabPillView(
+                            title: tab.shortLabel,
+                            isSelected: isSelected,
+                            matchedID: "targetActivePill",
+                            namespace: targetTabNamespace
+                        ) {
+                            HapticFeedback.light()
+                            withAnimation(.snappy(duration: 0.24)) {
+                                state.settings.translationTargetLanguage = tab.code
+                            }
+                            state.persistSettings()
+                            state.triggerPopoverTranslation()
+                        }
+                    }
+
+                    targetMoreMenu
+                }
+            }
+            .layoutPriority(1)
+
+            // Sleek Apple Liquid Glass utility capsule (`History | Expand | Pin | ⚙`)
+            LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+                HStack(alignment: .center, spacing: 2) {
+                    if state.settings.translationHistoryEnabled {
+                        Button {
+                            HapticFeedback.light()
+                            isHistoryPopoverPresented.toggle()
                         } label: {
-                            ZStack(alignment: .topTrailing) {
-                                Image(systemName: "gearshape")
-                                if state.availableRelease != nil {
-                                    Circle()
-                                        .fill(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
-                                        .frame(width: 7, height: 7)
-                                        .overlay(Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1))
-                                        .offset(x: 3, y: -3)
-                                }
+                            Image(systemName: "clock.arrow.circlepath")
+                        }
+                        .buttonStyle(GlassClusterIconButtonStyle(isActive: isHistoryPopoverPresented))
+                        .help(state.t("translator.history"))
+                        .popover(isPresented: $isHistoryPopoverPresented, arrowEdge: .bottom) {
+                            historyPopoverContent
+                        }
+
+                        clusterSeparator
+                    }
+
+                    Button {
+                        state.toggleExpandedWindow()
+                    } label: {
+                        Image(systemName: state.isExpandedReadingMode ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                    }
+                    .buttonStyle(GlassClusterIconButtonStyle(isActive: state.isExpandedReadingMode))
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
+                    .help(state.localizer.languageCode == "ru" ? "Развернуть / свернуть окно (⌘⇧F)" : "Expand / restore window (⌘⇧F)")
+
+                    clusterSeparator
+
+                    Button {
+                        withAnimation(.snappy(duration: 0.20)) {
+                            if state.isFloatingPanelDetached {
+                                state.toggleFloatingDetached()
+                            } else {
+                                state.toggleTranslatorPin()
                             }
                         }
-                        .buttonStyle(GlassClusterIconButtonStyle())
-                        .keyboardShortcut(",", modifiers: .command)
-                        .help(
-                            state.availableRelease != nil
-                                ? (state.localizer.languageCode == "ru" ? "Настройки — доступно обновление!" : "Settings — update available!")
-                                : state.t("menubar.action.openSettingsShort")
-                        )
+                    } label: {
+                        Image(systemName: (state.isTranslatorPinned || state.isFloatingPanelDetached) ? "pin.fill" : "pin")
                     }
+                    .buttonStyle(GlassClusterIconButtonStyle(isActive: state.isTranslatorPinned || state.isFloatingPanelDetached))
+                    .help(state.t("translator.pin"))
+                    .contextMenu {
+                        Button(state.isFloatingPanelDetached ? (state.localizer.languageCode == "ru" ? "Вернуть в поповер" : "Dock to Menu Bar") : (state.localizer.languageCode == "ru" ? "Открепить как окно" : "Detach as Floating Panel")) {
+                            state.toggleFloatingDetached()
+                        }
+                    }
+
+                    clusterSeparator
+
+                    Button {
+                        HapticFeedback.light()
+                        withAnimation(.snappy(duration: 0.24)) {
+                            if state.availableRelease != nil {
+                                state.selectedSection = .general
+                            }
+                            state.isShowingSettingsInWindow = true
+                        }
+                    } label: {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: "gearshape")
+                            if state.availableRelease != nil {
+                                Circle()
+                                    .fill(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                                    .frame(width: 7, height: 7)
+                                    .overlay(Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1))
+                                    .offset(x: 3, y: -3)
+                            }
+                        }
+                    }
+                    .buttonStyle(GlassClusterIconButtonStyle())
+                    .keyboardShortcut(",", modifiers: .command)
+                    .help(
+                        state.availableRelease != nil
+                            ? (state.localizer.languageCode == "ru" ? "Настройки — доступно обновление!" : "Settings — update available!")
+                            : state.t("menubar.action.openSettingsShort")
+                    )
                 }
-                .padding(.trailing, 14)
             }
-            .padding(.leading, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(2)
         }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
         .frame(height: MacRayLayoutMetrics.topBarHeight)
     }
 
@@ -494,16 +520,17 @@ public struct MenuBarPopoverView: View {
         return Group {
             if let selectedTitle {
                 Text(selectedTitle)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: true)
-                    .padding(.horizontal, 11)
+                    .minimumScaleFactor(0.86)
+                    .allowsTightening(true)
+                    .padding(.horizontal, 9)
             } else {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    .frame(width: 30)
+                    .frame(width: 26)
             }
         }
         .frame(height: MacRayLayoutMetrics.languageTabHeight, alignment: .center)
@@ -599,7 +626,7 @@ public struct MenuBarPopoverView: View {
 
         return HStack(spacing: 8) {
             LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                HStack(spacing: 3) {
+                HStack(spacing: 2) {
                     ForEach(toneIDs, id: \.self) { id in
                         let isSelected = (state.selectedToneID == id)
                         Button {
@@ -609,6 +636,8 @@ public struct MenuBarPopoverView: View {
                                 .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
                                 .foregroundStyle(isSelected ? Color.white : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                                .allowsTightening(true)
                                 .padding(.horizontal, 9)
                                 .frame(height: 24)
                                 .background {
@@ -623,10 +652,10 @@ public struct MenuBarPopoverView: View {
                 }
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 6)
 
             LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                HStack(spacing: 3) {
+                HStack(spacing: 2) {
                     ForEach(refineIDs, id: \.self) { id in
                         let preset = state.availableTonePresets.first(where: { $0.id == id })
                             ?? MacRayCore.TonePreset.builtInPresets.first(where: { $0.id == id })
@@ -644,6 +673,8 @@ public struct MenuBarPopoverView: View {
                                     .font(.system(size: 11.5, weight: isLoading ? .semibold : .medium))
                                     .foregroundStyle(isLoading ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme) : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                                    .allowsTightening(true)
                             }
                             .padding(.horizontal, 9)
                             .frame(height: 24)
@@ -655,6 +686,7 @@ public struct MenuBarPopoverView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity)
     }
 
     private var leftInputTextArea: some View {
@@ -666,7 +698,7 @@ public struct MenuBarPopoverView: View {
                     autoCorrectEnabled: state.settings.translatorAutoCorrectEnabled,
                     languageCode: state.localizer.languageCode,
                     onSubmit: {
-                        state.triggerPopoverTranslation(finalizeHistory: true)
+                        state.triggerPopoverTranslation(finalizeHistory: true, force: true)
                     },
                     onSuggestionApplied: {
                         state.triggerPopoverTranslation()
@@ -682,9 +714,12 @@ public struct MenuBarPopoverView: View {
                     Text(state.t("translator.placeholder"))
                         .font(.system(size: 15.5))
                         .foregroundStyle(AppleLiquidGlassTokens.placeholderText(colorScheme: colorScheme))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                         .padding(.top, 14)
                         .padding(.leading, 19)
-                        .padding(.trailing, 46)
+                        .padding(.trailing, 36)
                         .allowsHitTesting(false)
                 }
             }
@@ -703,10 +738,10 @@ public struct MenuBarPopoverView: View {
                 .padding(.top, 12)
                 .padding(.trailing, 14)
                 .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                .animation(.easeOut(duration: 0.16), value: state.translatorSourceText.isEmpty)
                 .help(state.t("translator.clear"))
             }
         }
-        .animation(.easeOut(duration: 0.16), value: state.translatorSourceText.isEmpty)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.ultraThinMaterial)
         .background(colorScheme == .dark ? Color.white.opacity(0.03) : Color.white.opacity(0.45))
@@ -718,6 +753,8 @@ public struct MenuBarPopoverView: View {
                 Text(state.translatorOutputText.isEmpty ? state.t("translator.outputPlaceholder") : state.translatorOutputText)
                     .font(.system(size: state.settings.translationTargetLanguage == "th" ? 18 : 17))
                     .lineSpacing(5)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(
                         state.translatorOutputText.isEmpty
                             ? AppleLiquidGlassTokens.placeholderText(colorScheme: colorScheme)
@@ -799,20 +836,22 @@ public struct MenuBarPopoverView: View {
 
             Button {
                 HapticFeedback.medium()
-                state.triggerPopoverTranslation(finalizeHistory: true)
+                state.triggerPopoverTranslation(finalizeHistory: true, force: true)
             } label: {
                 Text(state.t("translator.translateNow"))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.86)
+                    .allowsTightening(true)
             }
-            .buttonStyle(PrimaryPillButtonStyle(minWidth: 108))
+            .buttonStyle(PrimaryPillButtonStyle(minWidth: 98))
             .disabled(state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var rightBottomToolbar: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 8) {
             Button {
                 HapticFeedback.medium()
                 state.commitCurrentTranslationToHistory()
@@ -831,10 +870,11 @@ public struct MenuBarPopoverView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 12.5, weight: .medium))
                     Text(copiedFeedback ? state.t("donation.copiedShort") : state.t("donation.copy"))
                         .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: true)
+                        .minimumScaleFactor(0.84)
+                        .allowsTightening(true)
                 }
             }
             .buttonStyle(CleanBorderedButtonStyle(tint: copiedFeedback ? .green : nil, fullWidth: true))
@@ -845,17 +885,18 @@ public struct MenuBarPopoverView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "arrow.up.forward.app")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 12.5, weight: .semibold))
                     Text("\(state.t("translator.pasteIntoApp")) ⌘↩")
                         .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: true)
+                        .minimumScaleFactor(0.84)
+                        .allowsTightening(true)
                 }
             }
             .buttonStyle(PrimaryPillButtonStyle(fullWidth: true))
             .keyboardShortcut(.return, modifiers: .command)
             .disabled(state.translatorOutputText.isEmpty)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -999,7 +1040,7 @@ private struct LanguageTabPillView: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium))
+                .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
                 .foregroundStyle(
                     isSelected
                         ? Color.white
@@ -1008,8 +1049,9 @@ private struct LanguageTabPillView: View {
                             : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 )
                 .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: true)
-                .padding(.horizontal, 11)
+                .minimumScaleFactor(0.86)
+                .allowsTightening(true)
+                .padding(.horizontal, 10)
                 .frame(height: MacRayLayoutMetrics.languageTabHeight, alignment: .center)
                 .background {
                     if isSelected {

@@ -6,17 +6,20 @@ public struct TranslationProviderError: Error, LocalizedError, Equatable, Sendab
     public let statusCode: Int?
     public let serverMessage: String
     public let modelName: String?
+    public let retryAfterSeconds: TimeInterval?
 
     public init(
         providerName: String,
         statusCode: Int? = nil,
         serverMessage: String,
-        modelName: String? = nil
+        modelName: String? = nil,
+        retryAfterSeconds: TimeInterval? = nil
     ) {
         self.providerName = providerName
         self.statusCode = statusCode
         self.serverMessage = ErrorLogService.redactSensitiveTokens(serverMessage)
         self.modelName = modelName
+        self.retryAfterSeconds = retryAfterSeconds
     }
 
     public var shortCodeLabel: String {
@@ -60,6 +63,10 @@ public struct TranslationProviderError: Error, LocalizedError, Equatable, Sendab
             if isRU { return "✗ HTTP 404 — модель не найдена" }
             if isTH { return "✗ HTTP 404 — ไม่พบโมเดลที่เลือก" }
             return "✗ HTTP 404 — model not found"
+        case 413:
+            if isRU { return "✗ HTTP 413 — текст превышает лимит размера запроса" }
+            if isTH { return "✗ HTTP 413 — ข้อความมีขนาดเกินขีดจำกัดคำขอ" }
+            return "✗ HTTP 413 — request payload too large"
         case 429:
             if isRU { return "✗ HTTP 429 — исчерпан лимит запросов" }
             if isTH { return "✗ HTTP 429 — เกินขีดจำกัดคำขอแล้ว" }
@@ -67,6 +74,35 @@ public struct TranslationProviderError: Error, LocalizedError, Equatable, Sendab
         default:
             return "✗ HTTP \(code) — \(serverMessage)"
         }
+    }
+
+    /// Parses retry delay from `Retry-After` header or provider error body (e.g. Groq's `"try again in 12.4s"` / `"in 1m5.2s"`).
+    public static func parseRetryAfterSeconds(headerValue: String? = nil, serverMessage: String? = nil) -> TimeInterval? {
+        if let rawHeader = headerValue?.trimmingCharacters(in: .whitespacesAndNewlines), !rawHeader.isEmpty {
+            if let seconds = TimeInterval(rawHeader), seconds > 0 {
+                return seconds
+            }
+        }
+        guard let message = serverMessage, !message.isEmpty else { return nil }
+        let pattern = #"try again in\s+(?:(\d+)m)?(\d+(?:\.\d+)?)s"#
+        if let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+           let match = regex.firstMatch(in: message, range: NSRange(message.startIndex..., in: message)) {
+            var total: TimeInterval = 0
+            if match.range(at: 1).location != NSNotFound,
+               let minRange = Range(match.range(at: 1), in: message),
+               let minutes = TimeInterval(message[minRange]) {
+                total += minutes * 60
+            }
+            if match.range(at: 2).location != NSNotFound,
+               let secRange = Range(match.range(at: 2), in: message),
+               let seconds = TimeInterval(message[secRange]) {
+                total += seconds
+            }
+            if total > 0 {
+                return total
+            }
+        }
+        return nil
     }
 
     /// Extracts concise error message from Google Gemini, Vertex AI Express, or OpenAI-compatible JSON payloads.
