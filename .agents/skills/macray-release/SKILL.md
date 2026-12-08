@@ -11,15 +11,22 @@ description: >-
 
 Follow this exact sequence to ship a clean, verified MacRay release on `arm64` (macOS 27.3, Swift 6).
 
+## 0. Shared `MacRayCore` Package Sync
+Before building or releasing `MacRay`, check `/Users/kemalpasaoglu/Documents/MacRayCore`:
+```bash
+cd /Users/kemalpasaoglu/Documents/MacRayCore && git status -sb && git remote -v && swift test
+```
+If any files in `MacRayCore` were modified:
+- Commit cleanly and push to its configured remote (`git push`), or report clearly if no remote is configured (never invent a remote URL).
+- Then rebuild and test `MacRay` against the updated local `MacRayCore` package.
+
 ## 1. Version Bump & Regeneration
 Determine the target semantic version `X.Y.Z` and increment build number `N = currentBuild + 1`, then update every version reference:
 1. `Sources/MacRayCore/Config/AppUpdateConfig.swift` — `currentVersion = "X.Y.Z"`, `currentBuild = "N"`.
-2. `Sources/MacRayCore/Config/AppDonationConfig.swift` — `feedbackSubject = "MacRay vX.Y.Z — отзыв или ошибка"`.
-3. `Scripts/generate_xcodeproj.py` — `MARKETING_VERSION = X.Y.Z;`, `CURRENT_PROJECT_VERSION = N;`.
-4. `Scripts/generate_localization.py` — `onboarding.step1.title` and generator banner for `vX.Y.Z`.
-5. `Scripts/package_installer.sh` — DMG `-volname "MacRay X.Y.Z Installer"` and `Установка_MacRay.txt` version strings.
-6. `Tests/MacRayTests/MacRayCoreTests.swift` — update `semanticVersionComparison()` assertions for `"X.Y.Z"` and `"N"`, plus add tests for any new behavior.
-7. Update `README.md`, prepend the `[X.Y.Z]` entry in `CHANGELOG.md`, and write `RELEASE_NOTES_vX.Y.Z.md` in Russian.
+2. `Scripts/generate_xcodeproj.py` — `MARKETING_VERSION = X.Y.Z;`, `CURRENT_PROJECT_VERSION = N;`.
+3. `Scripts/package_installer.sh` — DMG `-volname "MacRay X.Y.Z Installer"` and `Установка_MacRay.txt` version strings.
+4. `Tests/MacRayTests/MacRayCoreTests.swift` — update `semanticVersionComparison()` assertions for `"X.Y.Z"` and `"N"`, plus add tests for any new behavior.
+5. Update `README.md`, prepend the `[X.Y.Z]` entry in `CHANGELOG.md`, and write `RELEASE_NOTES_vX.Y.Z.md` in Russian.
 
 Regenerate localization and the Xcode project:
 ```bash
@@ -59,7 +66,7 @@ Run the packager script:
 bash Scripts/package_installer.sh
 ```
 Verify from script output:
-- Signed with `"Apple Development: kulievelnur1986@gmail.com (2B4F7239Y4)"` when present in Keychain (fallback: `"MacRay Local Sign"` with stable Designated Requirement).
+- Signed with the persistent Apple Development certificate when present in Keychain (fallback: `"MacRay Local Sign"` with stable Designated Requirement).
 - `codesign --verify --deep --strict ~/Documents/MacRay/MacRay-Installer/MacRay.app` succeeds.
 - `lipo -info` reports `arm64`, and `Info.plist` matches `X.Y.Z` / build `N`.
 - Artifacts updated in `~/Documents/MacRay/MacRay-Installer/`: `MacRay.dmg`, `MacRay.app`, `Установка_MacRay.txt`.
