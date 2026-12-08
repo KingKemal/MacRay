@@ -113,6 +113,8 @@ public struct MenuBarPopoverView: View {
 
     @Namespace private var sourceTabNamespace
     @Namespace private var targetTabNamespace
+    @Namespace private var toneTabNamespace
+    @Namespace private var refinementTabNamespace
 
     public init(state: MacRayAppState) {
         self.state = state
@@ -285,11 +287,11 @@ public struct MenuBarPopoverView: View {
     }
 
     private var translatorContent: some View {
-        VStack(spacing: 0) {
-            topLanguageBar
-            Rectangle()
-                .fill(AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme))
-                .frame(height: 0.5)
+        let hairline = AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme)
+        return VStack(spacing: 0) {
+            windowUtilityHeaderBar
+            Rectangle().fill(hairline).frame(height: 0.5)
+            symmetricalLanguageBar
             twoColumnSplitBody
         }
     }
@@ -390,7 +392,148 @@ public struct MenuBarPopoverView: View {
             )
     }
 
-    // MARK: - 1. Clean German-Cockpit Top Bar (Dynamic Active Language Pills + Compact Right Utility Cluster)
+    // MARK: - 1A. Clean Top Window Utility Header (30×30 uniform controls, 6pt spacing, separated from language chips)
+
+    private var windowUtilityHeaderBar: some View {
+        let isRU = state.localizer.languageCode == "ru"
+        let isHealthy = state.permissions.accessibilityGranted && state.isEventTapRunning
+
+        return HStack(alignment: .center, spacing: 10) {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(isHealthy ? Color.green : Color.orange)
+                    .frame(width: 7, height: 7)
+                Text("MacRay")
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                    .lineLimit(1)
+            }
+            .padding(.leading, 2)
+
+            Spacer(minLength: 8)
+
+            HStack(alignment: .center, spacing: MacRayLayoutMetrics.utilityButtonSpacing) {
+                if state.settings.translationHistoryEnabled {
+                    Button {
+                        HapticFeedback.light()
+                        isHistoryPopoverPresented.toggle()
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                    }
+                    .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: isHistoryPopoverPresented))
+                    .help(state.t("translator.history"))
+                    .popover(isPresented: $isHistoryPopoverPresented, arrowEdge: .bottom) {
+                        historyPopoverContent
+                    }
+                }
+
+                Button {
+                    state.stepWindowSize(by: -1)
+                } label: {
+                    Image(systemName: "minus")
+                        .font(.system(size: 12, weight: .bold))
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+                .keyboardShortcut("-", modifiers: .command)
+                .help(isRU ? "Уменьшить окно (⌘-)" : "Smaller window (⌘-)")
+                .contextMenu {
+                    Button(isRU ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
+                        state.resetWindowSizeToCompact()
+                    }
+                }
+
+                Button {
+                    state.stepWindowSize(by: 1)
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 12, weight: .bold))
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+                .keyboardShortcut("=", modifiers: .command)
+                .help(isRU ? "Увеличить окно (⌘+)" : "Larger window (⌘+)")
+                .contextMenu {
+                    Button(isRU ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
+                        state.resetWindowSizeToCompact()
+                    }
+                }
+
+                Button {
+                    withAnimation(MacRayMotion.selectionSpring) {
+                        state.cycleThemeMode()
+                    }
+                } label: {
+                    Image(systemName: state.settings.themeMode.symbolName)
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.settings.themeMode != .system))
+                .help(
+                    isRU
+                        ? "Тема: \(state.settings.themeMode.localizedTitle(languageCode: "ru")) (нажмите для смены)"
+                        : "Theme: \(state.settings.themeMode.localizedTitle(languageCode: "en")) (click to switch)"
+                )
+
+                Button {
+                    state.toggleExpandedWindow()
+                } label: {
+                    Image(systemName: state.isExpandedReadingMode ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.isExpandedReadingMode))
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .help(isRU ? "Развернуть / свернуть окно (⌘⇧F)" : "Expand / restore window (⌘⇧F)")
+
+                Button {
+                    withAnimation(MacRayMotion.selectionSpring) {
+                        if state.isFloatingPanelDetached {
+                            state.toggleFloatingDetached()
+                        } else {
+                            state.toggleTranslatorPin()
+                        }
+                    }
+                } label: {
+                    Image(systemName: (state.isTranslatorPinned || state.isFloatingPanelDetached) ? "pin.fill" : "pin")
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.isTranslatorPinned || state.isFloatingPanelDetached))
+                .help(state.t("translator.pin"))
+                .contextMenu {
+                    Button(state.isFloatingPanelDetached ? (isRU ? "Вернуть в поповер" : "Dock to Menu Bar") : (isRU ? "Открепить как окно" : "Detach as Floating Panel")) {
+                        state.toggleFloatingDetached()
+                    }
+                }
+
+                Button {
+                    HapticFeedback.light()
+                    withAnimation(MacRayMotion.panelSpring) {
+                        if state.availableRelease != nil {
+                            state.selectedSection = .general
+                        }
+                        state.isShowingSettingsInWindow = true
+                    }
+                } label: {
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "gearshape")
+                        if state.availableRelease != nil {
+                            Circle()
+                                .fill(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                                .frame(width: 7, height: 7)
+                                .overlay(Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1))
+                                .offset(x: 3, y: -3)
+                        }
+                    }
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+                .keyboardShortcut(",", modifiers: .command)
+                .help(
+                    state.availableRelease != nil
+                        ? (isRU ? "Настройки — доступно обновление!" : "Settings — update available!")
+                        : state.t("menubar.action.openSettingsShort")
+                )
+            }
+        }
+        .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
+        .frame(maxWidth: .infinity)
+        .frame(height: MacRayLayoutMetrics.windowHeaderHeight)
+    }
+
+    // MARK: - 1B. Strictly Aligned Language Row (Left Card Axis | Centered ⇄ Swap | Right Card Mirror Axis)
 
     private var visibleSourceTabs: [TranslatorLanguageOption] {
         let codes = TranslatorLanguageLogic.visibleQuickCodes(
@@ -417,206 +560,87 @@ public struct MenuBarPopoverView: View {
         }
     }
 
-    private var topLanguageBar: some View {
-        HStack(alignment: .center, spacing: 8) {
-            // Left track: Source language pills (`Auto | Русский | English | …`)
-            LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                HStack(alignment: .center, spacing: 2) {
-                    ForEach(visibleSourceTabs) { tab in
-                        let isSelected = state.settings.translationSourceLanguage == tab.code
-                        let displayTitle: String = {
-                            if tab.code == "auto", isSelected, let detected = state.translatorDetectedSourceCode {
-                                let shortCode = String(detected.prefix(2)).uppercased()
-                                return "Auto · \(shortCode)"
+    private var symmetricalLanguageBar: some View {
+        ZStack(alignment: .center) {
+            HStack(alignment: .center, spacing: MacRayLayoutMetrics.columnGutter) {
+                // Left 50%: aligned flush with the left input card
+                HStack(spacing: 0) {
+                    LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+                        HStack(alignment: .center, spacing: 2) {
+                            ForEach(visibleSourceTabs) { tab in
+                                let isSelected = state.settings.translationSourceLanguage == tab.code
+                                let displayTitle: String = {
+                                    if tab.code == "auto", isSelected, let detected = state.translatorDetectedSourceCode {
+                                        let shortCode = String(detected.prefix(2)).uppercased()
+                                        return "Auto · \(shortCode)"
+                                    }
+                                    return tab.shortLabel
+                                }()
+                                LanguageTabPillView(
+                                    title: displayTitle,
+                                    isSelected: isSelected,
+                                    matchedID: "sourceActivePill",
+                                    namespace: sourceTabNamespace
+                                ) {
+                                    HapticFeedback.light()
+                                    withAnimation(MacRayMotion.selectionSpring) {
+                                        state.settings.translationSourceLanguage = tab.code
+                                    }
+                                    state.persistSettings()
+                                    state.triggerPopoverTranslation(clearStaleOutput: true)
+                                }
                             }
-                            return tab.shortLabel
-                        }()
-                        LanguageTabPillView(
-                            title: displayTitle,
-                            isSelected: isSelected,
-                            matchedID: "sourceActivePill",
-                            namespace: sourceTabNamespace
-                        ) {
-                            HapticFeedback.light()
-                            withAnimation(MacRayMotion.selectionSpring) {
-                                state.settings.translationSourceLanguage = tab.code
-                            }
-                            state.persistSettings()
-                            state.triggerPopoverTranslation(clearStaleOutput: true)
+
+                            sourceMoreMenu
                         }
                     }
+                    Spacer(minLength: 22)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                    sourceMoreMenu
+                // Right 50%: mirrored flush with the right output card
+                HStack(spacing: 0) {
+                    Spacer(minLength: 22)
+                    LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+                        HStack(alignment: .center, spacing: 2) {
+                            ForEach(visibleTargetTabs) { tab in
+                                let isSelected = state.settings.translationTargetLanguage == tab.code
+                                LanguageTabPillView(
+                                    title: tab.shortLabel,
+                                    isSelected: isSelected,
+                                    matchedID: "targetActivePill",
+                                    namespace: targetTabNamespace
+                                ) {
+                                    HapticFeedback.light()
+                                    withAnimation(MacRayMotion.selectionSpring) {
+                                        state.settings.translationTargetLanguage = tab.code
+                                    }
+                                    state.persistSettings()
+                                    state.triggerPopoverTranslation(clearStaleOutput: true)
+                                }
+                            }
+
+                            targetMoreMenu
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+
+            // Strictly centered 36×36 circular swap lens aligned on the exact vertical axis between both cards
+            CircularSwapButton(rotation: swapRotation) {
+                withAnimation(MacRayMotion.swapSpring) {
+                    swapRotation += 180
+                    state.swapTranslatorLanguages()
                 }
             }
-            .layoutPriority(1)
-
-            Spacer(minLength: 4)
-
-            // Right track: Target language pills (`ไทย | Русский | English | …`)
-            LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                HStack(alignment: .center, spacing: 2) {
-                    ForEach(visibleTargetTabs) { tab in
-                        let isSelected = state.settings.translationTargetLanguage == tab.code
-                        LanguageTabPillView(
-                            title: tab.shortLabel,
-                            isSelected: isSelected,
-                            matchedID: "targetActivePill",
-                            namespace: targetTabNamespace
-                        ) {
-                            HapticFeedback.light()
-                            withAnimation(MacRayMotion.selectionSpring) {
-                                state.settings.translationTargetLanguage = tab.code
-                            }
-                            state.persistSettings()
-                            state.triggerPopoverTranslation(clearStaleOutput: true)
-                        }
-                    }
-
-                    targetMoreMenu
-                }
-            }
-            .layoutPriority(1)
-
-            // Sleek Apple Liquid Glass utility capsule (`History | - / + | Theme | Expand | Pin | ⚙`)
-            LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                HStack(alignment: .center, spacing: 1) {
-                    if state.settings.translationHistoryEnabled {
-                        Button {
-                            HapticFeedback.light()
-                            isHistoryPopoverPresented.toggle()
-                        } label: {
-                            Image(systemName: "clock.arrow.circlepath")
-                        }
-                        .buttonStyle(GlassClusterIconButtonStyle(isActive: isHistoryPopoverPresented))
-                        .help(state.t("translator.history"))
-                        .popover(isPresented: $isHistoryPopoverPresented, arrowEdge: .bottom) {
-                            historyPopoverContent
-                        }
-
-                        clusterSeparator
-                    }
-
-                    Button {
-                        state.stepWindowSize(by: -1)
-                    } label: {
-                        Image(systemName: "minus")
-                            .font(.system(size: 11, weight: .bold))
-                    }
-                    .buttonStyle(GlassClusterIconButtonStyle())
-                    .keyboardShortcut("-", modifiers: .command)
-                    .help(state.localizer.languageCode == "ru" ? "Уменьшить окно (⌘-)" : "Smaller window (⌘-)")
-                    .contextMenu {
-                        Button(state.localizer.languageCode == "ru" ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
-                            state.resetWindowSizeToCompact()
-                        }
-                    }
-
-                    Button {
-                        state.stepWindowSize(by: 1)
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 11, weight: .bold))
-                    }
-                    .buttonStyle(GlassClusterIconButtonStyle())
-                    .keyboardShortcut("=", modifiers: .command)
-                    .help(state.localizer.languageCode == "ru" ? "Увеличить окно (⌘+)" : "Larger window (⌘+)")
-                    .contextMenu {
-                        Button(state.localizer.languageCode == "ru" ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
-                            state.resetWindowSizeToCompact()
-                        }
-                    }
-
-                    clusterSeparator
-
-                    Button {
-                        withAnimation(MacRayMotion.selectionSpring) {
-                            state.cycleThemeMode()
-                        }
-                    } label: {
-                        Image(systemName: state.settings.themeMode.symbolName)
-                    }
-                    .buttonStyle(GlassClusterIconButtonStyle(isActive: state.settings.themeMode != .system))
-                    .help(
-                        state.localizer.languageCode == "ru"
-                            ? "Тема: \(state.settings.themeMode.localizedTitle(languageCode: "ru")) (нажмите для смены)"
-                            : "Theme: \(state.settings.themeMode.localizedTitle(languageCode: "en")) (click to switch)"
-                    )
-
-                    clusterSeparator
-
-                    Button {
-                        state.toggleExpandedWindow()
-                    } label: {
-                        Image(systemName: state.isExpandedReadingMode ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                    }
-                    .buttonStyle(GlassClusterIconButtonStyle(isActive: state.isExpandedReadingMode))
-                    .keyboardShortcut("f", modifiers: [.command, .shift])
-                    .help(state.localizer.languageCode == "ru" ? "Развернуть / свернуть окно (⌘⇧F)" : "Expand / restore window (⌘⇧F)")
-
-                    clusterSeparator
-
-                    Button {
-                        withAnimation(MacRayMotion.selectionSpring) {
-                            if state.isFloatingPanelDetached {
-                                state.toggleFloatingDetached()
-                            } else {
-                                state.toggleTranslatorPin()
-                            }
-                        }
-                    } label: {
-                        Image(systemName: (state.isTranslatorPinned || state.isFloatingPanelDetached) ? "pin.fill" : "pin")
-                    }
-                    .buttonStyle(GlassClusterIconButtonStyle(isActive: state.isTranslatorPinned || state.isFloatingPanelDetached))
-                    .help(state.t("translator.pin"))
-                    .contextMenu {
-                        Button(state.isFloatingPanelDetached ? (state.localizer.languageCode == "ru" ? "Вернуть в поповер" : "Dock to Menu Bar") : (state.localizer.languageCode == "ru" ? "Открепить как окно" : "Detach as Floating Panel")) {
-                            state.toggleFloatingDetached()
-                        }
-                    }
-
-                    clusterSeparator
-
-                    Button {
-                        HapticFeedback.light()
-                        withAnimation(MacRayMotion.panelSpring) {
-                            if state.availableRelease != nil {
-                                state.selectedSection = .general
-                            }
-                            state.isShowingSettingsInWindow = true
-                        }
-                    } label: {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: "gearshape")
-                            if state.availableRelease != nil {
-                                Circle()
-                                    .fill(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
-                                    .frame(width: 7, height: 7)
-                                    .overlay(Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1))
-                                    .offset(x: 3, y: -3)
-                            }
-                        }
-                    }
-                    .buttonStyle(GlassClusterIconButtonStyle())
-                    .keyboardShortcut(",", modifiers: .command)
-                    .help(
-                        state.availableRelease != nil
-                            ? (state.localizer.languageCode == "ru" ? "Настройки — доступно обновление!" : "Settings — update available!")
-                            : state.t("menubar.action.openSettingsShort")
-                    )
-                }
-            }
-            .layoutPriority(2)
+            .help(state.t("translator.swap"))
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
         .frame(maxWidth: .infinity)
-        .frame(height: MacRayLayoutMetrics.topBarHeight)
-    }
-
-    private var clusterSeparator: some View {
-        Rectangle()
-            .fill(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.12))
-            .frame(width: 0.5, height: 14)
+        .frame(height: MacRayLayoutMetrics.languageBarHeight)
     }
 
     private var sourceMoreMenu: some View {
@@ -710,65 +734,53 @@ public struct MenuBarPopoverView: View {
         .contentShape(Capsule())
     }
 
-    // MARK: - 2. Clean Two-Column Input & Output Panes with Centered ⇄ Swap Button
+    // MARK: - 2. Strict 50% / 50% Two-Column Cards, Aligned Tone/Refinement Strips & Symmetrical Action Row
 
     private var twoColumnSplitBody: some View {
         let hairlineColor = AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme)
+        let cardRadius = MacRayLayoutMetrics.cardCornerRadius
 
         return VStack(spacing: 0) {
-            ZStack(alignment: .center) {
-                HStack(spacing: 10) {
-                    leftInputTextArea
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(
-                                    colorScheme == .dark ? Color.white.opacity(0.16) : Color.black.opacity(0.085),
-                                    lineWidth: 0.85
-                                )
-                        }
-
-                    rightOutputTextArea
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .strokeBorder(
-                                    colorScheme == .dark ? Color.white.opacity(0.16) : Color.black.opacity(0.085),
-                                    lineWidth: 0.85
-                                )
-                        }
-                }
-                .padding(.horizontal, 12)
-                .padding(.top, 10)
-                .padding(.bottom, 6)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                // Floating 36x36 Apple Liquid Glass circular swap lens centered between both Liquid Glass cards
-                CircularSwapButton(rotation: swapRotation) {
-                    withAnimation(MacRayMotion.swapSpring) {
-                        swapRotation += 180
-                        state.swapTranslatorLanguages()
+            HStack(spacing: MacRayLayoutMetrics.columnGutter) {
+                leftInputTextArea
+                    .clipShape(RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: cardRadius, style: .continuous)
+                            .strokeBorder(
+                                colorScheme == .dark ? Color.white.opacity(0.16) : Color.black.opacity(0.085),
+                                lineWidth: 0.85
+                            )
                     }
-                }
-                .help(state.t("translator.swap"))
+
+                rightOutputTextArea
+                    .clipShape(RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: cardRadius, style: .continuous)
+                            .strokeBorder(
+                                colorScheme == .dark ? Color.white.opacity(0.16) : Color.black.opacity(0.085),
+                                lineWidth: 0.85
+                            )
+                    }
             }
+            .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             toneAndRefinementStrip
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
+                .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
+                .padding(.bottom, 10)
 
             Rectangle()
                 .fill(hairlineColor)
                 .frame(height: 0.5)
 
-            HStack(spacing: 0) {
+            HStack(spacing: MacRayLayoutMetrics.columnGutter) {
                 leftBottomToolbar
-                Rectangle()
-                    .fill(hairlineColor)
-                    .frame(width: 0.5)
                 rightBottomToolbar
             }
+            .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
+            .frame(maxWidth: .infinity)
             .frame(height: MacRayLayoutMetrics.bottomToolbarHeight)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -778,47 +790,65 @@ public struct MenuBarPopoverView: View {
         let langCode = state.localizer.languageCode
         let availability = state.aiControlsAvailability()
 
-        return HStack(spacing: 8) {
+        return HStack(spacing: MacRayLayoutMetrics.columnGutter) {
+            // Left 50%: Strictly equal-width Tone segments aligned to the left card
             LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                HStack(spacing: 2) {
+                HStack(spacing: 3) {
                     ForEach(MacRayTranslationStyle.allCases) { style in
                         let isSelected = (state.settings.selectedTranslationStyle == style)
                         Button {
-                            state.selectTranslationStyle(style)
+                            withAnimation(MacRayMotion.selectionSpring) {
+                                state.selectTranslationStyle(style)
+                            }
                         } label: {
                             Text(style.localizedTitle(languageCode: langCode))
-                                .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
-                                .foregroundStyle(isSelected ? Color.white : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                                .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                                .foregroundStyle(
+                                    isSelected
+                                        ? Color.white
+                                        : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                                            .opacity(availability.canUseStyles ? 0.84 : 0.62)
+                                )
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
                                 .allowsTightening(true)
-                                .padding(.horizontal, 9)
-                                .frame(height: 24)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 26)
                                 .background {
                                     if isSelected {
-                                        Capsule().fill(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                                        Capsule()
+                                            .fill(
+                                                AppleLiquidGlassTokens.systemBlueFill(
+                                                    colorScheme: colorScheme,
+                                                    opacity: availability.canUseStyles ? 1.0 : 0.65
+                                                )
+                                            )
+                                            .matchedGeometryEffect(id: "activeTonePill", in: toneTabNamespace)
                                     }
                                 }
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                         .disabled(!availability.canUseStyles)
-                        .opacity(availability.canUseStyles ? 1.0 : 0.55)
                     }
                 }
             }
+            .frame(maxWidth: .infinity)
             .help(availability.hint ?? (langCode == "ru" ? "Тон перевода (работает с ИИ-провайдером)" : "Translation tone (requires AI provider)"))
 
-            Spacer(minLength: 6)
-
+            // Right 50%: Strictly equal-width Refinement segments aligned to the right card
             LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                HStack(spacing: 2) {
+                HStack(spacing: 3) {
                     ForEach(MacRayTranslationRefinement.allCases) { refinement in
                         let isSelected = (state.selectedRefinement == refinement)
                         let isLoading = (state.loadingRefinement == refinement)
                         let isCompleted = (state.completedRefinement == refinement)
+                        let isInteractive = availability.canUseRefinements || isSelected
+
                         Button {
-                            state.triggerRefinement(refinement)
+                            withAnimation(MacRayMotion.selectionSpring) {
+                                state.triggerRefinement(refinement)
+                            }
                         } label: {
                             HStack(spacing: 4) {
                                 if isLoading {
@@ -829,33 +859,36 @@ public struct MenuBarPopoverView: View {
                                         .foregroundStyle(isSelected ? Color.white : Color.green)
                                 }
                                 Text(refinement.localizedTitle(languageCode: langCode))
-                                    .font(.system(size: 11.5, weight: (isSelected || isLoading) ? .semibold : .medium))
+                                    .font(.system(size: 12, weight: (isSelected || isLoading) ? .semibold : .medium))
                                     .foregroundStyle(
                                         isSelected
                                             ? Color.white
                                             : (isLoading
                                                 ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
-                                                : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                                                : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                                                    .opacity(isInteractive ? 0.84 : 0.62))
                                     )
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
                                     .allowsTightening(true)
                             }
-                            .padding(.horizontal, 9)
-                            .frame(height: 24)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 26)
                             .background {
                                 if isSelected {
-                                    Capsule().fill(isCompleted ? Color.green : AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                                    Capsule()
+                                        .fill(isCompleted ? Color.green : AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                                        .matchedGeometryEffect(id: "activeRefinementPill", in: refinementTabNamespace)
                                 }
                             }
                             .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .disabled(!availability.canUseRefinements && !isSelected)
-                        .opacity((availability.canUseRefinements || isSelected) ? 1.0 : 0.50)
+                        .disabled(!isInteractive)
                     }
                 }
             }
+            .frame(maxWidth: .infinity)
             .help(availability.hint ?? (langCode == "ru" ? "ИИ-доработка перевода (повторный клик снимает режим)" : "AI refinement (click again to reset)"))
         }
         .frame(maxWidth: .infinity)
@@ -967,8 +1000,7 @@ public struct MenuBarPopoverView: View {
             }
         }
         .padding(.top, 14)
-        .padding(.leading, 22)
-        .padding(.trailing, 16)
+        .padding(.horizontal, 16)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
@@ -979,26 +1011,39 @@ public struct MenuBarPopoverView: View {
     }
 
     private var leftBottomToolbar: some View {
-        HStack(alignment: .center, spacing: 8) {
-            paneIconButton(systemName: "doc.on.clipboard", tooltip: state.t("translator.pasteClipboard")) {
+        let isRU = state.localizer.languageCode == "ru"
+        return HStack(alignment: .center, spacing: 8) {
+            Button {
                 state.pasteClipboardIntoTranslator()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "doc.on.clipboard")
+                        .font(.system(size: 12.5, weight: .medium))
+                    Text(isRU ? "Из буфера" : "Paste")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
+                        .allowsTightening(true)
+                }
             }
-
-            Spacer(minLength: 4)
+            .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.buttonHeight))
+            .help(state.t("translator.pasteClipboard"))
 
             Button {
                 HapticFeedback.medium()
                 state.triggerPopoverTranslation(finalizeHistory: true, force: true)
             } label: {
-                Text(state.t("translator.translateNow"))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.86)
-                    .allowsTightening(true)
+                HStack(spacing: 5) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 12.5, weight: .semibold))
+                    Text(state.t("translator.translateNow"))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
+                        .allowsTightening(true)
+                }
             }
-            .buttonStyle(PrimaryPillButtonStyle(minWidth: 98))
+            .buttonStyle(PrimaryPillButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.buttonHeight))
             .disabled(state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
-        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -1008,14 +1053,14 @@ public struct MenuBarPopoverView: View {
                 HapticFeedback.medium()
                 state.commitCurrentTranslationToHistory()
                 state.copyToClipboard(state.translatorOutputText)
-                withAnimation(.snappy(duration: 0.20)) {
+                withAnimation(MacRayMotion.selectionSpring) {
                     copiedFeedback = true
                 }
                 Task {
                     try? await Task.sleep(nanoseconds: 100_000_000)
                     HapticFeedback.subtle()
                     try? await Task.sleep(nanoseconds: 1_400_000_000)
-                    withAnimation(.easeOut(duration: 0.18)) {
+                    withAnimation(MacRayMotion.textFade) {
                         copiedFeedback = false
                     }
                 }
@@ -1029,7 +1074,7 @@ public struct MenuBarPopoverView: View {
                         .allowsTightening(true)
                 }
             }
-            .buttonStyle(CleanBorderedButtonStyle(tint: copiedFeedback ? .green : nil, fullWidth: true))
+            .buttonStyle(CleanBorderedButtonStyle(tint: copiedFeedback ? .green : nil, fullWidth: true, height: MacRayLayoutMetrics.buttonHeight))
             .disabled(state.translatorOutputText.isEmpty)
 
             Button {
@@ -1044,11 +1089,10 @@ public struct MenuBarPopoverView: View {
                         .allowsTightening(true)
                 }
             }
-            .buttonStyle(PrimaryPillButtonStyle(fullWidth: true))
+            .buttonStyle(PrimaryPillButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.buttonHeight))
             .keyboardShortcut(.return, modifiers: .command)
             .disabled(state.translatorOutputText.isEmpty)
         }
-        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -1151,20 +1195,6 @@ public struct MenuBarPopoverView: View {
         .environment(\.colorScheme, state.resolvedSwiftUIColorScheme)
         .preferredColorScheme(state.resolvedSwiftUIColorScheme)
     }
-
-    private func paneIconButton(
-        systemName: String,
-        tooltip: String,
-        isDisabled: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-        }
-        .buttonStyle(CleanIconButtonStyle())
-        .disabled(isDisabled)
-        .help(tooltip)
-    }
 }
 
 // MARK: - Animated Tactile 3D Language Tab Pill & Circular Center Swap Disc
@@ -1223,6 +1253,6 @@ private struct LanguageTabPillView: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .animation(MacRayMotion.hoverEase, value: isHovered)
     }
 }

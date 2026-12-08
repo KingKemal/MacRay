@@ -376,16 +376,18 @@ struct GeneralSettingsSection: View {
                 } label: {
                     Label(state.t("diagnostics.openLog"), systemImage: "doc.text.magnifyingglass")
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
-                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true))
+                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
 
                 Button {
                     state.copyErrorReportToClipboard()
                 } label: {
                     Label(state.t("diagnostics.copyReport"), systemImage: "doc.on.clipboard")
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
-                .buttonStyle(PrimaryPillButtonStyle(fullWidth: true))
+                .buttonStyle(PrimaryPillButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
             }
         }
 
@@ -406,29 +408,32 @@ struct GeneralSettingsSection: View {
                 } label: {
                     Label(state.t("common.export"), systemImage: "square.and.arrow.up")
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
-                .buttonStyle(CleanBorderedButtonStyle())
+                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
 
                 Button {
                     state.importBackupInteractive()
                 } label: {
                     Label(state.t("common.import"), systemImage: "square.and.arrow.down")
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
-                .buttonStyle(CleanBorderedButtonStyle())
-
-                Spacer(minLength: MacRayLayoutMetrics.buttonSpacing)
+                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
 
                 Button {
-                    state.showOnboarding = true
+                    withAnimation(MacRayMotion.panelSpring) {
+                        state.showOnboarding = true
+                    }
                 } label: {
                     Label(
                         state.localizer.languageCode == "ru" ? "Мастер настройки" : "Setup Wizard",
                         systemImage: "sparkles.rectangle.stack"
                     )
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 }
-                .buttonStyle(CleanBorderedButtonStyle())
+                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
             }
         }
 
@@ -541,7 +546,7 @@ struct GeneralSettingsSection: View {
         let isRU = state.localizer.languageCode == "ru"
         return Button {
             HapticFeedback.light()
-            withAnimation(.snappy(duration: 0.22)) {
+            withAnimation(MacRayMotion.selectionSpring) {
                 state.selectedSection = .support
             }
         } label: {
@@ -1159,7 +1164,7 @@ struct TranslatorAndAISection: View {
                         isExpanded: expandedProvider == provider,
                         onToggleExpand: {
                             HapticFeedback.light()
-                            withAnimation(.snappy(duration: 0.20)) {
+                            withAnimation(MacRayMotion.layoutSpring) {
                                 expandedProvider = (expandedProvider == provider) ? nil : provider
                             }
                         }
@@ -1719,16 +1724,9 @@ struct DictionaryInlineContent: View {
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
-                        .background(
-                            colorScheme == .dark ? Color(nsColor: .textBackgroundColor) : Color.white.opacity(0.88),
-                            in: Capsule()
-                        )
-                        .overlay(
-                            Capsule().strokeBorder(
-                                colorScheme == .dark ? Color(nsColor: .separatorColor).opacity(0.6) : Color.black.opacity(0.11),
-                                lineWidth: 0.75
-                            )
-                        )
+                        .background {
+                            AppleFrostedGlassSurface(shape: Capsule(), rimWidth: 0.75)
+                        }
                     }
                 }
             }
@@ -1897,8 +1895,9 @@ struct AboutCreatorMacView: View {
                         } label: {
                             Label(isRU ? "Политика конфиденциальности ↗" : "Privacy Policy ↗", systemImage: "hand.raised.fill")
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
-                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                        .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
                     }
 
                     if let termsURL {
@@ -1908,11 +1907,10 @@ struct AboutCreatorMacView: View {
                         } label: {
                             Label(isRU ? "Условия использования ↗" : "Terms of Use ↗", systemImage: "doc.plaintext")
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
-                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                        .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
                     }
-
-                    Spacer(minLength: 0)
                 }
 
                 Text("© 2026 KMLD MUSIC LAB. All rights reserved.")

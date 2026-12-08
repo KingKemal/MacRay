@@ -51,48 +51,68 @@ public struct InWindowSettingsView: View {
                 }
             }
 
-            // Top-left compact window size steppers (− / +) & top-right circular frosted glass `×` close button
+            // Symmetrical top-left (− / +) & top-right (Theme / ×) uniform 30×30 circular buttons with 6pt spacing
             HStack {
-                LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 2) {
-                    HStack(spacing: 1) {
-                        Button {
-                            state.stepWindowSize(by: -1)
-                        } label: {
-                            Image(systemName: "minus")
-                                .font(.system(size: 11, weight: .bold))
-                        }
-                        .buttonStyle(GlassClusterIconButtonStyle())
-                        .help(state.localizer.languageCode == "ru" ? "Уменьшить окно (⌘-)" : "Smaller window (⌘-)")
-
-                        Button {
-                            state.stepWindowSize(by: 1)
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.system(size: 11, weight: .bold))
-                        }
-                        .buttonStyle(GlassClusterIconButtonStyle())
-                        .help(state.localizer.languageCode == "ru" ? "Увеличить окно (⌘+)" : "Larger window (⌘+)")
+                HStack(spacing: MacRayLayoutMetrics.utilityButtonSpacing) {
+                    Button {
+                        state.stepWindowSize(by: -1)
+                    } label: {
+                        Image(systemName: "minus")
+                            .font(.system(size: 12, weight: .bold))
                     }
-                }
-                .contextMenu {
-                    Button(state.localizer.languageCode == "ru" ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
-                        state.resetWindowSizeToCompact()
+                    .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+                    .help(state.localizer.languageCode == "ru" ? "Уменьшить окно (⌘-)" : "Smaller window (⌘-)")
+                    .contextMenu {
+                        Button(state.localizer.languageCode == "ru" ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
+                            state.resetWindowSizeToCompact()
+                        }
+                    }
+
+                    Button {
+                        state.stepWindowSize(by: 1)
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 12, weight: .bold))
+                    }
+                    .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+                    .help(state.localizer.languageCode == "ru" ? "Увеличить окно (⌘+)" : "Larger window (⌘+)")
+                    .contextMenu {
+                        Button(state.localizer.languageCode == "ru" ? "Сбросить к компактному размеру" : "Reset to Compact Size") {
+                            state.resetWindowSizeToCompact()
+                        }
                     }
                 }
 
                 Spacer()
-                Button {
-                    HapticFeedback.light()
-                    onClose()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12.5, weight: .semibold))
+
+                HStack(spacing: MacRayLayoutMetrics.utilityButtonSpacing) {
+                    Button {
+                        withAnimation(MacRayMotion.selectionSpring) {
+                            state.cycleThemeMode()
+                        }
+                    } label: {
+                        Image(systemName: state.settings.themeMode.symbolName)
+                    }
+                    .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.settings.themeMode != .system))
+                    .help(
+                        state.localizer.languageCode == "ru"
+                            ? "Тема: \(state.settings.themeMode.localizedTitle(languageCode: "ru")) (нажмите для смены)"
+                            : "Theme: \(state.settings.themeMode.localizedTitle(languageCode: "en")) (click to switch)"
+                    )
+
+                    Button {
+                        HapticFeedback.light()
+                        onClose()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12.5, weight: .semibold))
+                    }
+                    .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+                    .keyboardShortcut(.escape, modifiers: [])
+                    .help(state.localizer.languageCode == "ru" ? "Вернуться к переводчику" : "Back to Translator")
                 }
-                .buttonStyle(TopBarIconButtonStyle(width: 30))
-                .keyboardShortcut(.escape, modifiers: [])
-                .help(state.localizer.languageCode == "ru" ? "Вернуться к переводчику" : "Back to Translator")
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
         }
         .frame(height: MacRayLayoutMetrics.topBarHeight)
     }
@@ -221,10 +241,11 @@ public struct OnboardingWizardView: View {
                                 : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.24)
                         )
                         .frame(height: 5)
+                        .animation(MacRayMotion.layoutSpring, value: step)
                 }
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 18)
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
 
             ScrollView {
                 Group {

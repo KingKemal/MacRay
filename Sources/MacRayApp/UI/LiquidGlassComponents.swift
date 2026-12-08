@@ -3,15 +3,22 @@ import SwiftUI
 
 /// Shared symmetry & geometry metrics ensuring uniform button heights, corner radii, and spacing across all views.
 public enum MacRayLayoutMetrics {
-    public static let buttonHeight: CGFloat = 34
-    public static let settingsButtonHeight: CGFloat = 30
-    public static let buttonCornerRadius: CGFloat = 17
+    public static let buttonHeight: CGFloat = 36
+    public static let settingsButtonHeight: CGFloat = 32
+    public static let buttonCornerRadius: CGFloat = 18
+    public static let cardCornerRadius: CGFloat = 18
     public static let buttonHorizontalPadding: CGFloat = 14
-    public static let iconButtonWidth: CGFloat = 34
+    public static let iconButtonWidth: CGFloat = 36
+    public static let utilityButtonSize: CGFloat = 30
+    public static let utilityButtonSpacing: CGFloat = 6
+    public static let columnGutter: CGFloat = 12
+    public static let horizontalMargin: CGFloat = 12
     public static let buttonSpacing: CGFloat = 10
-    public static let languageTabHeight: CGFloat = 26
-    public static let languageTabCornerRadius: CGFloat = 13
-    public static let bottomToolbarHeight: CGFloat = 60
+    public static let languageTabHeight: CGFloat = 28
+    public static let languageTabCornerRadius: CGFloat = 14
+    public static let windowHeaderHeight: CGFloat = 46
+    public static let languageBarHeight: CGFloat = 46
+    public static let bottomToolbarHeight: CGFloat = 58
     public static let topBarHeight: CGFloat = 54
 }
 
@@ -37,7 +44,7 @@ public struct GlassSectionCard<Content: View>: View {
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: MacRayLayoutMetrics.cardCornerRadius, style: .continuous)
         VStack(alignment: .leading, spacing: 14) {
             if let title {
                 HStack(spacing: 9) {

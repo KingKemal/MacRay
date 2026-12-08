@@ -60,8 +60,8 @@ public enum MacRayThemeMode: String, Codable, CaseIterable, Identifiable, Sendab
 /// smoothly expands up to comfortable reading size for long/multi-line text, and always clamps safely inside
 /// the active display's visible frame without overlapping controls.
 public enum TranslatorWindowSizer {
-    public static let minSize = CGSize(width: 720, height: 330)
-    public static let compactSize = CGSize(width: 760, height: 410)
+    public static let minSize = CGSize(width: 720, height: 360)
+    public static let compactSize = CGSize(width: 760, height: 430)
     public static let maxAutoGrowSize = CGSize(width: 960, height: 680)
     public static let maxManualSize = CGSize(width: 1440, height: 1000)
 
