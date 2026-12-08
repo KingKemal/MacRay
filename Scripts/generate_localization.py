@@ -323,7 +323,7 @@ STRINGS = {
     },
 
     # Onboarding (2 Steps — Accessibility Only)
-    "onboarding.step1.title": {"en": "Welcome to MacRay v2.2.1", "ru": "Добро пожаловать в MacRay v2.2.1", "th": "ยินดีต้อนรับสู่ MacRay v2.2.1"},
+    "onboarding.step1.title": {"en": "Welcome to MacRay", "ru": "Добро пожаловать в MacRay", "th": "ยินดีต้อนรับสู่ MacRay"},
     "onboarding.step1.subtitle": {
         "en": "100% free, open-source keyboard layout switcher and native Menu Bar two-column translator for Apple Silicon.",
         "ru": "Бесплатный переключатель раскладки и нативный двухколоночный переводчик в строке меню для Apple Silicon без телеметрии.",
@@ -350,11 +350,11 @@ STRINGS = {
     "donation.cryptoSection": {"en": "Crypto Donations", "ru": "Поддержка в криптовалюте", "th": "สนับสนุนด้วยคริปโต"},
     "donation.feedbackTitle": {"en": "Feedback & Bug Reports", "ru": "Обратная связь и отчёты об ошибках", "th": "ข้อเสนอแนะและแจ้งปัญหา"},
     "donation.feedbackDesc": {
-        "en": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics).",
-        "ru": "Нашли ошибку или есть идея для MacRay? Напишите напрямую разработчику (можно приложить скопированный лог из раздела «Основные → Диагностика»).",
-        "th": "พบข้อผิดพลาดหรือมีไอเดียสำหรับ MacRay? ส่งอีเมลถึงผู้พัฒนาได้โดยตรงพร้อมแนบรายงานการวินิจฉัย",
+        "en": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics).",
+        "ru": "Нашли ошибку или есть идея для MacRay? Создайте обращение на GitHub (можно приложить скопированный лог из раздела «Основные → Диагностика»).",
+        "th": "พบข้อผิดพลาดหรือมีไอเดียสำหรับ MacRay? แจ้งผ่าน GitHub พร้อมแนบรายงานการวินิจฉัย",
     },
-    "donation.writeEmail": {"en": "Email Developer / Send Log", "ru": "Написать разработчику / Отправить лог", "th": "ส่งอีเมลถึงผู้พัฒนา / ส่งบันทึก"},
+    "donation.writeEmail": {"en": "Open GitHub Issues", "ru": "Открыть GitHub Issues", "th": "เปิด GitHub Issues"},
     "donation.copy": {"en": "Copy", "ru": "Копировать", "th": "คัดลอก"},
     "donation.copied": {"en": "Copied ✓", "ru": "Скопировано ✓", "th": "คัดลอกแล้ว ✓"},
     "donation.copiedShort": {"en": "Copied", "ru": "Готово", "th": "คัดลอกแล้ว"},
@@ -433,4 +433,4 @@ os.makedirs(f"{ROOT}/Sources/MacRayCore/Localization", exist_ok=True)
 with open(f"{ROOT}/Sources/MacRayCore/Localization/LocalizedStringCatalog.swift", "w", encoding="utf-8") as f:
     f.write("\n".join(lines))
 
-print(f"Generated {len(STRINGS)} clean v2.2.1 localization keys across {len(ALL_LANGS)} languages (100% EN/RU/TH).")
+print(f"Generated {len(STRINGS)} clean localization keys across {len(ALL_LANGS)} languages (100% EN/RU/TH).")

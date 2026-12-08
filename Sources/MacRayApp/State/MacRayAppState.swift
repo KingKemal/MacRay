@@ -220,6 +220,7 @@ public final class MacRayAppState {
             self.selectedToneID = loadedSettings.selectedTranslationStyle.rawValue
             self.refreshConfiguredProviderKeyFlags(for: loadedSettings)
             HapticFeedback.isEnabled = loadedSettings.hapticFeedbackEnabled
+            StatusBarPopoverController.shared.applyThemeMode(loadedSettings.themeMode)
             self.showOnboarding = !loadedSettings.hasCompletedOnboarding
             await self.perAppLayoutService.updateConfiguration(
                 rules: loadedSettings.appRules,
@@ -1057,6 +1058,26 @@ public final class MacRayAppState {
         }
     }
 
+    public var preferredSwiftUIColorScheme: ColorScheme? {
+        switch settings.themeMode {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    public func setThemeMode(_ mode: MacRayThemeMode) {
+        guard settings.themeMode != mode else { return }
+        HapticFeedback.light()
+        settings.themeMode = mode
+        StatusBarPopoverController.shared.applyThemeMode(mode)
+        persistSettings()
+    }
+
+    public func cycleThemeMode() {
+        setThemeMode(settings.themeMode.nextMode)
+    }
+
     public func toggleTranslatorPin() {
         HapticFeedback.light()
         isTranslatorPinned.toggle()
@@ -1322,7 +1343,7 @@ public final class MacRayAppState {
             HapticFeedback.light()
             lastCompletedSnapshot = nil
             translatorSourceText = clip
-            triggerPopoverTranslation(finalizeHistory: true)
+            triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
         }
     }
 
@@ -1480,7 +1501,11 @@ public final class MacRayAppState {
     /// Routes translation across the multi-provider AI cascade (Groq → Gemini → OpenRouter → Backups → Apple Offline)
     /// with smart auto-flip, monotonic generation guard, HTTP 413/429 protection, escalating cooldowns,
     /// streaming on the top healthy candidate, and automatic backup failover without double-calling.
-    public func triggerPopoverTranslation(finalizeHistory: Bool = false, force: Bool = false) {
+    public func triggerPopoverTranslation(
+        finalizeHistory: Bool = false,
+        force: Bool = false,
+        clearStaleOutput: Bool = false
+    ) {
         let trimmed = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             clearTranslator()
@@ -1507,6 +1532,14 @@ public final class MacRayAppState {
             return
         }
 
+        let previousText = lastTranslatedSignature?.text ?? ""
+        let isDrasticInputChange: Bool = {
+            guard !previousText.isEmpty else { return false }
+            if abs(trimmed.count - previousText.count) > 24 { return true }
+            let prefixLen = min(12, min(trimmed.count, previousText.count))
+            return prefixLen >= 4 && trimmed.prefix(prefixLen) != previousText.prefix(prefixLen)
+        }()
+
         activeTranslationTask?.cancel()
         activeTranslationTask = nil
         pendingHistoryCommitTask?.cancel()
@@ -1527,7 +1560,7 @@ public final class MacRayAppState {
             targetLanguage: settings.translationTargetLanguage
         )
         if autoFlip.didFlip {
-            withAnimation(.snappy(duration: 0.22)) {
+            withAnimation(MacRayMotion.selectionSpring) {
                 settings.translationSourceLanguage = autoFlip.newSource
                 settings.translationTargetLanguage = autoFlip.newTarget
             }
@@ -1536,9 +1569,9 @@ public final class MacRayAppState {
         }
 
         let resolvedSource = settings.translationSourceLanguage == "auto"
-            ? TranslationRouterService.detectLanguageCode(
+            ? TranslationRouterService.detectEffectiveSourceLanguage(
                 for: trimmed,
-                fallback: settings.translationTargetLanguage == "ru" ? "en" : "ru"
+                targetCode: settings.translationTargetLanguage
             )
             : settings.translationSourceLanguage
         translatorDetectedSourceCode = resolvedSource
@@ -1546,12 +1579,17 @@ public final class MacRayAppState {
         if resolvedSource == settings.translationTargetLanguage {
             translatorOutputText = trimmed
             translatorEngineSource = .appleOffline
+            translatorFallbackShortHint = nil
+            translatorFallbackDetail = nil
             translatorStatusNote = nil
             isTranslatingInPopover = false
             lastTranslatedSignature = candidateSignature
             return
         }
 
+        if clearStaleOutput || isDrasticInputChange {
+            translatorOutputText = ""
+        }
         isTranslatingInPopover = true
         translatorStatusNote = nil
         translatorFallbackShortHint = nil

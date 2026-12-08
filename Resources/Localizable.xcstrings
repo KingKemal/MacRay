@@ -1422,97 +1422,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Нашли ошибку или есть идея для MacRay? Напишите напрямую разработчику (можно приложить скопированный лог из раздела «Основные → Диагностика»)."
+            "value": "Нашли ошибку или есть идея для MacRay? Создайте обращение на GitHub (можно приложить скопированный лог из раздела «Основные → Диагностика»)."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "พบข้อผิดพลาดหรือมีไอเดียสำหรับ MacRay? ส่งอีเมลถึงผู้พัฒนาได้โดยตรงพร้อมแนบรายงานการวินิจฉัย"
+            "value": "พบข้อผิดพลาดหรือมีไอเดียสำหรับ MacRay? แจ้งผ่าน GitHub พร้อมแนบรายงานการวินิจฉัย"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Found a bug or have an idea for MacRay? Email the developer directly (you can attach a copied diagnostic log from General → Diagnostics)."
+            "value": "Found a bug or have an idea for MacRay? Open an issue on GitHub (you can attach a copied diagnostic log from General → Diagnostics)."
           }
         }
       }
@@ -1826,97 +1826,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Написать разработчику / Отправить лог"
+            "value": "Открыть GitHub Issues"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ส่งอีเมลถึงผู้พัฒนา / ส่งบันทึก"
+            "value": "เปิด GitHub Issues"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Email Developer / Send Log"
+            "value": "Open GitHub Issues"
           }
         }
       }
@@ -4351,97 +4351,97 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Добро пожаловать в MacRay v2.2.1"
+            "value": "Добро пожаловать в MacRay"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ยินดีต้อนรับสู่ MacRay v2.2.1"
+            "value": "ยินดีต้อนรับสู่ MacRay"
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Welcome to MacRay v2.2.1"
+            "value": "Welcome to MacRay"
           }
         }
       }

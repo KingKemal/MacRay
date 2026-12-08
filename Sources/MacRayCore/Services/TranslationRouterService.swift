@@ -283,8 +283,33 @@ public struct SystemNativeTranslationBackend: NativeTranslationBackend {
             installedSource: Locale.Language(identifier: sourceCode),
             target: Locale.Language(identifier: targetCode)
         )
-        let response = try await session.translate(text)
-        return response.targetText
+        guard text.contains("\n") else {
+            let response = try await session.translate(text)
+            return response.targetText
+        }
+        let rawLines = text.components(separatedBy: "\n")
+        let nonEmptyIndices = rawLines.indices.filter {
+            !rawLines[$0].trimmingCharacters(in: .whitespaces).isEmpty
+        }
+        guard !nonEmptyIndices.isEmpty else { return text }
+        var outputLines = rawLines
+        let chunkSize = 32
+        var offset = 0
+        while offset < nonEmptyIndices.count {
+            let end = min(offset + chunkSize, nonEmptyIndices.count)
+            let batchIndices = Array(nonEmptyIndices[offset..<end])
+            let requests = batchIndices.map { idx in
+                TranslationSession.Request(sourceText: rawLines[idx], clientIdentifier: String(idx))
+            }
+            let responses = try await session.translations(from: requests)
+            for response in responses {
+                if let idStr = response.clientIdentifier, let lineIdx = Int(idStr), lineIdx < outputLines.count {
+                    outputLines[lineIdx] = response.targetText
+                }
+            }
+            offset = end
+        }
+        return outputLines.joined(separator: "\n")
     }
 }
 
@@ -985,16 +1010,69 @@ public actor TranslationRouterService {
         return true
     }
 
-    /// Detects the dominant language of input text using Apple's local zero-MB `NLLanguageRecognizer`.
+    private struct ScriptBreakdown {
+        var totalLetters: Int = 0
+        var thai: Int = 0
+        var cyrillic: Int = 0
+        var latin: Int = 0
+        var cjk: Int = 0
+        var arabic: Int = 0
+
+        static func analyze(_ text: String) -> ScriptBreakdown {
+            var b = ScriptBreakdown()
+            for scalar in text.unicodeScalars {
+                let v = scalar.value
+                if (0x0E00...0x0E7F).contains(v) {
+                    b.thai += 1
+                    b.totalLetters += 1
+                } else if TextTransformEngine.isCyrillicScalar(scalar) {
+                    b.cyrillic += 1
+                    b.totalLetters += 1
+                } else if (0x0041...0x005A).contains(v) || (0x0061...0x007A).contains(v) || (0x00C0...0x024F).contains(v) {
+                    b.latin += 1
+                    b.totalLetters += 1
+                } else if (0x4E00...0x9FFF).contains(v) || (0x3040...0x30FF).contains(v) || (0xAC00...0xD7AF).contains(v) {
+                    b.cjk += 1
+                    b.totalLetters += 1
+                } else if (0x0600...0x06FF).contains(v) {
+                    b.arabic += 1
+                    b.totalLetters += 1
+                }
+            }
+            return b
+        }
+    }
+
+    /// Detects the dominant language of input text using script-ratio proportions combined with
+    /// Apple's local zero-MB `NLLanguageRecognizer`, so mixed-script text is classified by its true majority script.
     public static func detectLanguageCode(for text: String, fallback: String = "ru") -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return fallback }
 
-        if trimmed.unicodeScalars.contains(where: { (0x0E00...0x0E7F).contains($0.value) }) {
-            return "th"
-        }
-        if trimmed.unicodeScalars.contains(where: TextTransformEngine.isCyrillicScalar) {
-            return "ru"
+        let stats = ScriptBreakdown.analyze(trimmed)
+        if stats.totalLetters > 0 {
+            let total = Double(stats.totalLetters)
+            let thaiRatio = Double(stats.thai) / total
+            let cyrillicRatio = Double(stats.cyrillic) / total
+            let latinRatio = Double(stats.latin) / total
+
+            if thaiRatio >= 0.45 || (stats.thai >= 2 && stats.thai > stats.cyrillic && stats.thai > stats.latin) {
+                return "th"
+            }
+            if cyrillicRatio >= 0.45 || (stats.cyrillic >= 2 && stats.cyrillic > stats.latin && stats.cyrillic > stats.thai) {
+                return "ru"
+            }
+            if latinRatio >= 0.50 {
+                let recognizer = NLLanguageRecognizer()
+                recognizer.processString(trimmed)
+                if let dominant = recognizer.dominantLanguage {
+                    let code = dominant.rawValue
+                    if code != "ru" && code != "uk" && code != "th" && !code.hasPrefix("zh") {
+                        return code
+                    }
+                }
+                return "en"
+            }
         }
 
         let recognizer = NLLanguageRecognizer()
@@ -1005,6 +1083,42 @@ public actor TranslationRouterService {
             return code
         }
         return fallback
+    }
+
+    /// Resolves the effective source language for `Auto` mode while guarding against mixed-language inputs
+    /// (e.g. English logs + Russian summary pasted with target = `ru`): if the text contains substantial
+    /// non-target content, returns the dominant foreign language instead of short-circuiting as untranslated passthrough.
+    public static func detectEffectiveSourceLanguage(for text: String, targetCode: String) -> String {
+        let fallback = targetCode == "ru" ? "en" : "ru"
+        let detected = detectLanguageCode(for: text, fallback: fallback)
+        guard detected == targetCode else {
+            return detected
+        }
+
+        let stats = ScriptBreakdown.analyze(text)
+        guard stats.totalLetters >= 12 else {
+            return detected
+        }
+        let total = Double(stats.totalLetters)
+        let latinRatio = Double(stats.latin) / total
+        let cyrillicRatio = Double(stats.cyrillic) / total
+        let thaiRatio = Double(stats.thai) / total
+
+        switch targetCode {
+        case "ru", "uk":
+            if stats.latin >= 12 && latinRatio >= 0.20 { return "en" }
+            if stats.thai >= 6 && thaiRatio >= 0.20 { return "th" }
+        case "th":
+            if stats.latin >= 10 && latinRatio >= 0.20 { return "en" }
+            if stats.cyrillic >= 8 && cyrillicRatio >= 0.20 { return "ru" }
+        case "en":
+            if stats.cyrillic >= 8 && cyrillicRatio >= 0.18 { return "ru" }
+            if stats.thai >= 6 && thaiRatio >= 0.18 { return "th" }
+        default:
+            break
+        }
+
+        return detected
     }
 
     public func languagePairStatus(sourceCode: String, targetCode: String) async -> OfflineTranslationPackStatus {
@@ -1281,7 +1395,7 @@ public actor TranslationRouterService {
     ) async -> TranslationRouteResult {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedSource = sourceCode == "auto"
-            ? Self.detectLanguageCode(for: trimmed, fallback: targetCode == "ru" ? "en" : "ru")
+            ? Self.detectEffectiveSourceLanguage(for: trimmed, targetCode: targetCode)
             : sourceCode
 
         guard !trimmed.isEmpty else {

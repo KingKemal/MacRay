@@ -116,6 +116,49 @@ struct GeneralSettingsSection: View {
 
             Divider()
 
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center, spacing: 12) {
+                    Text(state.localizer.languageCode == "ru" ? "Тема оформления" : "Appearance")
+                        .font(.system(size: 14.5, weight: .medium))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                    Spacer()
+                    Picker(
+                        "",
+                        selection: Binding(
+                            get: { state.settings.themeMode },
+                            set: { newMode in
+                                withAnimation(MacRayMotion.selectionSpring) {
+                                    state.setThemeMode(newMode)
+                                }
+                            }
+                        )
+                    ) {
+                        ForEach(MacRayThemeMode.allCases) { mode in
+                            Label(
+                                mode.localizedTitle(languageCode: state.localizer.languageCode),
+                                systemImage: mode.symbolName
+                            )
+                            .tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 240)
+                }
+                Text(
+                    state.localizer.languageCode == "ru"
+                        ? "Две отдельные темы Liquid Glass (Светлая и Тёмная) или автоматическая подстройка под macOS."
+                        : "Two distinct Liquid Glass themes (Light & Dark) or automatic macOS system appearance."
+                )
+                .font(.system(size: 13))
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 3)
+
+            Divider()
+
             DescribedToggle(
                 title: state.t("setting.launchAtLogin.title"),
                 description: state.t("setting.launchAtLogin.desc"),
@@ -473,25 +516,8 @@ struct GeneralSettingsSection: View {
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
 
-                HStack(spacing: MacRayLayoutMetrics.buttonSpacing) {
-                    Button {
-                        HapticFeedback.light()
-                        state.syncEcosystemNow()
-                    } label: {
-                        HStack(spacing: 6) {
-                            if state.isSyncingCloud {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Image(systemName: "arrow.triangle.2.circlepath")
-                            }
-                            Text(isRU ? "Обновить статус" : "Refresh Status")
-                                .lineLimit(1)
-                        }
-                    }
-                    .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
-                    .disabled(state.isSyncingCloud)
-
-                    if let manageURL = URL(string: hasActivePro ? "https://apps.apple.com/account/subscriptions" : "https://kingkemal.github.io/MacRay/") {
+                if let manageURL = URL(string: hasActivePro ? "https://apps.apple.com/account/subscriptions" : "https://kingkemal.github.io/MacRay/") {
+                    HStack(spacing: MacRayLayoutMetrics.buttonSpacing) {
                         Button {
                             HapticFeedback.light()
                             NSWorkspace.shared.open(manageURL)

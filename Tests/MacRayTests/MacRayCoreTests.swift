@@ -477,12 +477,13 @@ struct UpdateDonationLocalizationTests {
         #expect(all.first?.sourceText == "Тест 12")
     }
 
-    @Test("SemanticVersion compares v2.2.1, v2.3.0, 2.10, and v2.2.0 accurately")
+    @Test("SemanticVersion compares v2.2.1, v2.3.0, v2.3.1, 2.10, and v2.2.0 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "2.3.0")
-        #expect(AppUpdateConfig.currentBuild == "25")
+        #expect(AppUpdateConfig.currentVersion == "2.3.1")
+        #expect(AppUpdateConfig.currentBuild == "26")
         #expect(SemanticVersion("2.2.0") < SemanticVersion("2.2.1"))
         #expect(SemanticVersion("2.2.1") < SemanticVersion("2.3.0"))
+        #expect(SemanticVersion("2.3.0") < SemanticVersion("2.3.1"))
         #expect(SemanticVersion("2.2.1") < SemanticVersion("2.2.2"))
         #expect(SemanticVersion("2.2.1") < SemanticVersion("2.10"))
         #expect(SemanticVersion("v2.2") == SemanticVersion("2.2.0"))
@@ -917,19 +918,88 @@ struct UpdateDonationLocalizationTests {
         #expect(emptyListRes == .noReleasesPublished(currentVersion: "1.3"))
     }
 
-    @Test("AppDonationConfig has exact card, 4 crypto wallets, feedback email, and NO phone/IIN/IBAN")
+    @Test("AppDonationConfig uses clean KMLD MUSIC LAB studio branding with zero personal PII/cards/crypto/email")
     func donationConfigAudit() {
-        #expect(AppDonationConfig.developerNickname == "KingKemal")
-        #expect(AppDonationConfig.developerName == "ELNUR KULIEV")
-        #expect(AppDonationConfig.kaspiCardNumber == "4400 4303 0535 2541")
-        #expect(AppDonationConfig.usdtTrc20Address == "TAdPn56N9XstC6UCGKyfRKFonpm7eVC1J6")
-        #expect(AppDonationConfig.evmAddress == "0x2349d1a8353FFdEe9b248fB44ef08274A4DdDA31")
-        #expect(AppDonationConfig.tonAddress == "UQB-aPnqWTfpRYnGayg0D30AFhWUgyb0yN1i9j-EZONeX74G")
-        #expect(AppDonationConfig.btcAddress == "bc1qjed0gzh7ajs7mvhxxtsuns9rz099mq48jzrzfa")
-        #expect(AppDonationConfig.feedbackEmail == "kulievelnur1986@gmail.com")
-        #expect(AppDonationConfig.cryptoAddresses.count == 4)
-        #expect(AppDonationConfig.feedbackMailtoURL?.scheme == "mailto")
-        #expect(AppDonationConfig.feedbackMailtoURL?.absoluteString.contains("kulievelnur1986@gmail.com") == true)
+        #expect(AppDonationConfig.developerNickname == "KMLD MUSIC LAB")
+        #expect(AppDonationConfig.developerName == "KMLD MUSIC LAB")
+        #expect(AppDonationConfig.kaspiCardNumber.isEmpty)
+        #expect(AppDonationConfig.usdtTrc20Address.isEmpty)
+        #expect(AppDonationConfig.evmAddress.isEmpty)
+        #expect(AppDonationConfig.tonAddress.isEmpty)
+        #expect(AppDonationConfig.btcAddress.isEmpty)
+        #expect(AppDonationConfig.feedbackEmail.isEmpty)
+        #expect(AppDonationConfig.cryptoAddresses.isEmpty)
+        #expect(AppDonationConfig.feedbackMailtoURL?.scheme == "https")
+        #expect(AppDonationConfig.feedbackSubject.contains(AppUpdateConfig.currentVersion))
+    }
+
+    @Test("Mixed English + Russian text detects dominant script and never short-circuits Auto->RU passthrough")
+    func mixedScriptLanguageDetection() {
+        let englishHeavyMixed = """
+        Ran command: xcodebuild -project MacRay.xcodeproj -scheme MacRay build
+        Verified code signature with codesign --verify --deep --strict and passed all checks.
+        Итог: сборка готова.
+        """
+        #expect(TranslationRouterService.detectLanguageCode(for: englishHeavyMixed) == "en")
+        #expect(TranslationRouterService.detectEffectiveSourceLanguage(for: englishHeavyMixed, targetCode: "ru") == "en")
+
+        let russianWithEnglishSection = """
+        Краткий отчёт по итогам проверки обновления приложения на macOS.
+        All unit tests passed with zero warnings on Apple Silicon arm64 release configuration.
+        """
+        #expect(TranslationRouterService.detectEffectiveSourceLanguage(for: russianWithEnglishSection, targetCode: "ru") == "en")
+
+        let pureRussian = "Привет, как дела сегодня? Погода отличная."
+        #expect(TranslationRouterService.detectEffectiveSourceLanguage(for: pureRussian, targetCode: "ru") == "ru")
+    }
+
+    @Test("MacRayThemeMode cycles cleanly and persists with backward-compatible decoding")
+    func themeModeSettingsPersistence() throws {
+        #expect(MacRayThemeMode.system.nextMode == .light)
+        #expect(MacRayThemeMode.light.nextMode == .dark)
+        #expect(MacRayThemeMode.dark.nextMode == .system)
+
+        var settings = MacRaySettings()
+        #expect(settings.themeMode == .system)
+        settings.themeMode = .dark
+        let encoded = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(MacRaySettings.self, from: encoded)
+        #expect(decoded.themeMode == .dark)
+
+        // Legacy JSON without themeMode defaults safely to .system
+        let legacyDecoded = try JSONDecoder().decode(MacRaySettings.self, from: Data("{}".utf8))
+        #expect(legacyDecoded.themeMode == .system)
+    }
+
+    @Test("TranslatorWindowSizer stays compact for short text, auto-grows for long text, and clamps to screen")
+    func dynamicWindowSizer() {
+        let screen = CGSize(width: 1512, height: 945)
+        let shortSize = TranslatorWindowSizer.recommendedSize(
+            sourceText: "Привет мир",
+            outputText: "Hello world",
+            visibleScreenSize: screen
+        )
+        #expect(shortSize == TranslatorWindowSizer.compactSize)
+
+        let longMultiLine = Array(repeating: "This is a detailed paragraph line to test dynamic height growth.", count: 16).joined(separator: "\n")
+        let grownSize = TranslatorWindowSizer.recommendedSize(
+            sourceText: longMultiLine,
+            outputText: "",
+            visibleScreenSize: screen
+        )
+        #expect(grownSize.height > TranslatorWindowSizer.compactSize.height)
+        #expect(grownSize.width >= TranslatorWindowSizer.compactSize.width)
+        #expect(grownSize.width <= TranslatorWindowSizer.maxAutoGrowSize.width)
+        #expect(grownSize.height <= TranslatorWindowSizer.maxAutoGrowSize.height)
+
+        let tinyScreen = CGSize(width: 800, height: 500)
+        let clampedSize = TranslatorWindowSizer.recommendedSize(
+            sourceText: longMultiLine,
+            outputText: longMultiLine,
+            visibleScreenSize: tinyScreen
+        )
+        #expect(clampedSize.width <= tinyScreen.width - 48)
+        #expect(clampedSize.height <= tinyScreen.height - 96)
     }
 
     @Test("ErrorLogService writes diagnostics locally, redacts secrets, and formats diagnostic report")

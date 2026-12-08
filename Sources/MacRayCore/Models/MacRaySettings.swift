@@ -1,4 +1,114 @@
 import Foundation
+import CoreGraphics
+
+public enum MacRayThemeMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case system = "system"
+    case light = "light"
+    case dark = "dark"
+
+    public var id: String { rawValue }
+
+    public func localizedTitle(languageCode: String) -> String {
+        if languageCode.hasPrefix("ru") {
+            switch self {
+            case .system: return "Авто"
+            case .light: return "Светлая"
+            case .dark: return "Тёмная"
+            }
+        }
+        if languageCode.hasPrefix("th") {
+            switch self {
+            case .system: return "อัตโนมัติ"
+            case .light: return "สว่าง"
+            case .dark: return "มืด"
+            }
+        }
+        switch self {
+        case .system: return "Auto"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.stars.fill"
+        }
+    }
+
+    public var nextMode: MacRayThemeMode {
+        switch self {
+        case .system: return .light
+        case .light: return .dark
+        case .dark: return .system
+        }
+    }
+}
+
+/// Pure, testable calculator for dynamic translator window auto-sizing based on text length and line breaks.
+/// Keeps short inputs compact (`760×410`), smoothly expands up to comfortable reading size for long/multi-line text,
+/// and always clamps safely inside the active display's visible frame.
+public enum TranslatorWindowSizer {
+    public static let minSize = CGSize(width: 720, height: 370)
+    public static let compactSize = CGSize(width: 760, height: 410)
+    public static let maxAutoGrowSize = CGSize(width: 900, height: 640)
+
+    public static func estimatedVisualLines(for text: String, charsPerLine: Int = 34) -> Int {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return 0 }
+        let safeWidth = max(16, charsPerLine)
+        var lines = 0
+        for paragraph in trimmed.components(separatedBy: "\n") {
+            let count = paragraph.count
+            if count == 0 {
+                lines += 1
+            } else {
+                lines += max(1, Int(ceil(Double(count) / Double(safeWidth))))
+            }
+        }
+        return lines
+    }
+
+    public static func recommendedSize(
+        sourceText: String,
+        outputText: String,
+        visibleScreenSize: CGSize
+    ) -> CGSize {
+        let maxSafeWidth = max(minSize.width, min(maxAutoGrowSize.width, visibleScreenSize.width - 48))
+        let maxSafeHeight = max(minSize.height, min(maxAutoGrowSize.height, visibleScreenSize.height - 96))
+
+        let cleanSource = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanOutput = outputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let maxChars = max(cleanSource.count, cleanOutput.count)
+        let maxLines = max(
+            estimatedVisualLines(for: cleanSource, charsPerLine: 34),
+            estimatedVisualLines(for: cleanOutput, charsPerLine: 34)
+        )
+
+        guard maxChars > 130 || maxLines > 4 else {
+            return CGSize(
+                width: min(compactSize.width, maxSafeWidth),
+                height: min(compactSize.height, maxSafeHeight)
+            )
+        }
+
+        let extraLines = max(0, maxLines - 4)
+        let lineGrowthHeight = CGFloat(extraLines) * 23.0
+        let charGrowthHeight = maxChars > 240 ? CGFloat(min(180, (maxChars - 240) / 8)) : 0
+        let desiredHeight = compactSize.height + max(lineGrowthHeight, charGrowthHeight)
+
+        let widthProgress = min(1.0, max(0.0, Double(maxChars - 130) / 900.0))
+        let lineWidthBoost = maxLines >= 10 ? 0.45 : 0.0
+        let effectiveWidthProgress = min(1.0, max(widthProgress, lineWidthBoost))
+        let desiredWidth = compactSize.width + CGFloat(effectiveWidthProgress) * (maxAutoGrowSize.width - compactSize.width)
+
+        let clampedWidth = round(min(max(desiredWidth, minSize.width), maxSafeWidth))
+        let clampedHeight = round(min(max(desiredHeight, minSize.height), maxSafeHeight))
+        return CGSize(width: clampedWidth, height: clampedHeight)
+    }
+}
 
 public enum SwitcherMode: String, Codable, CaseIterable, Identifiable, Sendable {
     /// Smart Auto-Switch (Default): Automatic real-time Russian <-> English layout detection on word boundaries.
@@ -383,6 +493,7 @@ public struct AppExceptionRule: Codable, Identifiable, Hashable, Sendable {
 public struct MacRaySettings: Codable, Equatable, Sendable {
     // General & Updates
     public var uiLanguageCode: String
+    public var themeMode: MacRayThemeMode
     public var launchAtLogin: Bool
     public var showLayoutBadgeInMenuBar: Bool
     public var hapticFeedbackEnabled: Bool
@@ -437,6 +548,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
 
     public init() {
         self.uiLanguageCode = "system"
+        self.themeMode = .system
         self.launchAtLogin = false
         self.showLayoutBadgeInMenuBar = true
         self.hapticFeedbackEnabled = true
@@ -489,6 +601,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         let defaults = MacRaySettings()
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.uiLanguageCode = try c.decodeIfPresent(String.self, forKey: .uiLanguageCode) ?? defaults.uiLanguageCode
+        self.themeMode = try c.decodeIfPresent(MacRayThemeMode.self, forKey: .themeMode) ?? defaults.themeMode
         self.launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
         self.showLayoutBadgeInMenuBar = try c.decodeIfPresent(Bool.self, forKey: .showLayoutBadgeInMenuBar) ?? defaults.showLayoutBadgeInMenuBar
         self.hapticFeedbackEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticFeedbackEnabled) ?? defaults.hapticFeedbackEnabled

@@ -58,16 +58,20 @@ public struct GlassSectionCard<Content: View>: View {
         .background {
             ZStack {
                 shape
-                    .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.82))
+                    .fill(
+                        colorScheme == .dark
+                            ? Color(red: 0.09, green: 0.13, blue: 0.22).opacity(0.62)
+                            : Color.white.opacity(0.88)
+                    )
                 if colorScheme == .light {
-                    shape.strokeBorder(Color.black.opacity(0.08), lineWidth: 0.75)
+                    shape.strokeBorder(Color.black.opacity(0.085), lineWidth: 0.75)
                     shape
                         .inset(by: 0.75)
                         .strokeBorder(
                             LinearGradient(
                                 stops: [
-                                    .init(color: Color.white.opacity(0.96), location: 0.0),
-                                    .init(color: Color.white.opacity(0.18), location: 0.35),
+                                    .init(color: Color.white.opacity(0.98), location: 0.0),
+                                    .init(color: Color.white.opacity(0.22), location: 0.35),
                                     .init(color: Color.clear, location: 1.0),
                                 ],
                                 startPoint: .top,
@@ -79,7 +83,7 @@ public struct GlassSectionCard<Content: View>: View {
                     shape
                         .strokeBorder(
                             AppleLiquidGlassTokens.refractiveRim(colorScheme: colorScheme),
-                            lineWidth: 0.5
+                            lineWidth: 0.7
                         )
                 }
             }

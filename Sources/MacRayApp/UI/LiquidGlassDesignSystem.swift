@@ -1,6 +1,19 @@
 import AppKit
 import SwiftUI
 
+// MARK: - 0. Unified 120Hz ProMotion Spring Motion System (Aligned with MacRay Mobile)
+
+public enum MacRayMotion {
+    public static let tapSpring = Animation.spring(response: 0.22, dampingFraction: 0.72)
+    public static let pressSpring = Animation.spring(response: 0.18, dampingFraction: 0.78)
+    public static let selectionSpring = Animation.spring(response: 0.24, dampingFraction: 0.80)
+    public static let layoutSpring = Animation.spring(response: 0.28, dampingFraction: 0.84)
+    public static let panelSpring = Animation.spring(response: 0.25, dampingFraction: 0.84)
+    public static let swapSpring = Animation.spring(response: 0.30, dampingFraction: 0.74)
+    public static let hoverEase = Animation.easeOut(duration: 0.13)
+    public static let textFade = Animation.easeInOut(duration: 0.16)
+}
+
 // MARK: - 1. True Translucent macOS Liquid Glass Window Backing (NSVisualEffectView)
 
 /// Custom `NSVisualEffectView` subclass that immediately redraws and refreshes vibrancy
@@ -19,18 +32,21 @@ final class DynamicLiquidGlassEffectView: NSVisualEffectView {
 public struct LiquidGlassVisualEffectBackground: NSViewRepresentable {
     public var material: NSVisualEffectView.Material
     public var blendingMode: NSVisualEffectView.BlendingMode
+    public var colorScheme: ColorScheme
 
     public init(
         material: NSVisualEffectView.Material = .popover,
-        blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
+        blendingMode: NSVisualEffectView.BlendingMode = .behindWindow,
+        colorScheme: ColorScheme = .dark
     ) {
         self.material = material
         self.blendingMode = blendingMode
+        self.colorScheme = colorScheme
     }
 
     public func makeNSView(context: Context) -> NSVisualEffectView {
         let view = DynamicLiquidGlassEffectView()
-        view.appearance = nil // Dynamically inherit system Light / Dark appearance
+        view.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
         view.material = material
         view.blendingMode = blendingMode
         view.state = .active
@@ -39,7 +55,10 @@ public struct LiquidGlassVisualEffectBackground: NSViewRepresentable {
     }
 
     public func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        nsView.appearance = nil
+        let desired = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
+        if nsView.appearance?.name != desired?.name {
+            nsView.appearance = desired
+        }
         if nsView.material != material {
             nsView.material = material
         }
@@ -51,9 +70,10 @@ public struct LiquidGlassVisualEffectBackground: NSViewRepresentable {
     }
 }
 
-/// Adaptive popover canvas combining native `NSVisualEffectView` translucency with a luminous Liquid Glass veil.
-/// In Light Mode, uses a clean frosted white veil (`0.78–0.84`) + crisp outer hairline & top specular edge so dark
-/// or busy desktop wallpapers never bleed through as muddy gray fog. Dark Mode remains balanced and untouched.
+/// Adaptive popover canvas combining native `NSVisualEffectView` translucency with two unmistakably distinct
+/// Liquid Glass themes aligned with MacRay Mobile:
+/// - **Dark Mode**: Deep midnight-navy translucent glass with soft cyan/blue atmospheric glow & refractive edge.
+/// - **Light Mode**: Luminous icy-frosted white glass with crisp outer hairline & bright specular top sheen.
 public struct LiquidGlassPopoverCanvas: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -63,34 +83,66 @@ public struct LiquidGlassPopoverCanvas: View {
         ZStack {
             LiquidGlassVisualEffectBackground(
                 material: colorScheme == .dark ? .popover : .hudWindow,
-                blendingMode: .behindWindow
+                blendingMode: .behindWindow,
+                colorScheme: colorScheme
             )
             if colorScheme == .dark {
-                Color.black.opacity(0.14)
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.04, green: 0.06, blue: 0.11).opacity(0.66),
+                        Color(red: 0.06, green: 0.10, blue: 0.18).opacity(0.58),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                RadialGradient(
+                    colors: [
+                        Color.cyan.opacity(0.11),
+                        Color.clear,
+                    ],
+                    center: .topLeading,
+                    startRadius: 10,
+                    endRadius: 340
+                )
+                RadialGradient(
+                    colors: [
+                        Color.blue.opacity(0.09),
+                        Color.clear,
+                    ],
+                    center: .bottomTrailing,
+                    startRadius: 10,
+                    endRadius: 320
+                )
             } else {
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(0.84),
-                        Color.white.opacity(0.77),
+                        Color(red: 0.95, green: 0.97, blue: 1.00).opacity(0.90),
+                        Color(red: 0.89, green: 0.93, blue: 0.98).opacity(0.84),
                     ],
-                    startPoint: .top,
-                    endPoint: .bottom
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                RadialGradient(
+                    colors: [
+                        Color.blue.opacity(0.05),
+                        Color.clear,
+                    ],
+                    center: .topLeading,
+                    startRadius: 10,
+                    endRadius: 320
                 )
             }
         }
         .overlay(alignment: .top) {
-            if colorScheme == .light {
-                Rectangle()
-                    .fill(Color.white.opacity(0.95))
-                    .frame(height: 1.0)
-            }
+            Rectangle()
+                .fill(colorScheme == .dark ? Color.white.opacity(0.18) : Color.white.opacity(0.96))
+                .frame(height: 1.0)
         }
         .ignoresSafeArea()
     }
 }
 
-/// Outer window hairline + inner top specular highlight overlay for Light Mode popovers so edges remain razor-sharp
-/// against any desktop wallpaper (no-op in Dark Mode to preserve existing Dark Mode balance).
+/// Outer window hairline + inner specular highlight overlay for both Light and Dark Liquid Glass surfaces.
 public struct LiquidGlassPopoverBorderOverlay: View {
     @Environment(\.colorScheme) private var colorScheme
     var cornerRadius: CGFloat
@@ -100,17 +152,17 @@ public struct LiquidGlassPopoverBorderOverlay: View {
     }
 
     public var body: some View {
-        if colorScheme == .light {
-            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            ZStack {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        ZStack {
+            if colorScheme == .light {
                 shape
-                    .strokeBorder(Color.black.opacity(0.10), lineWidth: 0.75)
+                    .strokeBorder(Color.black.opacity(0.11), lineWidth: 0.75)
                 shape
                     .inset(by: 0.75)
                     .strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: Color.white.opacity(0.95), location: 0.0),
+                                .init(color: Color.white.opacity(0.96), location: 0.0),
                                 .init(color: Color.white.opacity(0.35), location: 0.35),
                                 .init(color: Color.clear, location: 1.0),
                             ],
@@ -119,9 +171,23 @@ public struct LiquidGlassPopoverBorderOverlay: View {
                         ),
                         lineWidth: 1.0
                     )
+            } else {
+                shape
+                    .strokeBorder(
+                        LinearGradient(
+                            stops: [
+                                .init(color: Color.white.opacity(0.24), location: 0.0),
+                                .init(color: Color.white.opacity(0.08), location: 0.48),
+                                .init(color: Color.cyan.opacity(0.16), location: 1.0),
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.85
+                    )
             }
-            .allowsHitTesting(false)
         }
+        .allowsHitTesting(false)
     }
 }
 
@@ -527,8 +593,8 @@ private struct ApplePrimaryGlassButtonBody: View {
             )
             .scaleEffect(pressed ? 0.97 : 1.0)
             .contentShape(Capsule())
-            .animation(.spring(response: 0.22, dampingFraction: 0.70), value: pressed)
-            .animation(.easeOut(duration: 0.14), value: hovered)
+            .animation(MacRayMotion.tapSpring, value: pressed)
+            .animation(MacRayMotion.hoverEase, value: hovered)
             .onHover { isHovered = $0 }
     }
 }
@@ -610,8 +676,8 @@ private struct AppleSecondaryGlassButtonBody: View {
             )
             .scaleEffect(pressed ? 0.97 : 1.0)
             .contentShape(Capsule())
-            .animation(.spring(response: 0.22, dampingFraction: 0.70), value: pressed)
-            .animation(.easeOut(duration: 0.14), value: hovered)
+            .animation(MacRayMotion.tapSpring, value: pressed)
+            .animation(MacRayMotion.hoverEase, value: hovered)
             .onHover { isHovered = $0 }
     }
 }
@@ -669,8 +735,8 @@ private struct AppleIconGlassButtonBody: View {
             )
             .scaleEffect(pressed ? 0.95 : 1.0)
             .contentShape(Circle())
-            .animation(.spring(response: 0.22, dampingFraction: 0.70), value: pressed)
-            .animation(.easeOut(duration: 0.14), value: hovered)
+            .animation(MacRayMotion.tapSpring, value: pressed)
+            .animation(MacRayMotion.hoverEase, value: hovered)
             .onHover { isHovered = $0 }
     }
 }
@@ -739,8 +805,8 @@ private struct AppleTopBarGlassButtonBody: View {
             )
             .scaleEffect(pressed ? 0.95 : 1.0)
             .contentShape(Circle())
-            .animation(.spring(response: 0.22, dampingFraction: 0.70), value: pressed)
-            .animation(.easeOut(duration: 0.14), value: hovered)
+            .animation(MacRayMotion.tapSpring, value: pressed)
+            .animation(MacRayMotion.hoverEase, value: hovered)
             .onHover { isHovered = $0 }
     }
 }
@@ -791,8 +857,8 @@ private struct GlassClusterIconButtonBody: View {
             }
             .scaleEffect(pressed ? 0.92 : 1.0)
             .contentShape(Circle())
-            .animation(.spring(response: 0.20, dampingFraction: 0.72), value: pressed)
-            .animation(.easeOut(duration: 0.12), value: hovered)
+            .animation(MacRayMotion.pressSpring, value: pressed)
+            .animation(MacRayMotion.hoverEase, value: hovered)
             .onHover { isHovered = $0 }
     }
 }
@@ -870,8 +936,8 @@ private struct AppleSwapLensButtonBody: View {
             .scaleEffect(pressed ? 0.95 : (hovered ? 1.02 : 1.0))
             .contentShape(Circle())
             .focusEffectDisabled()
-            .animation(.spring(response: 0.22, dampingFraction: 0.70), value: pressed)
-            .animation(.easeOut(duration: 0.14), value: hovered)
+            .animation(MacRayMotion.tapSpring, value: pressed)
+            .animation(MacRayMotion.hoverEase, value: hovered)
             .onHover { isHovered = $0 }
     }
 }

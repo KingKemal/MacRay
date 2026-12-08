@@ -43,7 +43,7 @@ public struct InWindowSettingsView: View {
                             namespace: sectionTabNamespace
                         ) {
                             HapticFeedback.light()
-                            withAnimation(.snappy(duration: 0.24)) {
+                            withAnimation(MacRayMotion.selectionSpring) {
                                 state.selectedSection = section
                             }
                         }
@@ -166,7 +166,7 @@ private struct SettingsCategoryPill: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .animation(.easeOut(duration: 0.14), value: isHovered)
+        .animation(MacRayMotion.hoverEase, value: isHovered)
     }
 }
 
@@ -217,7 +217,7 @@ public struct OnboardingWizardView: View {
             HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
                 if step > 1 {
                     Button(state.t("onboarding.button.back")) {
-                        withAnimation(.snappy(duration: 0.22)) {
+                        withAnimation(MacRayMotion.layoutSpring) {
                             step -= 1
                         }
                     }
@@ -228,14 +228,14 @@ public struct OnboardingWizardView: View {
 
                 if step < 2 {
                     Button(state.t("onboarding.button.next")) {
-                        withAnimation(.snappy(duration: 0.22)) {
+                        withAnimation(MacRayMotion.layoutSpring) {
                             step += 1
                         }
                     }
                     .buttonStyle(PrimaryPillButtonStyle(minWidth: 120))
                 } else {
                     Button(state.t("onboarding.button.finish")) {
-                        withAnimation(.snappy(duration: 0.24)) {
+                        withAnimation(MacRayMotion.panelSpring) {
                             state.completeOnboarding()
                         }
                     }
@@ -257,7 +257,7 @@ public struct OnboardingWizardView: View {
                         .font(.system(size: 34))
                         .foregroundStyle(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(state.t("onboarding.step1.title"))
+                        Text("\(state.t("onboarding.step1.title")) v\(AppUpdateConfig.currentVersion)")
                             .font(.system(size: 20, weight: .bold))
                             .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                         Text(state.t("onboarding.step1.subtitle"))
@@ -279,6 +279,42 @@ public struct OnboardingWizardView: View {
                         Text(lang.code == "system" ? lang.nativeName : "\(lang.nativeName) (\(lang.englishName))")
                             .tag(lang.code)
                     }
+                }
+
+                Divider()
+
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(state.localizer.languageCode == "ru" ? "Тема оформления" : "Appearance")
+                            .font(.system(size: 14.5, weight: .medium))
+                            .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                        Text(
+                            state.localizer.languageCode == "ru"
+                                ? "Выберите Светлую, Тёмную или системную тему Liquid Glass."
+                                : "Choose Light, Dark, or macOS system Liquid Glass appearance."
+                        )
+                        .font(.system(size: 13))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    }
+                    Spacer()
+                    Picker(
+                        "",
+                        selection: Binding(
+                            get: { state.settings.themeMode },
+                            set: { newMode in
+                                withAnimation(MacRayMotion.selectionSpring) {
+                                    state.setThemeMode(newMode)
+                                }
+                            }
+                        )
+                    ) {
+                        ForEach(MacRayThemeMode.allCases) { mode in
+                            Text(mode.localizedTitle(languageCode: state.localizer.languageCode)).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 220)
                 }
             }
         }

@@ -53,7 +53,7 @@ cp -R "$INSTALLER_DIR/MacRay.app" "$DMG_STAGE/MacRay.app"
 ln -s /Applications "$DMG_STAGE/Applications"
 
 hdiutil create \
-    -volname "MacRay 2.3.0 Installer" \
+    -volname "MacRay 2.3.1 Installer" \
     -srcfolder "$DMG_STAGE" \
     -ov \
     -format UDZO \
@@ -62,7 +62,7 @@ hdiutil create \
 xattr -cr "$INSTALLER_DIR/MacRay.dmg"
 
 cat <<'EOF' > "$INSTALLER_DIR/Установка_MacRay.txt"
-MacRay v2.3.0 — Установка и первый запуск (Apple Silicon, macOS 26/27+)
+MacRay v2.3.1 — Установка и первый запуск (Apple Silicon, macOS 26/27+)
 =======================================================================
 
 1. УСТАНОВКА
@@ -96,10 +96,10 @@ MacRay v2.3.0 — Установка и первый запуск (Apple Silicon
    - История переводов выключена по умолчанию ради минимализма и включается тумблером в настройках.
    - В Настройках → «Основные» доступны проверка обновлений GitHub Releases, а также кнопки
      «Открыть лог ошибок» (~/Library/Logs/MacRay/macray.log) и «Скопировать отчёт об ошибке».
-   - Обратная связь: kulievelnur1986@gmail.com.
+   - Сайт и поддержка (KMLD MUSIC LAB): https://kingkemal.github.io/MacRay/ и https://github.com/KingKemal/MacRay/issues.
 EOF
 
-echo "=== Installer Summary (v2.3.0) ==="
+echo "=== Installer Summary (v2.3.1) ==="
 echo "Signing Identity: $SIGN_IDENTITY"
 ls -lh "$INSTALLER_DIR"
 du -sh "$INSTALLER_DIR/MacRay.app" "$INSTALLER_DIR/MacRay.dmg"
