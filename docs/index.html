@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MacRay — macOS &amp; MacRay Mobile (iOS) · Переводчик, раскладка и BYOK без наценок</title>
-  <meta name="description" content="Официальный сайт MacRay для macOS (Apple Silicon) и MacRay Mobile для iOS (iPhone). Бесплатный офлайн-перевод Apple, подключение собственных API-ключей (BYOK) в Apple Keychain с 0% наценки, Privacy Policy и Terms of Use.">
+  <meta name="description" content="Официальный сайт MacRay v2.3.1 (26) для macOS (Apple Silicon) и MacRay Mobile для iOS от KMLD MUSIC LAB. Умная раскладка, Liquid Glass 120 Гц, каскад ИИ и бесплатный офлайн-перевод Apple, общее ядро MacRayCore и 0% наценки на BYOK-токены.">
   <meta name="color-scheme" content="light dark">
-  <meta property="og:title" content="MacRay — macOS &amp; MacRay Mobile (iOS)">
-  <meta property="og:description" content="Переводчик и текстовые инструменты для Mac и iPhone: бесплатный офлайн-режим Apple Translation, BYOK-каскад ИИ в Apple Keychain без наценки на токены, режим «Диалог» и Share Extension.">
+  <meta property="og:title" content="MacRay v2.3.1 — macOS &amp; MacRay Mobile (iOS) · KMLD MUSIC LAB">
+  <meta property="og:description" content="Единая экосистема MacRayCore для Mac и iPhone: автопереключение раскладки, 120 Гц Liquid Glass переводчик с тонами, каскад ИИ (Groq → Gemini → OpenRouter) и бесплатный Apple Offline.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://kingkemal.github.io/MacRay/">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23007AFF'/%3E%3Cstop offset='100%25' stop-color='%230052CC'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 44V20h6.4l9.6 14.5L41.6 20H48v24h-5.8V29.4L33.6 42h-3.2l-8.6-12.6V44H16z' fill='%23fff'/%3E%3C/svg%3E">
@@ -1760,7 +1760,7 @@
         <div class="hero-top reveal" style="--delay: 0ms;">
           <div class="eyebrow">
             <span class="status-dot" aria-hidden="true"></span>
-            <span id="heroVersionEyebrow">MacRay (macOS v2.3.1) &amp; MacRay Mobile (iOS) · KMLD MUSIC LAB</span>
+            <span id="heroVersionEyebrow">MacRay (macOS v2.3.1 (26)) &amp; MacRay Mobile (iOS) · KMLD MUSIC LAB</span>
           </div>
 
           <h1>Умный перевод, тоны и раскладка для Mac и iPhone</h1>
@@ -2068,7 +2068,7 @@
             <div class="bento-icon icon-orange" aria-hidden="true">📚</div>
             <h3>Личный словарь и орфография</h3>
             <p>
-              Личный словарь в MacRay Mobile и офлайн-проверка орфографии на macOS хранятся локально на вашем устройстве и полностью под вашим контролем.
+              Личный словарь синхронизируется между Mac и iPhone через общее ядро <code>MacRayCore</code> (iCloud Private DB), а офлайн-проверка орфографии <code>NSSpellChecker</code> на macOS работает локально и полностью под вашим контролем.
             </p>
           </article>
 
@@ -2359,7 +2359,8 @@
       if (siteData && Array.isArray(siteData.releases) && siteData.releases.length) {
         var eyebrowEl = document.getElementById('heroVersionEyebrow');
         if (eyebrowEl && siteData.latestVersion) {
-          eyebrowEl.textContent = 'MacRay (macOS v' + siteData.latestVersion + ') & MacRay Mobile (iOS) · KMLD MUSIC LAB';
+          var buildSuffix = siteData.latestBuild ? ' (' + siteData.latestBuild + ')' : '';
+          eyebrowEl.textContent = 'MacRay (macOS v' + siteData.latestVersion + buildSuffix + ') & MacRay Mobile (iOS) · KMLD MUSIC LAB';
         }
         var dlLabelEl = document.getElementById('heroDownloadLabel');
         if (dlLabelEl && siteData.latestVersion) {
