@@ -2,6 +2,38 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.1] — 2026-12-08
+
+### Added & Changed
+- **Strict Grid Symmetry & Clean Window Header (`MenuBarPopoverView.swift`, `ThemeShellViews.swift`, `LiquidGlassComponents.swift`)**:
+  - Separated window utility controls (`Theme`, `Expand`, `Pin`, `Settings`, `Close ✕`, optional `History`) into a dedicated `46pt` top header bar with uniform `30×30` Liquid Glass circles and `6pt` spacing.
+  - Aligned source and target language pill tracks flush to their respective `50% / 50%` card axes with the `36×36` swap button (`⇄`) centered cleanly between them.
+  - Made Tone (`Живой / Обычный / Вежливый`) and Refinement (`Короче / Проще / Грамотнее`) strips strictly `50% / 50%` with equal-width segments and legible disabled contrast.
+  - Built a symmetrical 4-button `36pt` bottom action row (`Из буфера` / `Перевести` || `Копировать` / `Вставить ⌘↩`) with zero empty gaps.
+- **Native 120Hz Zero-Jitter Resize & Dynamic Auto-Sizing (`FloatingOverlays.swift`, `MacRaySettings.swift`)**:
+  - Implemented `NativeWindowResizeGrip` using global AppKit screen coordinates (`NSEvent.mouseLocation`) with `CATransaction.setDisableActions(true)` for butter-smooth corner and bottom-edge resizing (double-click resets to compact size).
+  - Added `TranslatorWindowSizer` to expand smoothly for long/multi-line texts inside screen bounds and return to the compact baseline when cleared.
+- **Live Light / Dark / Auto Theme Switching (`MacRayAppState.swift`, `FloatingOverlays.swift`, `LiquidGlassDesignSystem.swift`, `SpellCheckingTextView.swift`)**:
+  - Replaced sticky `.preferredColorScheme(nil)` with live OS `AppleInterfaceStyle` tracking and concrete `.light` / `.dark` + `NSAppearance` propagation across `NSApp`, `NSPopover`, `NSPanel`, `NSTextView`, Settings, and Onboarding.
+- **Mixed-Language Auto Detection & Multi-Line Apple Offline (`TranslationRouterService.swift`, `MenuBarPopoverView.swift`)**:
+  - Replaced single-character script checks with proportional script-ratio detection (`detectEffectiveSourceLanguage`) so mixed EN+RU texts translate cleanly into Russian instead of passing through untranslated.
+  - Preserved exact line breaks for long multi-line texts in Apple Offline via batched `TranslationSession.translations(from:)`.
+- **Audit, Cleanup & Privacy**:
+  - Removed unused `MacRayDesktopVoiceService.swift` and unused microphone/speech Info.plist keys (macOS uses system dictation).
+  - Scrubbed all remaining personal contacts/names across config, docs, skills, and installer scripts in favor of studio branding (**KMLD MUSIC LAB**) and GitHub Issues.
+  - Updated official website (`docs/index.html` + `docs/changelog-data.js`) with data-driven release history, shared `MacRayCore` architecture overview, responsive mobile navigation, and **KMLD MUSIC LAB** creator section.
+
+## [2.3.0] — 2026-12-08
+
+### Added
+- **Multi-Provider AI Cascade (`Groq → Gemini → OpenRouter` + Backups + Apple Offline)**:
+  - Escalating per-provider cooldowns (`60s → 120s → 300s`), HTTP 413 payload guards, live API key verification, and automatic failover to healthy backups or Apple Offline.
+- **Tones & AI Refinements**:
+  - Added `Живой / Обычный / Вежливый` tones and `Короче / Проще / Грамотнее` refinements with clean rollback on failure.
+- **Shared `MacRayCore` Ecosystem & Developer Section**:
+  - Integrated cross-platform `MacRayCore` (`CloudSyncEngine`, `SynchronizableKeychainStore`, `AppleAuthManager`, `EntitlementSyncBridge`), subscription status card, and **KMLD MUSIC LAB** About Developer screen with studio avatar & adaptive logos.
+  - Added ETag/304 caching and rate-limit backoff in `UpdateService`.
+
 ## [2.2.1] — 2026-11-28
 
 ### Fixed & Hardened

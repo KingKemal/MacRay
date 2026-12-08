@@ -17,7 +17,9 @@ Use this workflow when updating the MacRay landing page hosted from `main:/docs`
   - Light Mode: crisp luminous frosted white surfaces, high-contrast charcoal ink (`#14171F`), slate secondary labels (`#474F5E`), vibrant Apple Blue pills (`#007AFF` → `#0062E6`).
   - Dark Mode: balanced obsidian Liquid Glass with translucent cards and diagonal specular highlights.
   - Preserve smooth `IntersectionObserver` scroll-reveal cascades, top hairline scroll-progress indicator, interactive Hero 3D-tilt Liquid Glass popover demo, cursor-following specular glow on Bento cards (`--mouse-x`, `--mouse-y`), and full `@media (prefers-reduced-motion: reduce)` compliance.
-- **Safe DOM Updates**: Build dynamic demo DOM nodes with `document.createElement` / `textContent` (avoid `innerHTML`).
+- **Maintainable Release Data (`docs/changelog-data.js`)**:
+  - Update `latestVersion`, `latestBuild`, and prepend the new release object to `window.MACRAY_SITE_DATA.releases` in `docs/changelog-data.js` whenever publishing a new release; `docs/index.html` renders the `#changelog` timeline and hero version badge automatically via safe DOM APIs.
+- **Safe DOM Updates**: Build dynamic demo and changelog DOM nodes with `document.createElement` / `textContent` (avoid `innerHTML`).
 
 ## 2. Verified Content & Privacy Invariants
 - Keep copy in natural, honest **Russian** reflecting MacRay's vibe-coding and hands-on macOS experimentation story.
