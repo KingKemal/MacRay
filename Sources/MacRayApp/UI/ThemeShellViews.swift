@@ -104,7 +104,7 @@ public struct InWindowSettingsView: View {
             case .translator: return "Переводчик"
             case .switcher: return "Раскладка"
             case .general: return "Основные"
-            case .support: return "Поддержка"
+            case .support: return "О разработчике"
             }
         }
         if lang == "th" {
@@ -112,14 +112,14 @@ public struct InWindowSettingsView: View {
             case .translator: return "แปลภาษา"
             case .switcher: return "แป้นพิมพ์"
             case .general: return "ทั่วไป"
-            case .support: return "สนับสนุน"
+            case .support: return "ผู้พัฒนา"
             }
         }
         switch section {
         case .translator: return "Translator"
         case .switcher: return "Layout"
         case .general: return "General"
-        case .support: return "Support"
+        case .support: return "Developer"
         }
     }
 }

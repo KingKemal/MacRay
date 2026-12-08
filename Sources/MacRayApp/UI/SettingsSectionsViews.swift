@@ -23,7 +23,7 @@ public struct SettingsSectionRouter: View {
                 case .general:
                     GeneralSettingsSection(state: state)
                 case .support:
-                    DonationView(state: state)
+                    AboutCreatorMacView(state: state)
                 }
             }
             .padding(18)
@@ -144,6 +144,8 @@ struct GeneralSettingsSection: View {
                 }
             }
         }
+
+        subscriptionAndAccessCard
 
         ecosystemAccountAndSyncCard
 
@@ -386,45 +388,225 @@ struct GeneralSettingsSection: View {
                 .buttonStyle(CleanBorderedButtonStyle())
             }
         }
+
+        developerQuickEntryCard
+    }
+
+    private var subscriptionAndAccessCard: some View {
+        let isRU = state.localizer.languageCode == "ru"
+        let entitlement = state.ecosystemEntitlement
+        let hasActivePro = entitlement?.isCurrentlyValid == true
+        let isCloudActive = state.cloudSyncMode == .cloudKitPrivateDB
+
+        let planTitle: String = {
+            if let entitlement, hasActivePro {
+                let planLabel: String = {
+                    switch entitlement.plan.lowercased() {
+                    case "yearly", "annual": return isRU ? "Годовая" : "Yearly"
+                    case "monthly": return isRU ? "Месячная" : "Monthly"
+                    default: return entitlement.plan.capitalized
+                    }
+                }()
+                return isRU ? "MacRay Pro · \(planLabel)" : "MacRay Pro · \(planLabel)"
+            }
+            return isRU ? "MacRay macOS · Офлайн + BYOK" : "MacRay macOS · Offline + BYOK"
+        }()
+
+        let badgeTitle = hasActivePro ? "PRO" : (isRU ? "Базовый · BYOK" : "Free · BYOK")
+        let badgeColor: Color = hasActivePro ? .green : .cyan
+
+        let detailText: String = {
+            if let entitlement, hasActivePro {
+                if let expiry = entitlement.expirationDate {
+                    let fmt = DateFormatter()
+                    fmt.dateStyle = .medium
+                    fmt.timeStyle = .none
+                    let dateStr = fmt.string(from: expiry)
+                    return isRU
+                        ? "Единая подписка синхронизирована с MacRay Mobile (активна до \(dateStr)). Доступны облачная синхронизация, каскад ИИ и все пресеты."
+                        : "Unified subscription synced with MacRay Mobile (active until \(dateStr)). Cloud sync, AI cascade, and presets are active."
+                }
+                return isRU
+                    ? "Единая подписка MacRay Pro синхронизирована с MacRay Mobile. Словарь, история, тоны и ключи ИИ работают на обоих устройствах."
+                    : "Unified MacRay Pro subscription is synced with MacRay Mobile across dictionary, history, tones, and AI keys."
+            }
+            return isRU
+                ? "На macOS Apple Offline и ваши API-ключи (Groq, Gemini, OpenRouter и др.) работают свободно. Единая подписка MacRay Pro с iPhone синхронизируется через Apple ID и iCloud."
+                : "On macOS, Apple Offline and your own BYOK keys (Groq, Gemini, OpenRouter, etc.) work freely. Sign in with Apple ID to sync a unified MacRay Pro subscription with MacRay Mobile."
+        }()
+
+        return GlassSectionCard(
+            title: isRU ? "Подписка и статус доступа" : "Subscription & Access Status",
+            symbolName: hasActivePro ? "checkmark.seal.fill" : "sparkles",
+            accent: badgeColor
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(planTitle)
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+
+                        Text(
+                            isCloudActive
+                                ? (isRU ? "Статус экосистемы: CloudKit активен" : "Ecosystem status: CloudKit active")
+                                : (isRU ? "Статус экосистемы: локальный режим на Mac" : "Ecosystem status: local mode on Mac")
+                        )
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Text(badgeTitle)
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(badgeColor)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(badgeColor.opacity(0.16)))
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+
+                Text(detailText)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: MacRayLayoutMetrics.buttonSpacing) {
+                    Button {
+                        HapticFeedback.light()
+                        state.syncEcosystemNow()
+                    } label: {
+                        HStack(spacing: 6) {
+                            if state.isSyncingCloud {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                            }
+                            Text(isRU ? "Обновить статус" : "Refresh Status")
+                                .lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                    .disabled(state.isSyncingCloud)
+
+                    if let manageURL = URL(string: hasActivePro ? "https://apps.apple.com/account/subscriptions" : "https://kingkemal.github.io/MacRay/") {
+                        Button {
+                            HapticFeedback.light()
+                            NSWorkspace.shared.open(manageURL)
+                        } label: {
+                            Label(
+                                hasActivePro
+                                    ? (isRU ? "Управление подпиской ↗" : "Manage Subscription ↗")
+                                    : (isRU ? "Подробнее о MacRay Pro ↗" : "Learn About MacRay Pro ↗"),
+                                systemImage: hasActivePro ? "creditcard" : "safari"
+                            )
+                            .lineLimit(1)
+                        }
+                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                    }
+                }
+            }
+        }
+    }
+
+    private var developerQuickEntryCard: some View {
+        let isRU = state.localizer.languageCode == "ru"
+        return Button {
+            HapticFeedback.light()
+            withAnimation(.snappy(duration: 0.22)) {
+                state.selectedSection = .support
+            }
+        } label: {
+            GlassSectionCard(title: nil, symbolName: nil, accent: .cyan) {
+                HStack(spacing: 12) {
+                    Image("CreatorAvatar")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 40, height: 40)
+                        .clipShape(Circle())
+                        .overlay(
+                            Circle()
+                                .strokeBorder(Color.cyan.opacity(0.55), lineWidth: 1.25)
+                        )
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(isRU ? "О разработчике" : "About Developer")
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                        Text(isRU ? "KMLD MUSIC LAB · macOS & iOS" : "KMLD MUSIC LAB · macOS & iOS")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private var ecosystemAccountAndSyncCard: some View {
         let isRU = state.localizer.languageCode == "ru"
+        let isCloudActive = state.cloudSyncMode == .cloudKitPrivateDB
         return GlassSectionCard(
             title: isRU ? "Экосистема iCloud и Sign in with Apple" : "iCloud Ecosystem & Sign in with Apple",
-            symbolName: "icloud.fill",
+            symbolName: isCloudActive ? "icloud.fill" : "internaldrive.fill",
             accent: .cyan
         ) {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    switch state.appleAuth.authState {
-                    case .signedIn(let userID, let name, let email):
-                        Text(name ?? email ?? (isRU ? "Аккаунт Apple подключён" : "Apple Account Signed In"))
-                            .font(.system(size: 14.5, weight: .semibold))
-                            .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                        Text("ID: \(userID.prefix(12))… · \(state.cloudSyncMode == .cloudKitPrivateDB ? "CloudKit Active" : (isRU ? "Локальный режим" : "Local Fallback"))")
-                            .font(.system(size: 12))
-                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    case .signedOut:
-                        Text(isRU ? "Войдите через Apple ID" : "Sign in with Apple ID")
-                            .font(.system(size: 14.5, weight: .semibold))
-                        Text(isRU ? "Синхронизация словаря, истории, тонов, API-ключей и Pro-подписки с iOS." : "Sync dictionary, history, tones, API keys & Pro status with iOS.")
+                    HStack(spacing: 8) {
+                        switch state.appleAuth.authState {
+                        case .signedIn(let userID, _, _):
+                            Text(isRU ? "Apple ID подключён" : "Apple ID Signed In")
+                                .font(.system(size: 14.5, weight: .semibold))
+                                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                            Text("ID: \(userID.prefix(10))…")
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                        case .signedOut:
+                            Text(isRU ? "Войдите через Apple ID" : "Sign in with Apple ID")
+                                .font(.system(size: 14.5, weight: .semibold))
+                        case .entitlementUnavailable:
+                            Text(isRU ? "Локальный режим (Personal подпись)" : "Local Mode (Personal Signing)")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.orange)
+                        }
+
+                        Text(isCloudActive ? "CloudKit" : (isRU ? "Локально" : "Local"))
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(isCloudActive ? Color.green : Color.orange)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2.5)
+                            .background(Capsule().fill((isCloudActive ? Color.green : Color.orange).opacity(0.15)))
+                    }
+
+                    if state.appleAuth.authState == .entitlementUnavailable {
+                        Text(isRU ? "Для CloudKit и Sign in with Apple требуется платный Apple Developer Team и профиль подписи." : "Paid Apple Developer Team & provisioning profile required for CloudKit and Sign in with Apple.")
                             .font(.system(size: 12.5))
                             .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    case .entitlementUnavailable:
-                        Text(isRU ? "Локальный режим (Personal / ad-hoc подпись)" : "Local Mode (Personal / Ad-hoc Signing)")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.orange)
-                        Text(isRU ? "Для CloudKit и Sign in with Apple нужен платный Apple Developer Team и профиль подписи." : "Paid Apple Developer Team & provisioning profile required for CloudKit and Sign in with Apple.")
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text(isRU ? "Синхронизация словаря, истории, тонов, API-ключей и статуса подписки с MacRay Mobile." : "Sync dictionary, history, tones, API keys & subscription status with MacRay Mobile.")
                             .font(.system(size: 12.5))
                             .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    if let pro = state.ecosystemEntitlement, pro.isCurrentlyValid {
-                        Text(isRU ? "★ Подписка MacRay Pro активна (\(pro.plan))" : "★ MacRay Pro Active (\(pro.plan))")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(.green)
+                    if let syncedAt = state.lastEcosystemSyncDate {
+                        let fmt = DateFormatter()
+                        let _ = { fmt.dateFormat = "HH:mm:ss" }()
+                        Text(isRU ? "Последняя проверка: \(fmt.string(from: syncedAt))" : "Last synced: \(fmt.string(from: syncedAt))")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     }
                 }
 
@@ -434,14 +616,14 @@ struct GeneralSettingsSection: View {
                     Button(isRU ? "Выйти" : "Sign Out") {
                         state.signOutFromApple()
                     }
-                    .buttonStyle(CleanBorderedButtonStyle())
+                    .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
                 } else {
                     Button {
                         state.signInWithApple()
                     } label: {
                         Label(isRU ? "Войти с Apple" : "Sign in with Apple", systemImage: "apple.logo")
                     }
-                    .buttonStyle(PrimaryPillButtonStyle())
+                    .buttonStyle(PrimaryPillButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
                     .disabled(state.appleAuth.authState == .entitlementUnavailable)
                 }
             }
@@ -471,7 +653,7 @@ struct GeneralSettingsSection: View {
                         Label(isRU ? "Синхронизировать" : "Sync Now", systemImage: "arrow.triangle.2.circlepath")
                     }
                 }
-                .buttonStyle(CleanBorderedButtonStyle())
+                .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
                 .disabled(state.isSyncingCloud || !state.iCloudSyncEnabled)
             }
         }
@@ -1534,150 +1716,226 @@ struct DictionaryInlineContent: View {
     }
 }
 
-// MARK: - 6. Support Developer & Email Feedback (No Phone, No IIN, No IBAN)
+// MARK: - 6. About Developer (KMLD MUSIC LAB) — Strictly Clean Public Info
 
-struct DonationView: View {
+struct AboutCreatorMacView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
-    @State private var copiedField: String?
+
+    private var isRU: Bool { state.localizer.languageCode == "ru" }
+    private let youtubeURL = URL(string: "https://www.youtube.com/@KMLDMusicLab")
+    private let websiteURL = URL(string: "https://kingkemal.github.io/MacRay/")
+    private let privacyURL = URL(string: "https://kingkemal.github.io/MacRay/privacy.html")
+    private let termsURL = URL(string: "https://kingkemal.github.io/MacRay/terms.html")
 
     var body: some View {
+        // Hero Studio & Creator Identity Card
+        GlassSectionCard(title: nil, symbolName: nil, accent: .cyan) {
+            VStack(spacing: 14) {
+                ZStack {
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [Color.cyan.opacity(colorScheme == .dark ? 0.28 : 0.18), Color.clear],
+                                center: .center,
+                                startRadius: 24,
+                                endRadius: 68
+                            )
+                        )
+                        .frame(width: 118, height: 118)
+
+                    Image("CreatorAvatar")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 96, height: 96)
+                        .clipShape(Circle())
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.white.opacity(colorScheme == .dark ? 0.45 : 0.90),
+                                            Color.cyan.opacity(0.55)
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 2
+                                )
+                        )
+                        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 10, x: 0, y: 4)
+                }
+
+                VStack(spacing: 6) {
+                    Group {
+                        if colorScheme == .dark {
+                            Image("KMLDLogoWhite")
+                                .resizable()
+                                .scaledToFit()
+                        } else {
+                            Image("KMLDLogo")
+                                .renderingMode(.template)
+                                .resizable()
+                                .scaledToFit()
+                                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                        }
+                    }
+                    .frame(height: 30)
+                    .accessibilityLabel("KMLD MUSIC LAB")
+
+                    Text("KMLD MUSIC LAB")
+                        .font(.system(size: 19, weight: .bold))
+                        .tracking(0.8)
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+
+                    Text(isRU ? "Разработчик MacRay · macOS & iOS" : "Creator of MacRay · macOS & iOS")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+        }
+
+        // Official Links Card (YouTube & Project Website)
         GlassSectionCard(
-            title: state.t("donation.title"),
-            symbolName: "heart.fill",
-            accent: .red
+            title: isRU ? "Официальные каналы" : "Official Links",
+            symbolName: "globe",
+            accent: .blue
         ) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(AppDonationConfig.thankYouMessage(for: state.localizer.languageCode))
-                    .font(.system(size: 14.5))
-                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    .lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 10) {
+                if let youtubeURL {
+                    externalLinkRow(
+                        title: isRU ? "YouTube-канал KMLD MUSIC LAB" : "KMLD MUSIC LAB on YouTube",
+                        subtitle: "@KMLDMusicLab",
+                        symbolName: "play.rectangle.fill",
+                        gradientColors: [Color.red, Color(red: 0.78, green: 0.08, blue: 0.14)],
+                        url: youtubeURL
+                    )
+                }
 
                 Divider()
 
-                donationRow(
-                    label: state.t("donation.developer"),
-                    value: "\(AppDonationConfig.developerName) (\(AppDonationConfig.developerNickname))",
-                    copyableValue: AppDonationConfig.developerNickname,
-                    fieldID: "dev"
-                )
-
-                donationRow(
-                    label: state.t("donation.kaspiCard"),
-                    value: AppDonationConfig.kaspiCardNumber,
-                    copyableValue: AppDonationConfig.kaspiCardNumber,
-                    fieldID: "kaspi_card"
-                )
-
-                Divider()
-
-                Text(state.t("donation.cryptoSection"))
-                    .font(.system(size: 15, weight: .semibold))
-
-                ForEach(AppDonationConfig.cryptoAddresses) { crypto in
-                    donationRow(
-                        label: crypto.networkLabel,
-                        value: crypto.address,
-                        copyableValue: crypto.address,
-                        fieldID: crypto.id
+                if let websiteURL {
+                    externalLinkRow(
+                        title: isRU ? "Официальный сайт MacRay" : "Official MacRay Website",
+                        subtitle: isRU ? "Документация, релизы и описание экосистемы" : "Documentation, releases & ecosystem overview",
+                        symbolName: "safari.fill",
+                        gradientColors: [.cyan, .blue],
+                        url: websiteURL
                     )
                 }
             }
         }
 
+        // Local API Keys (BYOK) & Privacy Card
         GlassSectionCard(
-            title: state.t("donation.feedbackTitle"),
-            symbolName: "envelope.fill",
-            accent: .blue
+            title: isRU ? "Локальные ключи (BYOK) и приватность" : "Local API Keys (BYOK) & Privacy",
+            symbolName: "lock.shield.fill",
+            accent: .green
         ) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(state.t("donation.feedbackDesc"))
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(2)
+            Text(
+                isRU
+                    ? "Ваши API-ключи хранятся в macOS Keychain, а офлайн-перевод Apple и автопереключение раскладки работают полностью локально на вашем Mac без телеметрии, рекламы и наценок на токены."
+                    : "Your API keys stay in macOS Keychain, while Apple Offline translation and keyboard layout auto-switching run 100% locally on your Mac with zero telemetry, zero ads, and zero token markup."
+            )
+            .font(.system(size: 13))
+            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+            .lineSpacing(2.5)
+            .fixedSize(horizontal: false, vertical: true)
+        }
 
-                HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
-                    Text(AppDonationConfig.feedbackEmail)
-                        .font(.system(size: 14.5, weight: .semibold, design: .monospaced))
-                        .textSelection(.enabled)
-                        .lineLimit(1)
+        // Version & Legal Card
+        GlassSectionCard(
+            title: isRU ? "Версия и правовая информация" : "Version & Legal",
+            symbolName: "doc.text.fill",
+            accent: .secondary
+        ) {
+            VStack(spacing: 10) {
+                HStack {
+                    Label(isRU ? "Версия приложения" : "App Version", systemImage: "app.badge.checkmark")
+                        .font(.system(size: 13.5, weight: .medium))
+                    Spacer()
+                    Text("MacRay v\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild)) · macOS arm64")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                }
 
-                    Spacer(minLength: MacRayLayoutMetrics.buttonSpacing)
+                Divider()
 
-                    Button {
-                        state.copyToClipboard(AppDonationConfig.feedbackEmail)
-                        copiedField = "email"
-                        Task {
-                            try? await Task.sleep(nanoseconds: 1_600_000_000)
-                            if copiedField == "email" { copiedField = nil }
-                        }
-                    } label: {
-                        Label(
-                            copiedField == "email" ? state.t("donation.copied") : state.t("donation.copy"),
-                            systemImage: copiedField == "email" ? "checkmark" : "doc.on.doc"
-                        )
-                        .lineLimit(1)
-                    }
-                    .buttonStyle(CleanBorderedButtonStyle(tint: copiedField == "email" ? .green : nil, minWidth: 128))
-
-                    if let mailto = AppDonationConfig.feedbackMailtoURL {
+                HStack(spacing: MacRayLayoutMetrics.buttonSpacing) {
+                    if let privacyURL {
                         Button {
-                            NSWorkspace.shared.open(mailto)
+                            HapticFeedback.light()
+                            NSWorkspace.shared.open(privacyURL)
                         } label: {
-                            Label(state.t("donation.writeEmail"), systemImage: "paperplane.fill")
+                            Label(isRU ? "Политика конфиденциальности ↗" : "Privacy Policy ↗", systemImage: "hand.raised.fill")
                                 .lineLimit(1)
                         }
-                        .buttonStyle(PrimaryPillButtonStyle())
+                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
                     }
+
+                    if let termsURL {
+                        Button {
+                            HapticFeedback.light()
+                            NSWorkspace.shared.open(termsURL)
+                        } label: {
+                            Label(isRU ? "Условия использования ↗" : "Terms of Use ↗", systemImage: "doc.plaintext")
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                    }
+
+                    Spacer(minLength: 0)
                 }
+
+                Text("© 2026 KMLD MUSIC LAB. All rights reserved.")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, 2)
             }
         }
     }
 
-    private func donationRow(label: String, value: String, copyableValue: String, fieldID: String) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(label)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                Text(value)
-                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                    .textSelection(.enabled)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            Spacer()
-            Button {
-                state.copyToClipboard(copyableValue)
-                copiedField = fieldID
-                Task {
-                    try? await Task.sleep(nanoseconds: 1_800_000_000)
-                    if copiedField == fieldID {
-                        copiedField = nil
-                    }
+    private func externalLinkRow(
+        title: String,
+        subtitle: String,
+        symbolName: String,
+        gradientColors: [Color],
+        url: URL
+    ) -> some View {
+        Button {
+            HapticFeedback.light()
+            NSWorkspace.shared.open(url)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbolName)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 38, height: 38)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                    )
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                    Text(subtitle)
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 }
-            } label: {
-                Label(
-                    copiedField == fieldID ? state.t("donation.copied") : state.t("donation.copy"),
-                    systemImage: copiedField == fieldID ? "checkmark" : "doc.on.doc"
-                )
-                .lineLimit(1)
+
+                Spacer()
+
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(CleanBorderedButtonStyle(tint: copiedField == fieldID ? .green : nil, minWidth: 128))
+            .contentShape(Rectangle())
         }
-        .padding(12)
-        .background(
-            colorScheme == .dark ? Color(nsColor: .textBackgroundColor) : Color.white.opacity(0.88),
-            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(
-                    colorScheme == .dark ? Color(nsColor: .separatorColor).opacity(0.6) : Color.black.opacity(0.10),
-                    lineWidth: 0.75
-                )
-        )
+        .buttonStyle(.plain)
     }
 }

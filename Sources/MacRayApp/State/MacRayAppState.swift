@@ -32,7 +32,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
         case .general: return "slider.horizontal.3"
         case .translator: return "translate"
         case .switcher: return "keyboard"
-        case .support: return "heart.fill"
+        case .support: return "person.crop.circle.fill"
         }
     }
 
@@ -41,7 +41,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
         case .general: return .blue
         case .translator: return .teal
         case .switcher: return .indigo
-        case .support: return .red
+        case .support: return .cyan
         }
     }
 }
@@ -104,6 +104,7 @@ public final class MacRayAppState {
     public var cloudSyncMode: CloudSyncMode = .localFallback
     public var isSyncingCloud: Bool = false
     public var iCloudSyncEnabled: Bool = true
+    public var lastEcosystemSyncDate: Date? = nil
 
     // Multi-Provider AI API Keys & Live Runtime Health (stored strictly in macOS Keychain)
     public var configuredProviderKeys: [MacRayAIProvider: Bool] = [:]
@@ -2076,6 +2077,7 @@ public final class MacRayAppState {
             ? MacRayCore.TonePreset.builtInPresets
             : updatedSnap.activeTonePresets
         ecosystemEntitlement = await EntitlementSyncBridge.shared.currentSyncedEntitlement()
+        lastEcosystemSyncDate = Date()
     }
 
     // MARK: - Backup Export / Import (Local JSON)
