@@ -2,6 +2,13 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.4] (29) - 2026-12-11
+
+### Added & Changed
+
+- Пакетное обновление UI: быстрый блок Перевод/Грамматика/Улучшить и плавный переход тем
+
+
 ## [2.3.3] (28) - 2026-12-11
 
 ### Added & Changed

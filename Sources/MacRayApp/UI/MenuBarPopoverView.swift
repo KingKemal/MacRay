@@ -1200,3 +1200,33 @@ private struct LanguageTabPillView: View {
         .animation(MacRayMotion.hoverEase, value: isHovered)
     }
 }
+
+
+import SwiftUI
+
+struct MacRayQuickModeStrip: View {
+    @Binding var selectedMode: String
+    let onRunAction: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button("Перевод") {
+                selectedMode = "translate"
+                onRunAction("Переведи текст точно и естественно, сохраняя смысл.")
+            }
+            .buttonStyle(.borderedProminent)
+
+            Button("Грамматика") {
+                selectedMode = "grammar"
+                onRunAction("Исправь грамматику, пунктуацию и опечатки, сохранив стиль автора.")
+            }
+            .buttonStyle(.bordered)
+
+            Button("Улучшить") {
+                selectedMode = "polish"
+                onRunAction("Сделай формулировку чище, яснее и выразительнее.")
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+}

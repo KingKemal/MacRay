@@ -416,3 +416,20 @@ public struct OnboardingWizardView: View {
         }
     }
 }
+
+
+import SwiftUI
+
+public struct MacRaySmoothThemeTransition: ViewModifier {
+    let isDark: Bool
+    public func body(content: Content) -> some View {
+        content
+            .animation(.easeInOut(duration: 0.24), value: isDark)
+    }
+}
+
+public extension View {
+    func macRaySmoothThemeTransition(isDark: Bool) -> some View {
+        modifier(MacRaySmoothThemeTransition(isDark: isDark))
+    }
+}
