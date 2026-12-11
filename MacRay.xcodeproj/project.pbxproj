@@ -34,6 +34,7 @@
 		29183A2EBB49F990ECE88FD6 /* MacRayAppState.swift */ = {isa = PBXBuildFile; fileRef = 407E9F0AED78194377732D01 /* Sources/MacRayApp/State/MacRayAppState.swift */; };
 		08A0B9AF281A9DF6F1FC393E /* FloatingOverlays.swift */ = {isa = PBXBuildFile; fileRef = F7A9B5E469AFEE559A1DE408 /* Sources/MacRayApp/UI/FloatingOverlays.swift */; };
 		A1497B3DEF9B30D6BA4B4E00 /* HapticFeedback.swift */ = {isa = PBXBuildFile; fileRef = 6820BDBF613FA0D19DEA6823 /* Sources/MacRayApp/UI/HapticFeedback.swift */; };
+		B236EAACAFE55A40DF5EE821 /* InlineSelectionBarPanel.swift */ = {isa = PBXBuildFile; fileRef = 25834E29958D3D3D1D4212BC /* Sources/MacRayApp/UI/InlineSelectionBarPanel.swift */; };
 		0E58D922B360397E68AF3679 /* LiquidGlassComponents.swift */ = {isa = PBXBuildFile; fileRef = A75D6DF1FE55B34B2F350EBC /* Sources/MacRayApp/UI/LiquidGlassComponents.swift */; };
 		467EF40D0DA5C573472737F1 /* LiquidGlassDesignSystem.swift */ = {isa = PBXBuildFile; fileRef = BF41FFDEB094644C3AA900CF /* Sources/MacRayApp/UI/LiquidGlassDesignSystem.swift */; };
 		4FB4A7617BB79BE63AD9AEC8 /* MenuBarPopoverView.swift */ = {isa = PBXBuildFile; fileRef = 939CB2FC35C458462DD80315 /* Sources/MacRayApp/UI/MenuBarPopoverView.swift */; };
@@ -101,6 +102,7 @@
 		407E9F0AED78194377732D01 /* MacRayAppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacRayAppState.swift"; path = "Sources/MacRayApp/State/MacRayAppState.swift"; sourceTree = "<group>"; };
 		F7A9B5E469AFEE559A1DE408 /* FloatingOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FloatingOverlays.swift"; path = "Sources/MacRayApp/UI/FloatingOverlays.swift"; sourceTree = "<group>"; };
 		6820BDBF613FA0D19DEA6823 /* HapticFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HapticFeedback.swift"; path = "Sources/MacRayApp/UI/HapticFeedback.swift"; sourceTree = "<group>"; };
+		25834E29958D3D3D1D4212BC /* InlineSelectionBarPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "InlineSelectionBarPanel.swift"; path = "Sources/MacRayApp/UI/InlineSelectionBarPanel.swift"; sourceTree = "<group>"; };
 		A75D6DF1FE55B34B2F350EBC /* LiquidGlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiquidGlassComponents.swift"; path = "Sources/MacRayApp/UI/LiquidGlassComponents.swift"; sourceTree = "<group>"; };
 		BF41FFDEB094644C3AA900CF /* LiquidGlassDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiquidGlassDesignSystem.swift"; path = "Sources/MacRayApp/UI/LiquidGlassDesignSystem.swift"; sourceTree = "<group>"; };
 		939CB2FC35C458462DD80315 /* MenuBarPopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MenuBarPopoverView.swift"; path = "Sources/MacRayApp/UI/MenuBarPopoverView.swift"; sourceTree = "<group>"; };
@@ -187,6 +189,7 @@
 				407E9F0AED78194377732D01 /* MacRayAppState.swift */,
 				F7A9B5E469AFEE559A1DE408 /* FloatingOverlays.swift */,
 				6820BDBF613FA0D19DEA6823 /* HapticFeedback.swift */,
+				25834E29958D3D3D1D4212BC /* InlineSelectionBarPanel.swift */,
 				A75D6DF1FE55B34B2F350EBC /* LiquidGlassComponents.swift */,
 				BF41FFDEB094644C3AA900CF /* LiquidGlassDesignSystem.swift */,
 				939CB2FC35C458462DD80315 /* MenuBarPopoverView.swift */,
@@ -371,6 +374,7 @@
 				29183A2EBB49F990ECE88FD6 /* MacRayAppState.swift */,
 				08A0B9AF281A9DF6F1FC393E /* FloatingOverlays.swift */,
 				A1497B3DEF9B30D6BA4B4E00 /* HapticFeedback.swift */,
+				B236EAACAFE55A40DF5EE821 /* InlineSelectionBarPanel.swift */,
 				0E58D922B360397E68AF3679 /* LiquidGlassComponents.swift */,
 				467EF40D0DA5C573472737F1 /* LiquidGlassDesignSystem.swift */,
 				4FB4A7617BB79BE63AD9AEC8 /* MenuBarPopoverView.swift */,

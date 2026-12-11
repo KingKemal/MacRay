@@ -53,6 +53,7 @@ APP_SOURCES = sorted([
     "Sources/MacRayApp/State/MacRayAppState.swift",
     "Sources/MacRayApp/UI/FloatingOverlays.swift",
     "Sources/MacRayApp/UI/HapticFeedback.swift",
+    "Sources/MacRayApp/UI/InlineSelectionBarPanel.swift",
     "Sources/MacRayApp/UI/LiquidGlassComponents.swift",
     "Sources/MacRayApp/UI/LiquidGlassDesignSystem.swift",
     "Sources/MacRayApp/UI/MenuBarPopoverView.swift",

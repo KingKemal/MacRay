@@ -490,6 +490,7 @@ public struct HotkeyBinding: Codable, Hashable, Sendable {
     public static let defaultCaseCycle = HotkeyBinding(keyCode: 8, modifiers: [.control, .option], keyLabel: "C")
     public static let defaultQuickAddDictionary = HotkeyBinding(keyCode: 2, modifiers: [.control, .option], keyLabel: "D")
     public static let defaultTranslate = HotkeyBinding(keyCode: 17, modifiers: [.option], keyLabel: "T")
+    public static let defaultInlineBar = HotkeyBinding(keyCode: 17, modifiers: [.option, .shift], keyLabel: "T")
 }
 
 public struct AppExceptionRule: Codable, Identifiable, Hashable, Sendable {
@@ -549,6 +550,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
     public var caseCycleHotkey: HotkeyBinding
     public var quickAddDictionaryHotkey: HotkeyBinding
     public var translateHotkey: HotkeyBinding
+    public var inlineBarHotkey: HotkeyBinding
 
     // Per-App Exceptions
     public var appRules: [AppExceptionRule]
@@ -574,6 +576,10 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
     public var autoFallbackOnLimit: Bool
     public var preferredSingleAIProvider: MacRayAIProvider?
     public var selectedTranslationStyle: MacRayTranslationStyle
+    /// When enabled, remembers the last selected translation tone per external app `bundleIdentifier`
+    /// (e.g. casual in WhatsApp / Telegram, polite in Apple Mail).
+    public var rememberTonePerApp: Bool
+    public var perAppTonePreferences: [String: String]
 
     public init() {
         self.uiLanguageCode = "system"
@@ -602,6 +608,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.caseCycleHotkey = .defaultCaseCycle
         self.quickAddDictionaryHotkey = .defaultQuickAddDictionary
         self.translateHotkey = .defaultTranslate
+        self.inlineBarHotkey = .defaultInlineBar
 
         self.appRules = AppExceptionRule.defaultRules
 
@@ -624,6 +631,8 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.autoFallbackOnLimit = true
         self.preferredSingleAIProvider = nil
         self.selectedTranslationStyle = .neutral
+        self.rememberTonePerApp = true
+        self.perAppTonePreferences = [:]
     }
 
     public init(from decoder: Decoder) throws {
@@ -655,6 +664,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.caseCycleHotkey = try c.decodeIfPresent(HotkeyBinding.self, forKey: .caseCycleHotkey) ?? defaults.caseCycleHotkey
         self.quickAddDictionaryHotkey = try c.decodeIfPresent(HotkeyBinding.self, forKey: .quickAddDictionaryHotkey) ?? defaults.quickAddDictionaryHotkey
         self.translateHotkey = try c.decodeIfPresent(HotkeyBinding.self, forKey: .translateHotkey) ?? defaults.translateHotkey
+        self.inlineBarHotkey = try c.decodeIfPresent(HotkeyBinding.self, forKey: .inlineBarHotkey) ?? defaults.inlineBarHotkey
 
         self.appRules = try c.decodeIfPresent([AppExceptionRule].self, forKey: .appRules) ?? defaults.appRules
 
@@ -695,6 +705,27 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.autoFallbackOnLimit = try c.decodeIfPresent(Bool.self, forKey: .autoFallbackOnLimit) ?? true
         self.preferredSingleAIProvider = try c.decodeIfPresent(MacRayAIProvider.self, forKey: .preferredSingleAIProvider)
         self.selectedTranslationStyle = try c.decodeIfPresent(MacRayTranslationStyle.self, forKey: .selectedTranslationStyle) ?? .neutral
+        self.rememberTonePerApp = try c.decodeIfPresent(Bool.self, forKey: .rememberTonePerApp) ?? true
+        self.perAppTonePreferences = try c.decodeIfPresent([String: String].self, forKey: .perAppTonePreferences) ?? [:]
+    }
+
+    public func preferredTone(for bundleIdentifier: String?) -> MacRayTranslationStyle? {
+        guard rememberTonePerApp,
+              let normalized = bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !normalized.isEmpty,
+              let raw = perAppTonePreferences[normalized] else {
+            return nil
+        }
+        return MacRayTranslationStyle(rawValue: raw)
+    }
+
+    public mutating func setPreferredTone(_ style: MacRayTranslationStyle, for bundleIdentifier: String?) {
+        guard rememberTonePerApp,
+              let normalized = bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !normalized.isEmpty else {
+            return
+        }
+        perAppTonePreferences[normalized] = style.rawValue
     }
 
     public static func normalizedCascadeOrder(_ raw: [MacRayAIProvider]) -> [MacRayAIProvider] {

@@ -1490,6 +1490,42 @@ struct UpdateDonationLocalizationTests {
         #expect(replacer.preflightOutcome(for: editableTarget, isPasswordContext: true) == .blockedPasswordField)
     }
 
+    @Test("MacRaySettings persists rememberTonePerApp preferences per bundleIdentifier and inlineBarHotkey matches ⌥⇧T")
+    func perAppToneMemoryAndInlineBarHotkey() throws {
+        var settings = MacRaySettings()
+        #expect(settings.rememberTonePerApp == true)
+        #expect(settings.preferredTone(for: "net.whatsapp.WhatsApp") == nil)
+
+        settings.setPreferredTone(.casual, for: "net.whatsapp.WhatsApp")
+        settings.setPreferredTone(.polite, for: "com.apple.mail")
+        #expect(settings.preferredTone(for: "NET.WHATSAPP.WHATSAPP") == .casual)
+        #expect(settings.preferredTone(for: "com.apple.mail") == .polite)
+
+        // Codable round-trip
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(MacRaySettings.self, from: data)
+        #expect(decoded.rememberTonePerApp == true)
+        #expect(decoded.preferredTone(for: "net.whatsapp.WhatsApp") == .casual)
+        #expect(decoded.preferredTone(for: "com.apple.mail") == .polite)
+
+        // When disabled, preferredTone returns nil without losing stored values
+        var disabled = decoded
+        disabled.rememberTonePerApp = false
+        #expect(disabled.preferredTone(for: "net.whatsapp.WhatsApp") == nil)
+
+        // Legacy JSON backward-compatibility defaults rememberTonePerApp to true & inlineBarHotkey to ⌥⇧T
+        let legacy = try JSONDecoder().decode(MacRaySettings.self, from: Data("{}".utf8))
+        #expect(legacy.rememberTonePerApp == true)
+        #expect(legacy.perAppTonePreferences.isEmpty)
+        #expect(legacy.inlineBarHotkey == .defaultInlineBar)
+
+        // KeyTapConfigSnapshot carries distinct ⌥⇧T inline bar hotkey vs ⌥T translator hotkey
+        let config = KeyTapConfigSnapshot(from: legacy)
+        #expect(config.inlineBarHotkey.keyCode == 17)
+        #expect(config.inlineBarHotkey.modifiers == [.option, .shift])
+        #expect(config.inlineBarHotkey != config.translateHotkey)
+    }
+
     @Test("Every v1.3 localization key has non-empty EN, RU, and TH translations")
     func localizationAudit() {
         #expect(!LocalizedStringCatalog.allKeys.isEmpty)

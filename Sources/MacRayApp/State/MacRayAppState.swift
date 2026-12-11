@@ -130,6 +130,8 @@ public final class MacRayAppState {
     public var appleIntelligenceStatus: AppleIntelligenceStatus = .unsupportedOS
     public var isAppleIntelligenceAvailable: Bool { appleIntelligenceStatus.isAvailable }
     public var activeSelectionTarget: InlineSelectionReplacer.SelectionTarget?
+    public var activeContextAppBundleID: String?
+    public var activeContextAppName: String?
     public var isReplacingSelectionInline: Bool = false
 
     // Services (Actor-isolated)
@@ -1048,6 +1050,7 @@ public final class MacRayAppState {
         activeTranslationTask?.cancel()
         pendingHistoryCommitTask?.cancel()
         await eventTapService.stop()
+        InlineSelectionBarController.shared.dismiss()
         StatusBarPopoverController.shared.closePopover()
     }
 
@@ -1059,6 +1062,8 @@ public final class MacRayAppState {
             await quickAddWord(contextText)
         case .openTranslatorPopover:
             openQuickTranslator(initialText: settings.translatorAutoGrabSelection ? contextText : nil)
+        case .openInlineSelectionBar:
+            showInlineSelectionBar()
         case .convertLastWordOrSelection, .postFactumSymbolFix, .cycleSelectionCase:
             break
         }
@@ -1106,9 +1111,42 @@ public final class MacRayAppState {
 
     // MARK: - Two-Column Hola-Style Translator (Multi-Provider Routing)
 
+    private func applyRememberedToneIfAvailable(for bundleIdentifier: String?, appName: String?) {
+        let resolvedBundle = bundleIdentifier ?? lastExternalApplication?.bundleIdentifier
+        let resolvedName = appName ?? lastExternalApplication?.localizedName
+        activeContextAppBundleID = resolvedBundle
+        activeContextAppName = resolvedName
+
+        guard let remembered = settings.preferredTone(for: resolvedBundle),
+              settings.selectedTranslationStyle != remembered else {
+            return
+        }
+        settings.selectedTranslationStyle = remembered
+        selectedToneID = remembered.rawValue
+        let safeApp = resolvedBundle ?? "unknown"
+        Task {
+            await errorLogService.log(
+                .info,
+                category: "Translator",
+                message: "perAppTone applied app=\(safeApp) tone=\(remembered.rawValue)"
+            )
+        }
+    }
+
+    public func clearPerAppTonePreferences() {
+        HapticFeedback.light()
+        settings.perAppTonePreferences = [:]
+        persistSettings()
+    }
+
     public func openQuickTranslator(initialText: String? = nil) {
+        InlineSelectionBarController.shared.dismiss()
         let capturedTarget = InlineSelectionReplacer.shared.captureSelection(ignoreOwnProcess: true)
         activeSelectionTarget = capturedTarget
+        applyRememberedToneIfAvailable(
+            for: capturedTarget?.bundleIdentifier,
+            appName: capturedTarget?.appName
+        )
 
         let candidateText: String? = {
             if let captured = capturedTarget, settings.translatorAutoGrabSelection {
@@ -1127,6 +1165,44 @@ public final class MacRayAppState {
         StatusBarPopoverController.shared.showPopover(state: self)
         if !translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             triggerPopoverTranslation()
+        }
+    }
+
+    /// Shows the compact Liquid Glass inline bar right next to the user's selected text
+    /// (`selectionBounds`) with remembered per-app tone, quick tone/refinement chips,
+    /// `Replace (⌘↩)` / `Copy` / `Try again`, and read-only mode for non-editable fields.
+    public func showInlineSelectionBar() {
+        let isRU = localizer.languageCode == "ru"
+        if SystemSecureInputGuard().currentSnapshot().isProtectedPasswordContext {
+            showToast(isRU ? "Заблокировано в поле пароля" : "Blocked inside password field")
+            return
+        }
+        guard let target = InlineSelectionReplacer.shared.captureSelection(ignoreOwnProcess: true) else {
+            openQuickTranslator()
+            return
+        }
+
+        let trimmed = target.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            openQuickTranslator()
+            return
+        }
+
+        activeSelectionTarget = target
+        applyRememberedToneIfAvailable(for: target.bundleIdentifier, appName: target.appName)
+        translatorSourceText = trimmed
+        translatorOutputText = ""
+        StatusBarPopoverController.shared.closePopover()
+        InlineSelectionBarController.shared.show(target: target, state: self)
+        triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
+    }
+
+    public func copyInlineBarTranslation() {
+        let value = translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        HapticFeedback.light()
+        Task {
+            await clipboardService.copyPlainText(value)
         }
     }
 
@@ -1257,6 +1333,8 @@ public final class MacRayAppState {
         let wasSame = (settings.selectedTranslationStyle == style)
         settings.selectedTranslationStyle = style
         selectedToneID = style.rawValue
+        let targetBundle = activeSelectionTarget?.bundleIdentifier ?? activeContextAppBundleID ?? lastExternalApplication?.bundleIdentifier
+        settings.setPreferredTone(style, for: targetBundle)
         selectedRefinement = nil
         activeRefinementID = nil
         completedRefinement = nil

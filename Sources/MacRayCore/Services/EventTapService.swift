@@ -17,6 +17,7 @@ public enum HotkeyAction: Sendable, Equatable {
     case cycleSelectionCase
     case quickAddWordToDictionary
     case openTranslatorPopover
+    case openInlineSelectionBar
 }
 
 public struct KeyTapConfigSnapshot: Sendable {
@@ -32,6 +33,7 @@ public struct KeyTapConfigSnapshot: Sendable {
     public var caseCycleHotkey: HotkeyBinding
     public var quickAddDictionaryHotkey: HotkeyBinding
     public var translateHotkey: HotkeyBinding
+    public var inlineBarHotkey: HotkeyBinding
 
     public init(from settings: MacRaySettings) {
         self.isMasterEnabled = settings.isMasterEnabled
@@ -46,6 +48,7 @@ public struct KeyTapConfigSnapshot: Sendable {
         self.caseCycleHotkey = settings.caseCycleHotkey
         self.quickAddDictionaryHotkey = settings.quickAddDictionaryHotkey
         self.translateHotkey = settings.translateHotkey
+        self.inlineBarHotkey = settings.inlineBarHotkey
     }
 }
 
@@ -347,6 +350,7 @@ final class EventTapCallbackBridge: @unchecked Sendable {
         if config.postFactumSymbolFixEnabled && matches(config.symbolFixHotkey) { return .postFactumSymbolFix }
         if config.caseCyclerEnabled && matches(config.caseCycleHotkey) { return .cycleSelectionCase }
         if matches(config.quickAddDictionaryHotkey) { return .quickAddWordToDictionary }
+        if matches(config.inlineBarHotkey) { return .openInlineSelectionBar }
         if matches(config.translateHotkey) { return .openTranslatorPopover }
         return nil
     }
@@ -757,6 +761,8 @@ public actor EventTapService {
         case .openTranslatorPopover:
             let selected = await captureSelectedTextIfAny() ?? buffer.activeOrLastWord()
             await hotkeyHandler?(action, selected)
+        case .openInlineSelectionBar:
+            await hotkeyHandler?(action, "")
         }
     }
 

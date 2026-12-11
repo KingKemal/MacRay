@@ -164,6 +164,8 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             }
         }
 
+        InlineSelectionBarController.shared.applyAppearance(concrete, animated: animated && appearanceChanged)
+
         CATransaction.commit()
     }
 
@@ -252,6 +254,14 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         openItem.target = self
         menu.addItem(openItem)
 
+        let inlineBarItem = NSMenuItem(
+            title: isRU ? "Инлайн-панель у выделения (⌥⇧T)" : "Inline Bar at Selection (⌥⇧T)",
+            action: #selector(handleMenuShowInlineBar),
+            keyEquivalent: ""
+        )
+        inlineBarItem.target = self
+        menu.addItem(inlineBarItem)
+
         let inlineItem = NSMenuItem(
             title: isRU ? "Перевести и заменить выделение" : "Translate & Replace Selection",
             action: #selector(handleMenuInlineReplace),
@@ -288,6 +298,11 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     @objc private func handleMenuOpenTranslator() {
         guard let state = appState else { return }
         state.openQuickTranslator()
+    }
+
+    @objc private func handleMenuShowInlineBar() {
+        guard let state = appState else { return }
+        state.showInlineSelectionBar()
     }
 
     @objc private func handleMenuInlineReplace() {

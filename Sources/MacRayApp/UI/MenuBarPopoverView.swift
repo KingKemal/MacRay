@@ -51,7 +51,7 @@ public struct TranslatorLanguageOption: Identifiable, Hashable, Sendable {
     }
 }
 
-private struct SendableTranslationSessionBox: @unchecked Sendable {
+struct SendableTranslationSessionBox: @unchecked Sendable {
     let session: TranslationSession
 
     nonisolated func prepareAndTranslate(_ text: String) async throws -> String {

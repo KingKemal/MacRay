@@ -1338,6 +1338,24 @@ struct TranslatorAndAISection: View {
 
             Divider()
 
+            HStack(alignment: .center, spacing: 10) {
+                DescribedToggle(
+                    title: isRU ? "Запоминать тон по приложениям" : "Remember tone per app",
+                    description: isRU
+                        ? "Автоматически подставляет последний выбранный тон для WhatsApp, Telegram, Mail и других программ (запомнено: \(state.settings.perAppTonePreferences.count))."
+                        : "Automatically restores the last selected tone for WhatsApp, Telegram, Mail, and other apps (saved: \(state.settings.perAppTonePreferences.count)).",
+                    isOn: $state.settings.rememberTonePerApp
+                )
+                if !state.settings.perAppTonePreferences.isEmpty {
+                    Button(isRU ? "Сбросить" : "Reset") {
+                        state.clearPerAppTonePreferences()
+                    }
+                    .buttonStyle(CleanBorderedButtonStyle(height: 28))
+                }
+            }
+
+            Divider()
+
             DescribedToggle(
                 title: state.t("setting.translatorSpellCheck.title"),
                 description: state.t("setting.translatorSpellCheck.desc"),
