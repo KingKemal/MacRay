@@ -11,36 +11,40 @@ import UniformTypeIdentifiers
 import UserNotifications
 
 public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
-    case general
     case translator
     case switcher
+    case general
+    case syncAndLogs
     case support
 
     public var id: String { rawValue }
 
     public var titleKey: String {
         switch self {
-        case .general: return "nav.general"
         case .translator: return "nav.translator"
         case .switcher: return "nav.switcher"
+        case .general: return "nav.general"
+        case .syncAndLogs: return "nav.syncAndLogs"
         case .support: return "nav.support"
         }
     }
 
     public var symbolName: String {
         switch self {
-        case .general: return "slider.horizontal.3"
-        case .translator: return "translate"
+        case .translator: return "sparkles"
         case .switcher: return "keyboard"
+        case .general: return "macwindow"
+        case .syncAndLogs: return "icloud.and.arrow.up"
         case .support: return "person.crop.circle.fill"
         }
     }
 
     public var accentColor: Color {
         switch self {
-        case .general: return .blue
         case .translator: return .teal
         case .switcher: return .indigo
+        case .general: return .blue
+        case .syncAndLogs: return .purple
         case .support: return .cyan
         }
     }
@@ -57,7 +61,7 @@ public enum KeyTestStatus: Equatable, Sendable {
 public final class MacRayAppState {
     // Settings & navigation (rendered cleanly inside the same anchored NSPopover)
     public var settings: MacRaySettings
-    public var selectedSection: SettingsSection = .general
+    public var selectedSection: SettingsSection = .translator
     public var isShowingSettingsInWindow: Bool = false
     public var showOnboarding: Bool
     public var isPopoverContentExpanded: Bool = true

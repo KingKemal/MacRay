@@ -22,6 +22,8 @@ public struct SettingsSectionRouter: View {
                     SwitcherSettingsSection(state: state)
                 case .general:
                     GeneralSettingsSection(state: state)
+                case .syncAndLogs:
+                    SyncAndLogsSettingsSection(state: state)
                 case .support:
                     AboutCreatorMacView(state: state)
                 }
@@ -91,18 +93,10 @@ struct GeneralSettingsSection: View {
         }
 
         GlassSectionCard(
-            title: state.t("nav.general"),
-            symbolName: "slider.horizontal.3",
+            title: state.localizer.languageCode == "ru" ? "Оформление, темы (120 Гц) и язык" : "Appearance, 120Hz Themes & Language",
+            symbolName: "paintbrush.pointed.fill",
             accent: .blue
         ) {
-            DescribedToggle(
-                title: state.t("setting.master.title"),
-                description: state.t("setting.master.desc"),
-                isOn: $state.settings.isMasterEnabled
-            )
-
-            Divider()
-
             DescribedPicker(
                 title: state.t("setting.language.title"),
                 description: state.t("setting.language.desc"),
@@ -160,14 +154,6 @@ struct GeneralSettingsSection: View {
             Divider()
 
             DescribedToggle(
-                title: state.t("setting.launchAtLogin.title"),
-                description: state.t("setting.launchAtLogin.desc"),
-                isOn: $state.settings.launchAtLogin
-            )
-
-            Divider()
-
-            DescribedToggle(
                 title: state.t("setting.menuBadge.title"),
                 description: state.t("setting.menuBadge.desc"),
                 isOn: $state.settings.showLayoutBadgeInMenuBar
@@ -188,9 +174,54 @@ struct GeneralSettingsSection: View {
             }
         }
 
-        subscriptionAndAccessCard
+        GlassSectionCard(
+            title: state.localizer.languageCode == "ru" ? "Окно переводчика, инлайн-бар и запуск" : "Translator Window, Inline Bar & Startup",
+            symbolName: "macwindow",
+            accent: .teal
+        ) {
+            let isRU = state.localizer.languageCode == "ru"
+            DescribedToggle(
+                title: state.t("setting.launchAtLogin.title"),
+                description: state.t("setting.launchAtLogin.desc"),
+                isOn: $state.settings.launchAtLogin
+            )
 
-        ecosystemAccountAndSyncCard
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text(
+                    isRU
+                        ? "Тяните окно за правый нижний угол или нижнюю кромку для плавного 120 Гц ресайза (двойной клик возвращает компактный размер). Хоткей ⌥⇧T открывает компактный инлайн-бар прямо у выделенного текста."
+                        : "Drag the bottom-right corner or bottom edge for smooth 120Hz resizing (double-click resets to compact size). Press ⌥⇧T to show the compact Liquid Glass inline bar right next to your selection."
+                )
+                .font(.system(size: 13))
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+
+                HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                    Button {
+                        state.resetWindowSizeToCompact()
+                    } label: {
+                        Label(isRU ? "Сбросить размер окна" : "Reset Window Size", systemImage: "arrow.down.right.and.arrow.up.left")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
+
+                    Button {
+                        withAnimation(MacRayMotion.panelSpring) {
+                            state.showOnboarding = true
+                        }
+                    } label: {
+                        Label(isRU ? "Мастер настройки" : "Setup Wizard", systemImage: "sparkles.rectangle.stack")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
+                }
+            }
+        }
 
         GlassSectionCard(
             title: state.t("update.sectionTitle"),
@@ -358,6 +389,53 @@ struct GeneralSettingsSection: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - 1.5. History, Diagnostics, Backup & MacRayCore Ecosystem Sync
+
+struct SyncAndLogsSettingsSection: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Bindable var state: MacRayAppState
+
+    private var isRU: Bool { state.localizer.languageCode == "ru" }
+
+    var body: some View {
+        GlassSectionCard(
+            title: isRU ? "История переводов" : "Translation History",
+            symbolName: "clock.arrow.trianglehead.counterclockwise.rotate.90",
+            accent: .teal
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                DescribedToggle(
+                    title: state.t("setting.historyEnabled.title"),
+                    description: state.t("setting.historyEnabled.desc"),
+                    isOn: $state.settings.translationHistoryEnabled
+                )
+
+                if !state.translationHistory.isEmpty {
+                    HStack {
+                        Text(
+                            isRU
+                                ? "Сохранено записей: \(state.translationHistory.count)"
+                                : "Saved entries: \(state.translationHistory.count)"
+                        )
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(state.t("translator.clearHistory")) {
+                            HapticFeedback.light()
+                            state.clearTranslationHistory()
+                        }
+                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                    }
+                }
+            }
+        }
+
+        subscriptionAndAccessCard
+
+        ecosystemAccountAndSyncCard
 
         GlassSectionCard(
             title: state.t("diagnostics.sectionTitle"),
@@ -392,7 +470,7 @@ struct GeneralSettingsSection: View {
                 Button {
                     state.openErrorLogFolder()
                 } label: {
-                    Label(state.localizer.languageCode == "ru" ? "Папка логов" : "Logs Folder", systemImage: "folder")
+                    Label(isRU ? "Папка логов" : "Logs Folder", systemImage: "folder")
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
@@ -445,20 +523,6 @@ struct GeneralSettingsSection: View {
                     Label(state.t("common.import"), systemImage: "square.and.arrow.down")
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
-                }
-                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-
-                Button {
-                    withAnimation(MacRayMotion.panelSpring) {
-                        state.showOnboarding = true
-                    }
-                } label: {
-                    Label(
-                        state.localizer.languageCode == "ru" ? "Мастер настройки" : "Setup Wizard",
-                        systemImage: "sparkles.rectangle.stack"
-                    )
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
                 }
                 .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
             }
@@ -756,6 +820,14 @@ struct SwitcherSettingsSection: View {
             symbolName: "keyboard",
             accent: .indigo
         ) {
+            DescribedToggle(
+                title: state.t("setting.master.title"),
+                description: state.t("setting.master.desc"),
+                isOn: $state.settings.isMasterEnabled
+            )
+
+            Divider()
+
             DescribedPicker(
                 title: state.t("setting.switcherMode.title"),
                 description: state.t("setting.switcherMode.desc"),
@@ -807,10 +879,28 @@ struct SwitcherSettingsSection: View {
         }
 
         GlassSectionCard(
-            title: state.localizer.languageCode == "ru" ? "Микро-правки текста" : "Text Micro-Fixes",
+            title: state.localizer.languageCode == "ru" ? "Орфография и микро-правки текста" : "Spellcheck & Text Micro-Fixes",
             symbolName: "wand.and.stars",
             accent: .purple
         ) {
+            DescribedToggle(
+                title: state.t("setting.translatorSpellCheck.title"),
+                description: state.t("setting.translatorSpellCheck.desc"),
+                isOn: $state.settings.translatorSpellCheckEnabled
+            )
+
+            Divider()
+
+            DescribedToggle(
+                title: state.t("setting.translatorAutoCorrect.title"),
+                description: state.t("setting.translatorAutoCorrect.desc"),
+                isOn: $state.settings.translatorAutoCorrectEnabled
+            )
+            .disabled(!state.settings.translatorSpellCheckEnabled)
+            .opacity(state.settings.translatorSpellCheckEnabled ? 1.0 : 0.55)
+
+            Divider()
+
             DescribedToggle(
                 title: state.t("setting.stickyShift.title"),
                 description: state.t("setting.stickyShift.desc"),
@@ -893,6 +983,21 @@ struct SwitcherSettingsSection: View {
                     HotkeyBinding(keyCode: 16, modifiers: [.control, .option], keyLabel: "Y"),
                 ]
             )
+
+            Divider()
+
+            DescribedShortcutRow(
+                title: state.localizer.languageCode == "ru" ? "Инлайн-бар у выделения" : "Inline Bar at Selection",
+                description: state.localizer.languageCode == "ru"
+                    ? "Показывает компактную панель Liquid Glass с тонами и кнопкой Replace прямо рядом с выделенным текстом."
+                    : "Shows a compact Liquid Glass bar with tone chips and Replace right next to your selected text.",
+                binding: $state.settings.inlineBarHotkey,
+                presets: [
+                    .defaultInlineBar,
+                    HotkeyBinding(keyCode: 17, modifiers: [.control, .option, .shift], keyLabel: "T"),
+                    HotkeyBinding(keyCode: 14, modifiers: [.option, .shift], keyLabel: "E"),
+                ]
+            )
         }
 
         // Cleanly integrated collapsible subsections for Per-App Rules & Personal Dictionary
@@ -953,6 +1058,7 @@ struct TranslatorAndAISection: View {
     @Bindable var state: MacRayAppState
     @State private var expandedProvider: MacRayAIProvider? = nil
     @State private var isBackupProvidersExpanded: Bool = false
+    @State private var isGlossaryExpanded: Bool = false
 
     private let sourceLanguages = ["auto", "ru", "en", "th", "de", "fr", "es", "uk", "tr", "ja", "zh-Hans", "ko", "pt", "it", "pl", "ar"]
     private let targetLanguages = ["th", "ru", "en", "de", "fr", "es", "uk", "tr", "ja", "zh-Hans", "ko", "pt", "it", "pl", "ar"]
@@ -1339,7 +1445,7 @@ struct TranslatorAndAISection: View {
 
     private var translatorPreferencesCard: some View {
         GlassSectionCard(
-            title: state.t("nav.translator"),
+            title: isRU ? "Языки, стиль, память тона и офлайн-пакеты" : "Languages, Style, Tone Memory & Offline Packs",
             symbolName: "translate",
             accent: .teal
         ) {
@@ -1393,49 +1499,24 @@ struct TranslatorAndAISection: View {
 
             Divider()
 
-            DescribedToggle(
-                title: state.t("setting.translatorSpellCheck.title"),
-                description: state.t("setting.translatorSpellCheck.desc"),
-                isOn: $state.settings.translatorSpellCheckEnabled
-            )
-
-            Divider()
-
-            DescribedToggle(
-                title: state.t("setting.translatorAutoCorrect.title"),
-                description: state.t("setting.translatorAutoCorrect.desc"),
-                isOn: $state.settings.translatorAutoCorrectEnabled
-            )
-            .disabled(!state.settings.translatorSpellCheckEnabled)
-            .opacity(state.settings.translatorSpellCheckEnabled ? 1.0 : 0.55)
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 10) {
-                DescribedToggle(
-                    title: state.t("setting.historyEnabled.title"),
-                    description: state.t("setting.historyEnabled.desc"),
-                    isOn: $state.settings.translationHistoryEnabled
-                )
-
-                if !state.translationHistory.isEmpty {
-                    HStack {
-                        Text(
-                            isRU
-                                ? "Сохранено записей: \(state.translationHistory.count)"
-                                : "Saved entries: \(state.translationHistory.count)"
-                        )
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
-                        Spacer()
-                        Button(state.t("translator.clearHistory")) {
-                            HapticFeedback.light()
-                            state.clearTranslationHistory()
-                        }
-                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
-                    }
+            DisclosureGroup(
+                isExpanded: $isGlossaryExpanded,
+                content: {
+                    DictionaryInlineContent(state: state)
+                        .padding(.top, 8)
+                },
+                label: {
+                    Label(
+                        isRU
+                            ? "Личный глоссарий и термины (\(state.customDictionaryWords.count))"
+                            : "Personal Glossary & Terms (\(state.customDictionaryWords.count))",
+                        systemImage: "book.closed.fill"
+                    )
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                 }
-            }
+            )
+            .onChange(of: isGlossaryExpanded) { _, _ in HapticFeedback.light() }
 
             Divider()
 

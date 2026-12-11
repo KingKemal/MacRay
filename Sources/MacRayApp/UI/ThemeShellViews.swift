@@ -31,69 +31,71 @@ public struct InWindowSettingsView: View {
     }
 
     private var settingsHeaderBar: some View {
-        ZStack {
-            // Centered single Apple Liquid Glass floating pill bar (4 spacious tabs: Переводчик | Раскладка | Основные | Поддержка)
-            LiquidGlassPillTrack(horizontalPadding: 4, verticalPadding: 3) {
-                HStack(alignment: .center, spacing: 4) {
-                    ForEach(SettingsSection.allCases) { section in
-                        SettingsCategoryPill(
-                            title: shortSectionTitle(for: section),
-                            symbolName: section.symbolName,
-                            isSelected: state.selectedSection == section,
-                            namespace: sectionTabNamespace
-                        ) {
-                            HapticFeedback.light()
-                            withAnimation(MacRayMotion.selectionSpring) {
-                                state.selectedSection = section
+        HStack(alignment: .center, spacing: 8) {
+            Button {
+                HapticFeedback.light()
+                onClose()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 12.5, weight: .semibold))
+            }
+            .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+            .keyboardShortcut(.escape, modifiers: [])
+            .help(state.localizer.languageCode == "ru" ? "Вернуться к переводчику (Esc)" : "Back to Translator (Esc)")
+
+            Spacer(minLength: 4)
+
+            // Centered Apple Liquid Glass tab bar with 5 cleanly structured tabs
+            ScrollView(.horizontal, showsIndicators: false) {
+                LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+                    HStack(alignment: .center, spacing: 3) {
+                        ForEach(SettingsSection.allCases) { section in
+                            SettingsCategoryPill(
+                                title: shortSectionTitle(for: section),
+                                symbolName: section.symbolName,
+                                isSelected: state.selectedSection == section,
+                                namespace: sectionTabNamespace
+                            ) {
+                                HapticFeedback.light()
+                                withAnimation(MacRayMotion.selectionSpring) {
+                                    state.selectedSection = section
+                                }
                             }
                         }
                     }
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
 
-            // Clean top-left Back to Translator (←) & top-right Theme + Close Window (✕), uniform 30×30 with 6pt spacing
-            HStack {
+            Spacer(minLength: 4)
+
+            HStack(spacing: MacRayLayoutMetrics.utilityButtonSpacing) {
+                Button {
+                    withAnimation(MacRayMotion.selectionSpring) {
+                        state.cycleThemeMode()
+                    }
+                } label: {
+                    Image(systemName: state.settings.themeMode.symbolName)
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.settings.themeMode != .system))
+                .help(
+                    state.localizer.languageCode == "ru"
+                        ? "Тема: \(state.settings.themeMode.localizedTitle(languageCode: "ru")) (нажмите для смены)"
+                        : "Theme: \(state.settings.themeMode.localizedTitle(languageCode: "en")) (click to switch)"
+                )
+
                 Button {
                     HapticFeedback.light()
-                    onClose()
+                    StatusBarPopoverController.shared.closePopover()
                 } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 12.5, weight: .semibold))
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .semibold))
                 }
                 .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
-                .keyboardShortcut(.escape, modifiers: [])
-                .help(state.localizer.languageCode == "ru" ? "Вернуться к переводчику (Esc)" : "Back to Translator (Esc)")
-
-                Spacer()
-
-                HStack(spacing: MacRayLayoutMetrics.utilityButtonSpacing) {
-                    Button {
-                        withAnimation(MacRayMotion.selectionSpring) {
-                            state.cycleThemeMode()
-                        }
-                    } label: {
-                        Image(systemName: state.settings.themeMode.symbolName)
-                    }
-                    .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.settings.themeMode != .system))
-                    .help(
-                        state.localizer.languageCode == "ru"
-                            ? "Тема: \(state.settings.themeMode.localizedTitle(languageCode: "ru")) (нажмите для смены)"
-                            : "Theme: \(state.settings.themeMode.localizedTitle(languageCode: "en")) (click to switch)"
-                    )
-
-                    Button {
-                        HapticFeedback.light()
-                        StatusBarPopoverController.shared.closePopover()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
-                    .help(state.localizer.languageCode == "ru" ? "Закрыть окно" : "Close window")
-                }
+                .help(state.localizer.languageCode == "ru" ? "Закрыть окно" : "Close window")
             }
-            .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
         }
+        .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
         .frame(height: MacRayLayoutMetrics.topBarHeight)
     }
 
@@ -128,25 +130,28 @@ public struct InWindowSettingsView: View {
         let lang = state.localizer.languageCode
         if lang == "ru" {
             switch section {
-            case .translator: return "Переводчик"
+            case .translator: return "Перевод и ИИ"
             case .switcher: return "Раскладка"
-            case .general: return "Основные"
-            case .support: return "О разработчике"
+            case .general: return "Интерфейс"
+            case .syncAndLogs: return "Логи и синк"
+            case .support: return "О проекте"
             }
         }
         if lang == "th" {
             switch section {
-            case .translator: return "แปลภาษา"
+            case .translator: return "แปลและ AI"
             case .switcher: return "แป้นพิมพ์"
-            case .general: return "ทั่วไป"
-            case .support: return "ผู้พัฒนา"
+            case .general: return "หน้าต่าง"
+            case .syncAndLogs: return "ซิงค์และล็อก"
+            case .support: return "เกี่ยวกับ"
             }
         }
         switch section {
-        case .translator: return "Translator"
+        case .translator: return "AI & Translate"
         case .switcher: return "Layout"
-        case .general: return "General"
-        case .support: return "Developer"
+        case .general: return "Interface"
+        case .syncAndLogs: return "Sync & Logs"
+        case .support: return "About"
         }
     }
 }
