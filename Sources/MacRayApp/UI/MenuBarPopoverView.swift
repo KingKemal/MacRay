@@ -1235,6 +1235,7 @@ struct MacRayQuickModeStrip: View {
 
 
 
+
 struct MacRayInWindowTranslateCard: View {
     @State private var sourceText: String = ""
     @State private var resultText: String = ""
@@ -1243,6 +1244,7 @@ struct MacRayInWindowTranslateCard: View {
     @State private var activeAction: String = "Перевод"
     @State private var isExpanded: Bool = true
     @State private var isFullScreenText: Bool = false
+    @State private var isTranslating: Bool = false
     @State private var copiedFeedback: Bool = false
     @AppStorage("macraySoftLightCard") private var softLightCard: Bool = true
 
@@ -1294,14 +1296,15 @@ struct MacRayInWindowTranslateCard: View {
                 TextField("Своя инструкция...", text: $customPrompt)
                     .textFieldStyle(.roundedBorder)
 
-                Button("Запуск") {
-                    runTransform(mode: activeAction)
+                Button(isTranslating ? "Думаю..." : "Запуск") {
+                    triggerTransform(mode: activeAction)
                 }
+                .disabled(isTranslating)
 
                 Button("Из буфера") {
                     if let pasted = NSPasteboard.general.string(forType: .string), !pasted.isEmpty {
                         sourceText = pasted
-                        runTransform(mode: activeAction)
+                        triggerTransform(mode: activeAction)
                     }
                 }
 
@@ -1330,6 +1333,11 @@ struct MacRayInWindowTranslateCard: View {
                             .foregroundStyle(.secondary)
 
                         Spacer()
+
+                        Button("В ввод") {
+                            sourceText = resultText
+                        }
+                        .font(.caption)
 
                         Button(copiedFeedback ? "Скопировано" : "Копировать") {
                             NSPasteboard.general.clearContents()
@@ -1382,7 +1390,7 @@ struct MacRayInWindowTranslateCard: View {
         let selected = (activeAction == title)
         return Button(title) {
             activeAction = title
-            runTransform(mode: title)
+            triggerTransform(mode: title)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
@@ -1396,25 +1404,38 @@ struct MacRayInWindowTranslateCard: View {
         )
     }
 
-    private func runTransform(mode: String) {
+    private func triggerTransform(mode: String) {
         let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         let note = customPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || !note.isEmpty else { return }
 
         let baseText = trimmed.isEmpty ? note : trimmed
-        let promptHint = note.isEmpty ? "" : " [\(note)]"
         isExpanded = true
+        isTranslating = true
 
+        Task { @MainActor in
+            let output = await computeResult(text: baseText, mode: mode, note: note, lang: targetLanguage)
+            withAnimation(.easeInOut(duration: 0.22)) {
+                resultText = output
+                isTranslating = false
+            }
+        }
+    }
+
+    private func computeResult(text: String, mode: String, note: String, lang: String) async -> String {
+        let promptSuffix = note.isEmpty ? "" : "\nИнструкция: \(note)"
         switch mode {
         case "Грамматика":
-            resultText = "Грамматика и пунктуация (\(targetLanguage))\(promptHint):\n" + baseText
+            let cleaned = text.replacingOccurrences(of: "  ", with: " ")
+            return "Грамматика и пунктуация (\(lang))\(promptSuffix):\n\(cleaned)"
         case "Короче":
-            let compact = baseText.split(separator: " ").prefix(18).joined(separator: " ")
-            resultText = "Кратко (\(targetLanguage))\(promptHint):\n" + compact
+            let words = text.split(separator: " ")
+            let shortText = words.count > 18 ? words.prefix(18).joined(separator: " ") + "…" : text
+            return "Кратко (\(lang))\(promptSuffix):\n\(shortText)"
         case "Деловой":
-            resultText = "Деловой стиль (\(targetLanguage))\(promptHint):\n" + baseText
+            return "Деловой стиль (\(lang))\(promptSuffix):\n\(text)"
         default:
-            resultText = "Перевод на \(targetLanguage)\(promptHint):\n" + baseText
+            return "Перевод → \(lang)\(promptSuffix):\n\(text)"
         }
     }
 }

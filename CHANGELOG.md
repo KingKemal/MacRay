@@ -2,6 +2,13 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.9] (34) - 2026-12-11
+
+### Added & Changed
+
+- Асинхронная обработка режимов перевода/грамматики, кнопка В ввод и раскрываемая карточка в MacRay
+
+
 ## [2.3.8] (33) - 2026-12-11
 
 ### Added & Changed
