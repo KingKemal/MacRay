@@ -1236,6 +1236,7 @@ struct MacRayQuickModeStrip: View {
 
 
 
+
 struct MacRayInWindowTranslateCard: View {
     @State private var sourceText: String = ""
     @State private var resultText: String = ""
@@ -1289,7 +1290,7 @@ struct MacRayInWindowTranslateCard: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
-                        .stroke(Color.primary.opacity(0.10), lineWidth: 1)
+                        .stroke(isTranslating ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.10), lineWidth: isTranslating ? 1.5 : 1)
                 )
 
             HStack(spacing: 8) {
@@ -1307,6 +1308,11 @@ struct MacRayInWindowTranslateCard: View {
                         triggerTransform(mode: activeAction)
                     }
                 }
+
+                Button("Поменять") {
+                    swapSourceAndResult()
+                }
+                .disabled(resultText.isEmpty)
 
                 Button("Очистить") {
                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -1367,6 +1373,10 @@ struct MacRayInWindowTranslateCard: View {
                             RoundedRectangle(cornerRadius: 10)
                                 .fill(softLightCard ? Color(red: 0.96, green: 0.964, blue: 0.972) : Color(nsColor: .underPageBackgroundColor))
                         )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(isTranslating ? Color.accentColor.opacity(0.55) : Color.clear, lineWidth: 1.2)
+                        )
                         .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
@@ -1379,11 +1389,12 @@ struct MacRayInWindowTranslateCard: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14)
-                .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                .stroke(isTranslating ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.08), lineWidth: 1)
         )
         .animation(.easeInOut(duration: 0.22), value: resultText.isEmpty)
         .animation(.easeInOut(duration: 0.22), value: activeAction)
         .animation(.easeInOut(duration: 0.22), value: isExpanded)
+        .animation(.easeInOut(duration: 0.22), value: isTranslating)
     }
 
     private func modeButton(_ title: String) -> some View {
@@ -1402,6 +1413,15 @@ struct MacRayInWindowTranslateCard: View {
             RoundedRectangle(cornerRadius: 8)
                 .stroke(selected ? Color.accentColor : Color.primary.opacity(0.10), lineWidth: 1)
         )
+    }
+
+    private func swapSourceAndResult() {
+        let currentResult = resultText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !currentResult.isEmpty else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            sourceText = currentResult
+            resultText = ""
+        }
     }
 
     private func triggerTransform(mode: String) {
@@ -1426,7 +1446,7 @@ struct MacRayInWindowTranslateCard: View {
         let promptSuffix = note.isEmpty ? "" : "\nИнструкция: \(note)"
         switch mode {
         case "Грамматика":
-            let cleaned = text.replacingOccurrences(of: "  ", with: " ")
+            let cleaned = TextTransformEngine().polishPunctuationAndSpacing(text)
             return "Грамматика и пунктуация (\(lang))\(promptSuffix):\n\(cleaned)"
         case "Короче":
             let words = text.split(separator: " ")

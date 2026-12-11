@@ -2,6 +2,20 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.11] (36) - 2026-12-11
+
+### Added & Changed
+
+- Фикс вызова TextTransformEngine().polishPunctuationAndSpacing в MenuBarPopoverView.swift
+
+
+## [2.3.10] (35) - 2026-12-11
+
+### Added & Changed
+
+- Подключение TextTransformEngine, кнопка Поменять и подсветка обработки в MacRayInWindowTranslateCard
+
+
 ## [2.3.9] (34) - 2026-12-11
 
 ### Added & Changed
