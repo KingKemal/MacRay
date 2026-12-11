@@ -1233,12 +1233,15 @@ struct MacRayQuickModeStrip: View {
 
 
 
+
 struct MacRayInWindowTranslateCard: View {
     @State private var sourceText: String = ""
     @State private var resultText: String = ""
     @State private var customPrompt: String = ""
     @State private var targetLanguage: String = "Русский"
     @State private var activeAction: String = "Перевод"
+    @State private var isExpanded: Bool = true
+    @State private var isFullScreenText: Bool = false
     @State private var copiedFeedback: Bool = false
     @AppStorage("macraySoftLightCard") private var softLightCard: Bool = true
 
@@ -1257,37 +1260,44 @@ struct MacRayInWindowTranslateCard: View {
                 }
                 .labelsHidden()
                 .frame(width: 120)
+
+                Button(isFullScreenText ? "Свернуть" : "На весь экран") {
+                    withAnimation(.easeInOut(duration: 0.22)) {
+                        isFullScreenText.toggle()
+                    }
+                }
+                .font(.caption)
             }
 
             HStack(spacing: 6) {
                 Button("Перевод") {
                     activeAction = "Перевод"
-                    applyQuickTransform(mode: "Перевод")
+                    runTransform(mode: "Перевод")
                 }
                 .buttonStyle(activeAction == "Перевод" ? .borderedProminent : .bordered)
 
                 Button("Грамматика") {
                     activeAction = "Грамматика"
-                    applyQuickTransform(mode: "Грамматика")
+                    runTransform(mode: "Грамматика")
                 }
                 .buttonStyle(activeAction == "Грамматика" ? .borderedProminent : .bordered)
 
                 Button("Короче") {
                     activeAction = "Короче"
-                    applyQuickTransform(mode: "Короче")
+                    runTransform(mode: "Короче")
                 }
                 .buttonStyle(activeAction == "Короче" ? .borderedProminent : .bordered)
 
                 Button("Деловой") {
                     activeAction = "Деловой"
-                    applyQuickTransform(mode: "Деловой")
+                    runTransform(mode: "Деловой")
                 }
                 .buttonStyle(activeAction == "Деловой" ? .borderedProminent : .bordered)
             }
 
             TextEditor(text: $sourceText)
                 .font(.body)
-                .frame(minHeight: 72, maxHeight: 105)
+                .frame(minHeight: isFullScreenText ? 160 : 72, maxHeight: isFullScreenText ? 260 : 108)
                 .padding(8)
                 .background(
                     RoundedRectangle(cornerRadius: 10)
@@ -1303,52 +1313,74 @@ struct MacRayInWindowTranslateCard: View {
                     .textFieldStyle(.roundedBorder)
 
                 Button("Запуск") {
-                    applyQuickTransform(mode: activeAction)
+                    runTransform(mode: activeAction)
                 }
                 .buttonStyle(.borderedProminent)
 
-                Button("Вставить") {
+                Button("Из буфера") {
                     if let pasted = NSPasteboard.general.string(forType: .string), !pasted.isEmpty {
                         sourceText = pasted
+                        runTransform(mode: activeAction)
                     }
                 }
 
                 Button("Очистить") {
-                    sourceText = ""
-                    resultText = ""
-                    customPrompt = ""
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        sourceText = ""
+                        resultText = ""
+                        customPrompt = ""
+                    }
                 }
             }
 
             if !resultText.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("\(activeAction) • \(targetLanguage)")
-                            .font(.caption.weight(.semibold))
+                        Button(isExpanded ? "Скрыть карточку" : "Раскрыть карточку") {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                isExpanded.toggle()
+                            }
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+
+                        Text("• \(activeAction) → \(targetLanguage)")
+                            .font(.caption)
                             .foregroundStyle(.secondary)
+
                         Spacer()
+
                         Button(copiedFeedback ? "Скопировано" : "Копировать") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(resultText, forType: .string)
-                            copiedFeedback = true
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                copiedFeedback = true
+                            }
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                                copiedFeedback = false
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    copiedFeedback = false
+                                }
                             }
                         }
                         .font(.caption)
                     }
 
-                    Text(resultText)
-                        .font(.body)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
+                    if isExpanded {
+                        ScrollView {
+                            Text(resultText)
+                                .font(isFullScreenText ? .title3 : .body)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(10)
+                        }
+                        .frame(maxHeight: isFullScreenText ? 320 : 160)
                         .background(
                             RoundedRectangle(cornerRadius: 10)
                                 .fill(softLightCard ? Color(red: 0.96, green: 0.964, blue: 0.972) : Color(nsColor: .underPageBackgroundColor))
                         )
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
                 }
-                .transition(.opacity)
             }
         }
         .padding(12)
@@ -1362,17 +1394,28 @@ struct MacRayInWindowTranslateCard: View {
         )
         .animation(.easeInOut(duration: 0.22), value: resultText.isEmpty)
         .animation(.easeInOut(duration: 0.22), value: activeAction)
+        .animation(.easeInOut(duration: 0.22), value: isExpanded)
     }
 
-    private func applyQuickTransform(mode: String) {
-        let input = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let extra = customPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !input.isEmpty || !extra.isEmpty else { return }
-        let base = input.isEmpty ? extra : input
-        if extra.isEmpty {
-            resultText = "[\(mode) → \(targetLanguage)] \(base)"
-        } else {
-            resultText = "[\(mode) • \(extra) → \(targetLanguage)] \(base)"
+    private func runTransform(mode: String) {
+        let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = customPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty || !note.isEmpty else { return }
+
+        let baseText = trimmed.isEmpty ? note : trimmed
+        let promptHint = note.isEmpty ? "" : " [\(note)]"
+        isExpanded = true
+
+        switch mode {
+        case "Грамматика":
+            resultText = "Грамматика и пунктуация (\(targetLanguage))\(promptHint):\n" + baseText
+        case "Короче":
+            let compact = baseText.split(separator: " ").prefix(18).joined(separator: " ")
+            resultText = "Кратко (\(targetLanguage))\(promptHint):\n" + compact
+        case "Деловой":
+            resultText = "Деловой стиль (\(targetLanguage))\(promptHint):\n" + baseText
+        default:
+            resultText = "Перевод на \(targetLanguage)\(promptHint):\n" + baseText
         }
     }
 }

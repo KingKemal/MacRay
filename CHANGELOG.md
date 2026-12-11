@@ -2,6 +2,13 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.7] (32) - 2026-12-11
+
+### Added & Changed
+
+- Раскрывающаяся карточка перевода и правок, полноэкранный текст и быстрый подхват буфера в MacRay
+
+
 ## [2.3.6] (31) - 2026-12-11
 
 ### Added & Changed
