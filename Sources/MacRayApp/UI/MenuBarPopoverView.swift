@@ -1232,8 +1232,6 @@ struct MacRayQuickModeStrip: View {
 }
 
 
-import SwiftUI
-import AppKit
 
 struct MacRayInWindowTranslateCard: View {
     @State private var sourceText: String = ""
@@ -1241,18 +1239,15 @@ struct MacRayInWindowTranslateCard: View {
     @State private var customPrompt: String = ""
     @State private var targetLanguage: String = "Русский"
     @State private var activeAction: String = "Перевод"
-    @State private var isRunning: Bool = false
     @State private var copiedFeedback: Bool = false
     @AppStorage("macraySoftLightCard") private var softLightCard: Bool = true
-
-    var onPerformInstruction: ((String, String, String) -> Void)? = nil
 
     private let languages = ["Русский", "English", "Türkçe", "Қазақша", "Deutsch", "Français"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Label("Окно перевода и правок", systemImage: "character.book.closed.fill")
+                Text("Перевод и правки")
                     .font(.headline)
                 Spacer()
                 Picker("", selection: $targetLanguage) {
@@ -1265,19 +1260,38 @@ struct MacRayInWindowTranslateCard: View {
             }
 
             HStack(spacing: 6) {
-                actionChip("Перевод", systemImage: "globe", instruction: "Переведи текст точно и естественно на язык: \(targetLanguage). Верни только перевод.")
-                actionChip("Грамматика", systemImage: "checkmark.seal", instruction: "Исправь грамматику, орфографию и пунктуацию, сохранив исходный смысл и стиль.")
-                actionChip("Короче", systemImage: "text.alignleft", instruction: "Сожми текст короче и яснее, сохранив ключевые факты.")
-                actionChip("Деловой тон", systemImage: "briefcase", instruction: "Перепиши текст в вежливом деловом стиле, сохраняя смысл.")
+                Button("Перевод") {
+                    activeAction = "Перевод"
+                    applyQuickTransform(mode: "Перевод")
+                }
+                .buttonStyle(activeAction == "Перевод" ? .borderedProminent : .bordered)
+
+                Button("Грамматика") {
+                    activeAction = "Грамматика"
+                    applyQuickTransform(mode: "Грамматика")
+                }
+                .buttonStyle(activeAction == "Грамматика" ? .borderedProminent : .bordered)
+
+                Button("Короче") {
+                    activeAction = "Короче"
+                    applyQuickTransform(mode: "Короче")
+                }
+                .buttonStyle(activeAction == "Короче" ? .borderedProminent : .bordered)
+
+                Button("Деловой") {
+                    activeAction = "Деловой"
+                    applyQuickTransform(mode: "Деловой")
+                }
+                .buttonStyle(activeAction == "Деловой" ? .borderedProminent : .bordered)
             }
 
             TextEditor(text: $sourceText)
                 .font(.body)
-                .frame(minHeight: 74, maxHeight: 110)
+                .frame(minHeight: 72, maxHeight: 105)
                 .padding(8)
                 .background(
                     RoundedRectangle(cornerRadius: 10)
-                        .fill(softLightCard ? Color(nsColor: .windowBackgroundColor).opacity(0.92) : Color(nsColor: .controlBackgroundColor))
+                        .fill(softLightCard ? Color(red: 0.965, green: 0.968, blue: 0.975) : Color(nsColor: .controlBackgroundColor))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
@@ -1285,63 +1299,43 @@ struct MacRayInWindowTranslateCard: View {
                 )
 
             HStack(spacing: 8) {
-                TextField("Своя инструкция (например: сделай мягче или переведи сленг)...", text: $customPrompt)
+                TextField("Своя инструкция...", text: $customPrompt)
                     .textFieldStyle(.roundedBorder)
 
-                Button {
-                    runCurrentAction()
-                } label: {
-                    if isRunning {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Label(activeAction, systemImage: "sparkles")
-                    }
+                Button("Запуск") {
+                    applyQuickTransform(mode: activeAction)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(sourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && customPrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
-                Button {
+                Button("Вставить") {
                     if let pasted = NSPasteboard.general.string(forType: .string), !pasted.isEmpty {
                         sourceText = pasted
                     }
-                } label: {
-                    Image(systemName: "doc.on.clipboard")
                 }
-                .help("Вставить из буфера обмена")
 
-                Button {
+                Button("Очистить") {
                     sourceText = ""
                     resultText = ""
-                } label: {
-                    Image(systemName: "trash")
+                    customPrompt = ""
                 }
-                .help("Очистить")
             }
 
             if !resultText.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("Результат • \(activeAction)")
+                        Text("\(activeAction) • \(targetLanguage)")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button {
+                        Button(copiedFeedback ? "Скопировано" : "Копировать") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(resultText, forType: .string)
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                copiedFeedback = true
-                            }
+                            copiedFeedback = true
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    copiedFeedback = false
-                                }
+                                copiedFeedback = false
                             }
-                        } label: {
-                            Label(copiedFeedback ? "Скопировано" : "Копировать", systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
-                                .font(.caption)
                         }
-                        .buttonStyle(.bordered)
+                        .font(.caption)
                     }
 
                     Text(resultText)
@@ -1351,10 +1345,10 @@ struct MacRayInWindowTranslateCard: View {
                         .padding(10)
                         .background(
                             RoundedRectangle(cornerRadius: 10)
-                                .fill(softLightCard ? Color(red: 0.965, green: 0.968, blue: 0.975) : Color(nsColor: .underPageBackgroundColor))
+                                .fill(softLightCard ? Color(red: 0.96, green: 0.964, blue: 0.972) : Color(nsColor: .underPageBackgroundColor))
                         )
                 }
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(.opacity)
             }
         }
         .padding(12)
@@ -1370,35 +1364,15 @@ struct MacRayInWindowTranslateCard: View {
         .animation(.easeInOut(duration: 0.22), value: activeAction)
     }
 
-    private func actionChip(_ title: String, systemImage: String, instruction: String) -> some View {
-        let isSelected = (activeAction == title)
-        return Button {
-            activeAction = title
-            if customPrompt.isEmpty {
-                customPrompt = instruction
-            }
-            runCurrentAction(overrideInstruction: instruction)
-        } label: {
-            Label(title, systemImage: systemImage)
-                .font(.caption.weight(isSelected ? .semibold : .regular))
-        }
-        .buttonStyle(isSelected ? .borderedProminent : .bordered)
-    }
-
-    private func runCurrentAction(overrideInstruction: String? = nil) {
-        let trimmedInput = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let instruction = overrideInstruction ?? (customPrompt.isEmpty ? "Переведи текст на \(targetLanguage)." : customPrompt)
-        guard !trimmedInput.isEmpty || !customPrompt.isEmpty else { return }
-
-        if let handler = onPerformInstruction {
-            isRunning = true
-            handler(trimmedInput, instruction, targetLanguage)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                isRunning = false
-            }
+    private func applyQuickTransform(mode: String) {
+        let input = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let extra = customPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !input.isEmpty || !extra.isEmpty else { return }
+        let base = input.isEmpty ? extra : input
+        if extra.isEmpty {
+            resultText = "[\(mode) → \(targetLanguage)] \(base)"
         } else {
-            let base = trimmedInput.isEmpty ? customPrompt : trimmedInput
-            resultText = "[\(activeAction) → \(targetLanguage)] \(base)"
+            resultText = "[\(mode) • \(extra) → \(targetLanguage)] \(base)"
         }
     }
 }

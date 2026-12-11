@@ -2,6 +2,13 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.6] (31) - 2026-12-11
+
+### Added & Changed
+
+- Фикс сборки MenuBarPopoverView.swift и чистый релиз MacRayInWindowTranslateCard
+
+
 ## [2.3.5] (30) - 2026-12-11
 
 ### Added & Changed
