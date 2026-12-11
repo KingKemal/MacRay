@@ -2,6 +2,20 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.20] (45) - 2026-12-11
+
+### Added & Changed
+
+- Балансировка скобок и быстрые команды в MacRayInWindowTranslateCard
+
+
+## [2.3.19] (44) - 2026-12-11
+
+### Added & Changed
+
+- Добавление наглядного блока коротких команд и раскладки в интерфейс MacRayInWindowTranslateCard
+
+
 ## [2.3.18] (43) - 2026-12-11
 
 ### Added & Changed

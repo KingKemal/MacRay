@@ -1247,9 +1247,57 @@ struct MacRayInWindowTranslateCard: View {
     @State private var isFullScreenText: Bool = false
     @State private var isTranslating: Bool = false
     @State private var copiedFeedback: Bool = false
+    @State private var showShortcutsGuide: Bool = true
     @AppStorage("macraySoftLightCard") private var softLightCard: Bool = true
 
     private let languages = ["Русский", "English", "Türkçe", "Қазақша", "Deutsch", "Français"]
+
+    private struct QuickCommandItem: Identifiable {
+        let id = UUID()
+        let title: String
+        let shortcutHint: String
+        let description: String
+        let modeName: String
+        let presetPrompt: String
+    }
+
+    private let quickCommands: [QuickCommandItem] = [
+        QuickCommandItem(
+            title: "Перевод",
+            shortcutHint: "⌘↩",
+            description: "Перевести текст на выбранный язык",
+            modeName: "Перевод",
+            presetPrompt: ""
+        ),
+        QuickCommandItem(
+            title: "Раскладка",
+            shortcutHint: "⌥⇧T",
+            description: "Исправить раскладку, пробелы и пунктуацию",
+            modeName: "Грамматика",
+            presetPrompt: "Исправь раскладку клавиатуры, лишние пробелы и пунктуацию"
+        ),
+        QuickCommandItem(
+            title: "Грамматика",
+            shortcutHint: "Правка",
+            description: "Вычистить опечатки, знаки препинания и отступы",
+            modeName: "Грамматика",
+            presetPrompt: ""
+        ),
+        QuickCommandItem(
+            title: "Короче",
+            shortcutHint: "Кратко",
+            description: "Сжать текст до сути без потери смысла",
+            modeName: "Короче",
+            presetPrompt: ""
+        ),
+        QuickCommandItem(
+            title: "Деловой",
+            shortcutHint: "Тон",
+            description: "Переписать в вежливом деловом стиле",
+            modeName: "Деловой",
+            presetPrompt: ""
+        )
+    ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1265,12 +1313,78 @@ struct MacRayInWindowTranslateCard: View {
                 .labelsHidden()
                 .frame(width: 120)
 
+                Button(showShortcutsGuide ? "Скрыть команды" : "Команды") {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        showShortcutsGuide.toggle()
+                    }
+                }
+                .font(.caption)
+
                 Button(isFullScreenText ? "Свернуть" : "На весь экран") {
                     withAnimation(.easeInOut(duration: 0.22)) {
                         isFullScreenText.toggle()
                     }
                 }
                 .font(.caption)
+            }
+
+            if showShortcutsGuide {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Быстрые команды и раскладка")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("Нажмите команду для запуска")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(quickCommands) { cmd in
+                                Button {
+                                    activeAction = cmd.modeName
+                                    customPrompt = cmd.presetPrompt
+                                    triggerTransform(mode: cmd.modeName)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 4) {
+                                            Text(cmd.title)
+                                                .font(.caption.weight(.semibold))
+                                            Text(cmd.shortcutHint)
+                                                .font(.caption2.monospaced())
+                                                .padding(.horizontal, 4)
+                                                .padding(.vertical, 1)
+                                                .background(Capsule().fill(Color.primary.opacity(0.08)))
+                                        }
+                                        Text(cmd.description)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .fill(activeAction == cmd.modeName ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.04))
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .stroke(activeAction == cmd.modeName ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.08), lineWidth: 1)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                .padding(8)
+                .background(
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(softLightCard ? Color(red: 0.955, green: 0.96, blue: 0.97) : Color(nsColor: .controlBackgroundColor).opacity(0.75))
+                )
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             HStack(spacing: 6) {
@@ -1294,7 +1408,7 @@ struct MacRayInWindowTranslateCard: View {
                 )
 
             HStack(spacing: 8) {
-                TextField("Своя инструкция...", text: $customPrompt)
+                TextField("Своя инструкция или команда...", text: $customPrompt)
                     .textFieldStyle(.roundedBorder)
 
                 Button(isTranslating ? "Думаю..." : "Запуск") {
@@ -1395,6 +1509,7 @@ struct MacRayInWindowTranslateCard: View {
         .animation(.easeInOut(duration: 0.22), value: activeAction)
         .animation(.easeInOut(duration: 0.22), value: isExpanded)
         .animation(.easeInOut(duration: 0.22), value: isTranslating)
+        .animation(.easeInOut(duration: 0.2), value: showShortcutsGuide)
     }
 
     private func modeButton(_ title: String) -> some View {
