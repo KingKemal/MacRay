@@ -789,6 +789,7 @@ public struct MenuBarPopoverView: View {
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
                                     .allowsTightening(true)
+                                    .appleIntelligenceTextGlow(isLoading)
                             }
                             .frame(maxWidth: .infinity)
                             .frame(height: 26)
@@ -875,7 +876,8 @@ public struct MenuBarPopoverView: View {
     }
 
     private var rightOutputTextArea: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let isAIGenerating = state.isTranslatingInPopover || state.isStreamingAI || state.loadingRefinement != nil
+        return VStack(alignment: .leading, spacing: 8) {
             ScrollView {
                 Text(state.translatorOutputText.isEmpty ? state.t("translator.outputPlaceholder") : state.translatorOutputText)
                     .font(.system(size: state.settings.translationTargetLanguage == "th" ? 18 : 17))
@@ -887,7 +889,8 @@ public struct MenuBarPopoverView: View {
                             ? AppleLiquidGlassTokens.placeholderText(colorScheme: colorScheme)
                             : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
                     )
-                    .opacity(state.isTranslatingInPopover && !state.isStreamingAI && !state.translatorOutputText.isEmpty ? 0.52 : 1.0)
+                    .opacity(state.isTranslatingInPopover && !state.isStreamingAI && !state.translatorOutputText.isEmpty ? 0.68 : 1.0)
+                    .appleIntelligenceTextGlow(isAIGenerating)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .animation(MacRayMotion.textFade, value: state.translatorOutputText)
@@ -1058,6 +1061,7 @@ public struct MenuBarPopoverView: View {
             }
             Text(state.isTranslatingInPopover && state.translatorOutputText.isEmpty ? state.t("translator.translating") : badgeText)
                 .font(.system(size: 12, weight: .medium))
+                .appleIntelligenceTextGlow(state.isTranslatingInPopover || state.isStreamingAI || state.loadingRefinement != nil)
                 .foregroundStyle(textColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
