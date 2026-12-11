@@ -15,6 +15,7 @@
 		720F5E08BDE7A9805859E6E5 /* ErrorLogService.swift */ = {isa = PBXBuildFile; fileRef = 2A187CC629F9D7A751138CF6 /* Sources/MacRayCore/Services/ErrorLogService.swift */; };
 		05D2E01A4F7D999B06B06E9C /* EventTapService.swift */ = {isa = PBXBuildFile; fileRef = F406B0CE9C0985C9CDDE05AE /* Sources/MacRayCore/Services/EventTapService.swift */; };
 		82201AF36F9D049B61A53D20 /* GeminiTranslationService.swift */ = {isa = PBXBuildFile; fileRef = 10A49BCDDA0CBAB5DE7F6B12 /* Sources/MacRayCore/Services/GeminiTranslationService.swift */; };
+		711AB38E267956C8B4239103 /* InlineSelectionReplacer.swift */ = {isa = PBXBuildFile; fileRef = 0B1E35D4832B8652794D8629 /* Sources/MacRayCore/Services/InlineSelectionReplacer.swift */; };
 		177F0AE774F30FD48EEAC72F /* KeyboardLayoutMapper.swift */ = {isa = PBXBuildFile; fileRef = F4F2E881115532F7C9F07FEC /* Sources/MacRayCore/Services/KeyboardLayoutMapper.swift */; };
 		5E6EFAAB9D4DF36A480E10F2 /* KeychainStore.swift */ = {isa = PBXBuildFile; fileRef = 6F0A45BA98B1B8F2ABD6D00D /* Sources/MacRayCore/Services/KeychainStore.swift */; };
 		2B06FEC4081F3A88A83A61DC /* OpenAICompatibleTranslationService.swift */ = {isa = PBXBuildFile; fileRef = D4B03EBA9E75E98B3F833243 /* Sources/MacRayCore/Services/OpenAICompatibleTranslationService.swift */; };
@@ -81,6 +82,7 @@
 		2A187CC629F9D7A751138CF6 /* ErrorLogService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ErrorLogService.swift"; path = "Sources/MacRayCore/Services/ErrorLogService.swift"; sourceTree = "<group>"; };
 		F406B0CE9C0985C9CDDE05AE /* EventTapService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EventTapService.swift"; path = "Sources/MacRayCore/Services/EventTapService.swift"; sourceTree = "<group>"; };
 		10A49BCDDA0CBAB5DE7F6B12 /* GeminiTranslationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GeminiTranslationService.swift"; path = "Sources/MacRayCore/Services/GeminiTranslationService.swift"; sourceTree = "<group>"; };
+		0B1E35D4832B8652794D8629 /* InlineSelectionReplacer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "InlineSelectionReplacer.swift"; path = "Sources/MacRayCore/Services/InlineSelectionReplacer.swift"; sourceTree = "<group>"; };
 		F4F2E881115532F7C9F07FEC /* KeyboardLayoutMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "KeyboardLayoutMapper.swift"; path = "Sources/MacRayCore/Services/KeyboardLayoutMapper.swift"; sourceTree = "<group>"; };
 		6F0A45BA98B1B8F2ABD6D00D /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "KeychainStore.swift"; path = "Sources/MacRayCore/Services/KeychainStore.swift"; sourceTree = "<group>"; };
 		D4B03EBA9E75E98B3F833243 /* OpenAICompatibleTranslationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OpenAICompatibleTranslationService.swift"; path = "Sources/MacRayCore/Services/OpenAICompatibleTranslationService.swift"; sourceTree = "<group>"; };
@@ -159,6 +161,7 @@
 				2A187CC629F9D7A751138CF6 /* ErrorLogService.swift */,
 				F406B0CE9C0985C9CDDE05AE /* EventTapService.swift */,
 				10A49BCDDA0CBAB5DE7F6B12 /* GeminiTranslationService.swift */,
+				0B1E35D4832B8652794D8629 /* InlineSelectionReplacer.swift */,
 				F4F2E881115532F7C9F07FEC /* KeyboardLayoutMapper.swift */,
 				6F0A45BA98B1B8F2ABD6D00D /* KeychainStore.swift */,
 				D4B03EBA9E75E98B3F833243 /* OpenAICompatibleTranslationService.swift */,
@@ -342,6 +345,7 @@
 				720F5E08BDE7A9805859E6E5 /* ErrorLogService.swift */,
 				05D2E01A4F7D999B06B06E9C /* EventTapService.swift */,
 				82201AF36F9D049B61A53D20 /* GeminiTranslationService.swift */,
+				711AB38E267956C8B4239103 /* InlineSelectionReplacer.swift */,
 				177F0AE774F30FD48EEAC72F /* KeyboardLayoutMapper.swift */,
 				5E6EFAAB9D4DF36A480E10F2 /* KeychainStore.swift */,
 				2B06FEC4081F3A88A83A61DC /* OpenAICompatibleTranslationService.swift */,

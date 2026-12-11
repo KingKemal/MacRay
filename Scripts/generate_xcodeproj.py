@@ -31,6 +31,7 @@ CORE_SOURCES = sorted([
     "Sources/MacRayCore/Services/ErrorLogService.swift",
     "Sources/MacRayCore/Services/EventTapService.swift",
     "Sources/MacRayCore/Services/GeminiTranslationService.swift",
+    "Sources/MacRayCore/Services/InlineSelectionReplacer.swift",
     "Sources/MacRayCore/Services/KeyboardLayoutMapper.swift",
     "Sources/MacRayCore/Services/KeychainStore.swift",
     "Sources/MacRayCore/Services/OpenAICompatibleTranslationService.swift",

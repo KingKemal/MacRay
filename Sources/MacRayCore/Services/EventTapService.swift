@@ -896,7 +896,14 @@ public actor EventTapService {
     }
 
     public func captureSelectedTextIfAny() async -> String? {
-        await clipboardService.withPreservedClipboard(restoreDelayNanoseconds: 80_000_000) { backend in
+        guard !secureInputGuard.currentSnapshot().isProtectedPasswordContext else { return nil }
+        // Fast, zero-clipboard Accessibility capture (supports WebKit / Safari / Apple Mail text markers)
+        if let axText = await MainActor.run(body: { InlineSelectionReplacer.shared.captureSelection()?.text }),
+           !axText.isEmpty {
+            return axText
+        }
+        // Fallback for custom canvas / non-AX apps via preserved-clipboard Cmd+C
+        return await clipboardService.withPreservedClipboard(restoreDelayNanoseconds: 80_000_000) { backend in
             let sentinel = "__MACRAY_EMPTY_\(UUID().uuidString)__"
             let sentinelChangeCount = await backend.writePlainText(sentinel)
             Self.postTaggedKeyCombo(virtualKey: 8, flags: .maskCommand) // Cmd+C

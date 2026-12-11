@@ -233,7 +233,76 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
 
     @objc private func handleStatusItemClick(_ sender: AnyObject?) {
         guard let state = appState else { return }
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            presentStatusItemContextMenu(state: state)
+            return
+        }
         togglePopover(state: state)
+    }
+
+    private func presentStatusItemContextMenu(state: MacRayAppState) {
+        let isRU = state.localizer.languageCode == "ru"
+        let menu = NSMenu()
+
+        let openItem = NSMenuItem(
+            title: isRU ? "Открыть переводчик (⌥T)" : "Open Translator (⌥T)",
+            action: #selector(handleMenuOpenTranslator),
+            keyEquivalent: ""
+        )
+        openItem.target = self
+        menu.addItem(openItem)
+
+        let inlineItem = NSMenuItem(
+            title: isRU ? "Перевести и заменить выделение" : "Translate & Replace Selection",
+            action: #selector(handleMenuInlineReplace),
+            keyEquivalent: ""
+        )
+        inlineItem.target = self
+        menu.addItem(inlineItem)
+
+        menu.addItem(.separator())
+
+        let settingsItem = NSMenuItem(
+            title: isRU ? "Настройки…" : "Settings…",
+            action: #selector(handleMenuOpenSettings),
+            keyEquivalent: ""
+        )
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+
+        menu.addItem(.separator())
+
+        let quitItem = NSMenuItem(
+            title: isRU ? "Выйти из MacRay" : "Quit MacRay",
+            action: #selector(handleMenuQuitApp),
+            keyEquivalent: "q"
+        )
+        quitItem.target = self
+        menu.addItem(quitItem)
+
+        if let button = statusItem?.button {
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+        }
+    }
+
+    @objc private func handleMenuOpenTranslator() {
+        guard let state = appState else { return }
+        state.openQuickTranslator()
+    }
+
+    @objc private func handleMenuInlineReplace() {
+        guard let state = appState else { return }
+        state.translateAndReplaceSelectionInline()
+    }
+
+    @objc private func handleMenuOpenSettings() {
+        guard let state = appState else { return }
+        state.isShowingSettingsInWindow = true
+        showPopover(state: state)
+    }
+
+    @objc private func handleMenuQuitApp() {
+        NSApp.terminate(nil)
     }
 
     public func togglePopover(state: MacRayAppState) {

@@ -998,10 +998,24 @@ public struct MenuBarPopoverView: View {
             Button {
                 state.pasteTranslationIntoActiveApp()
             } label: {
+                let isRU = state.localizer.languageCode == "ru"
+                let target = state.activeSelectionTarget
+                let iconName: String = {
+                    guard let target else { return "arrow.up.forward.app" }
+                    return target.isEditable ? "text.insert" : "doc.on.doc"
+                }()
+                let actionLabel: String = {
+                    guard let target else { return "\(state.t("translator.pasteIntoApp")) ⌘↩" }
+                    if target.isEditable {
+                        return isRU ? "Заменить ⌘↩" : "Replace ⌘↩"
+                    } else {
+                        return isRU ? "Копировать ⌘↩" : "Copy ⌘↩"
+                    }
+                }()
                 HStack(spacing: 5) {
-                    Image(systemName: "arrow.up.forward.app")
+                    Image(systemName: iconName)
                         .font(.system(size: 12.5, weight: .semibold))
-                    Text("\(state.t("translator.pasteIntoApp")) ⌘↩")
+                    Text(actionLabel)
                         .lineLimit(1)
                         .minimumScaleFactor(0.84)
                         .allowsTightening(true)
@@ -1009,6 +1023,14 @@ public struct MenuBarPopoverView: View {
             }
             .buttonStyle(PrimaryPillButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.buttonHeight))
             .keyboardShortcut(.return, modifiers: .command)
+            .help(
+                state.activeSelectionTarget.map { target in
+                    let isRU = state.localizer.languageCode == "ru"
+                    return target.isEditable
+                        ? (isRU ? "Заменить выделение в \(target.appName) (⌘↩)" : "Replace selection in \(target.appName) (⌘↩)")
+                        : (isRU ? "Поле в \(target.appName) только для чтения — скопировать в буфер (⌘↩)" : "Field in \(target.appName) is read-only — copy to clipboard (⌘↩)")
+                } ?? "\(state.t("translator.pasteIntoApp")) (⌘↩)"
+            )
             .disabled(state.translatorOutputText.isEmpty)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

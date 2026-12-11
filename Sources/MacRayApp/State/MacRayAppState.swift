@@ -129,6 +129,8 @@ public final class MacRayAppState {
     public var translationGeneration: UInt64 = 0
     public var appleIntelligenceStatus: AppleIntelligenceStatus = .unsupportedOS
     public var isAppleIntelligenceAvailable: Bool { appleIntelligenceStatus.isAvailable }
+    public var activeSelectionTarget: InlineSelectionReplacer.SelectionTarget?
+    public var isReplacingSelectionInline: Bool = false
 
     // Services (Actor-isolated)
     public let settingsStore: SettingsStore
@@ -1105,8 +1107,18 @@ public final class MacRayAppState {
     // MARK: - Two-Column Hola-Style Translator (Multi-Provider Routing)
 
     public func openQuickTranslator(initialText: String? = nil) {
-        if let initialText {
-            let trimmed = initialText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let capturedTarget = InlineSelectionReplacer.shared.captureSelection(ignoreOwnProcess: true)
+        activeSelectionTarget = capturedTarget
+
+        let candidateText: String? = {
+            if let captured = capturedTarget, settings.translatorAutoGrabSelection {
+                return captured.text
+            }
+            return initialText
+        }()
+
+        if let candidateText {
+            let trimmed = candidateText.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 translatorSourceText = trimmed
             }
@@ -1507,6 +1519,7 @@ public final class MacRayAppState {
         finalizedHistoryGeneration = nil
         lastCompletedSnapshot = nil
         lastTranslatedSignature = nil
+        activeSelectionTarget = nil
         selectedRefinement = nil
         loadingRefinement = nil
         completedRefinement = nil
@@ -2271,16 +2284,227 @@ public final class MacRayAppState {
         HapticFeedback.medium()
         commitCurrentTranslationToHistory()
 
+        let isRU = localizer.languageCode == "ru"
+        let capturedTarget = activeSelectionTarget
+        let targetApp = lastExternalApplication
+
+        if let target = capturedTarget {
+            if let preflight = InlineSelectionReplacer.shared.preflightOutcome(for: target) {
+                switch preflight {
+                case .blockedPasswordField:
+                    showToast(isRU ? "Вставка заблокирована в поле пароля" : "Replacement blocked in password field")
+                    Task {
+                        await errorLogService.log(
+                            .info,
+                            category: "InlineReplace",
+                            message: "app=\(target.appName) editable=\(target.isEditable) chars=\(value.count) result=blockedPasswordField"
+                        )
+                    }
+                    return
+                case .readOnlyField:
+                    Task {
+                        await clipboardService.copyPlainText(value)
+                        await errorLogService.log(
+                            .info,
+                            category: "InlineReplace",
+                            message: "app=\(target.appName) editable=false chars=\(value.count) result=readOnlyField fallback=clipboard"
+                        )
+                        showToast(isRU ? "Поле только для чтения — перевод скопирован в буфер ✓" : "Read-only field — translation copied to clipboard ✓")
+                    }
+                    return
+                case .accessibilityDenied:
+                    Task {
+                        await clipboardService.copyPlainText(value)
+                        showToast(isRU ? "Скопировано в буфер (выдайте Универсальный доступ для автовставки)" : "Copied to clipboard (grant Accessibility for auto-paste)")
+                    }
+                    return
+                case .replaced, .selectionChanged, .clipboardBusy:
+                    break
+                }
+            }
+        }
+
         if !isTranslatorPinned {
             StatusBarPopoverController.shared.closePopover()
         }
 
-        let targetApp = lastExternalApplication
         Task {
+            let start = Date()
+            if let target = capturedTarget {
+                let outcome = await InlineSelectionReplacer.shared.replaceSelectionAsync(
+                    with: value,
+                    target: target,
+                    activateTargetApp: true
+                )
+                let durationMs = max(0, Int(round(Date().timeIntervalSince(start) * 1000)))
+                switch outcome {
+                case .replaced:
+                    activeSelectionTarget = nil
+                    await errorLogService.log(
+                        .info,
+                        category: "InlineReplace",
+                        message: "app=\(target.appName) editable=true chars=\(value.count) result=replaced durationMs=\(durationMs)"
+                    )
+                    return
+                case .blockedPasswordField:
+                    await errorLogService.log(
+                        .info,
+                        category: "InlineReplace",
+                        message: "app=\(target.appName) editable=true chars=\(value.count) result=blockedPasswordField durationMs=\(durationMs)"
+                    )
+                    showToast(isRU ? "Вставка заблокирована в поле пароля" : "Replacement blocked in password field")
+                    return
+                case .readOnlyField:
+                    await clipboardService.copyPlainText(value)
+                    await errorLogService.log(
+                        .info,
+                        category: "InlineReplace",
+                        message: "app=\(target.appName) editable=false chars=\(value.count) result=readOnlyField fallback=clipboard durationMs=\(durationMs)"
+                    )
+                    showToast(isRU ? "Поле только для чтения — перевод скопирован в буфер ✓" : "Read-only field — translation copied to clipboard ✓")
+                    return
+                case .selectionChanged, .clipboardBusy, .accessibilityDenied:
+                    await errorLogService.log(
+                        .info,
+                        category: "InlineReplace",
+                        message: "app=\(target.appName) editable=true chars=\(value.count) result=\(outcome.rawValue) fallback=activateAppAndPaste durationMs=\(durationMs)"
+                    )
+                }
+            }
+
             let pasted = await eventTapService.activateAppAndPaste(value, targetApp: targetApp)
             if !pasted {
                 await clipboardService.copyPlainText(value)
-                showToast(localizer.languageCode == "ru" ? "Скопировано в буфер (выдайте Универсальный доступ для автовставки)" : "Copied to clipboard (grant Accessibility for auto-paste)")
+                showToast(isRU ? "Скопировано в буфер (выдайте Универсальный доступ для автовставки)" : "Copied to clipboard (grant Accessibility for auto-paste)")
+            }
+        }
+    }
+
+    /// Captures the active selection in the focused external app, translates it via the configured
+    /// AI cascade (or on-device Apple Intelligence), and replaces it cleanly in-place without
+    /// opening the popover. Read-only fields copy to clipboard with a toast; password fields are blocked.
+    public func translateAndReplaceSelectionInline() {
+        guard !isReplacingSelectionInline else { return }
+        let isRU = localizer.languageCode == "ru"
+
+        if SystemSecureInputGuard().currentSnapshot().isProtectedPasswordContext {
+            showToast(isRU ? "Заблокировано в поле пароля" : "Blocked inside password field")
+            Task {
+                await errorLogService.log(.info, category: "InlineReplace", message: "inlineTranslate result=blockedPasswordField")
+            }
+            return
+        }
+
+        guard let target = InlineSelectionReplacer.shared.captureSelection(ignoreOwnProcess: true) else {
+            showToast(isRU ? "Выделите текст в приложении для замены" : "Select text in an app to replace inline")
+            return
+        }
+
+        let trimmed = target.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        isReplacingSelectionInline = true
+        HapticFeedback.light()
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.isReplacingSelectionInline = false }
+            let start = Date()
+
+            let resolvedSource = self.settings.translationSourceLanguage == "auto"
+                ? TranslationRouterService.detectEffectiveSourceLanguage(
+                    for: trimmed,
+                    targetCode: self.settings.translationTargetLanguage
+                )
+                : self.settings.translationSourceLanguage
+            let targetCode = self.settings.translationTargetLanguage
+            let style = self.settings.selectedTranslationStyle
+            let srcName = TranslatorLanguageOption.label(for: resolvedSource)
+            let dstName = TranslatorLanguageOption.label(for: targetCode)
+            let systemPrompt = """
+            You are MacRay, a precision translator. Translate the user text from \(srcName) (\(resolvedSource)) into \(dstName) (\(targetCode)).
+            Style / tone (\(style.rawValue)): \(style.promptInstruction)
+            Preserve line breaks, formatting, code identifiers, and URLs cleanly. Output ONLY the translated text.
+            """
+
+            var translated: String?
+            var usedLabel = "Apple Offline"
+            let cascadeConfig = self.buildCurrentCascadeConfig()
+            if self.settings.translationRoutingMode != .appleOfflineOnly && !cascadeConfig.cascadeEnabledProviders.isEmpty {
+                let outcome = await self.translationRouter.executeCascade(
+                    systemPrompt: systemPrompt,
+                    userText: trimmed,
+                    config: cascadeConfig,
+                    languageCode: self.localizer.languageCode
+                )
+                self.applyVerificationUpdates(outcome.updatedVerificationStates)
+                if let text = outcome.translatedText, !text.isEmpty {
+                    translated = text
+                    usedLabel = outcome.engineSource.badgeTitle
+                }
+            }
+
+            if translated == nil, self.settings.translationRoutingMode != .appleOfflineOnly {
+                let liveStatus = await AppleIntelligenceService.shared.status()
+                self.appleIntelligenceStatus = liveStatus
+                if liveStatus == .available {
+                    if let aiOut = try? await AppleIntelligenceService.shared.transform(
+                        text: trimmed,
+                        systemInstruction: systemPrompt,
+                        temperature: 0.2
+                    ) {
+                        let clean = aiOut.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !clean.isEmpty {
+                            translated = clean
+                            usedLabel = TranslationEngineSource.appleIntelligence.badgeTitle
+                        }
+                    }
+                }
+            }
+
+            guard let finalText = translated, !finalText.isEmpty else {
+                // Fall back to opening the popover so native Apple Offline Translation can run interactively
+                self.activeSelectionTarget = target
+                self.translatorSourceText = trimmed
+                self.isShowingSettingsInWindow = false
+                StatusBarPopoverController.shared.showPopover(state: self)
+                self.triggerPopoverTranslation(finalizeHistory: true, force: true)
+                return
+            }
+
+            let durationMs = max(0, Int(round(Date().timeIntervalSince(start) * 1000)))
+            if !target.isEditable {
+                await self.clipboardService.copyPlainText(finalText)
+                await self.errorLogService.log(
+                    .info,
+                    category: "InlineReplace",
+                    message: "inlineTranslate app=\(target.appName) editable=false chars=\(trimmed.count) outChars=\(finalText.count) provider=\(usedLabel) result=readOnlyField fallback=clipboard durationMs=\(durationMs)"
+                )
+                self.showToast(isRU ? "Поле только для чтения — перевод скопирован в буфер ✓" : "Read-only field — translation copied to clipboard ✓")
+                return
+            }
+
+            let outcome = await InlineSelectionReplacer.shared.replaceSelectionAsync(
+                with: finalText,
+                target: target,
+                activateTargetApp: true
+            )
+            await self.errorLogService.log(
+                .info,
+                category: "InlineReplace",
+                message: "inlineTranslate app=\(target.appName) editable=true chars=\(trimmed.count) outChars=\(finalText.count) provider=\(usedLabel) result=\(outcome.rawValue) durationMs=\(durationMs)"
+            )
+            switch outcome {
+            case .replaced:
+                HapticFeedback.medium()
+            case .blockedPasswordField:
+                self.showToast(isRU ? "Вставка заблокирована в поле пароля" : "Replacement blocked in password field")
+            case .readOnlyField:
+                await self.clipboardService.copyPlainText(finalText)
+                self.showToast(isRU ? "Поле только для чтения — перевод скопирован в буфер ✓" : "Read-only field — translation copied to clipboard ✓")
+            case .selectionChanged, .clipboardBusy, .accessibilityDenied:
+                await self.clipboardService.copyPlainText(finalText)
+                self.showToast(isRU ? "Выделение изменилось — перевод скопирован в буфер ✓" : "Selection changed — translation copied to clipboard ✓")
             }
         }
     }
