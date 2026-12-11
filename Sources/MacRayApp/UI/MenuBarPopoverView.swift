@@ -1228,7 +1228,7 @@ struct MacRayQuickModeStrip: View {
             }
             .buttonStyle(.bordered)
         }
-    }
+    MacRayInWindowTranslateCard()
 }
 
 
@@ -1458,4 +1458,5 @@ struct MacRayInWindowTranslateCard: View {
             return "Перевод → \(lang)\(promptSuffix):\n\(text)"
         }
     }
+}
 }

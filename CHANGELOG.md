@@ -2,6 +2,55 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.18] (43) - 2026-12-11
+
+### Added & Changed
+
+- Балансировка скобок в MenuBarPopoverView.swift и релиз MacRay
+
+
+## [2.3.17] (42) - 2026-12-11
+
+### Added & Changed
+
+- Балансировка скобок MacRayInWindowTranslateCard и релиз MacRay
+
+
+## [2.3.16] (41) - 2026-12-11
+
+### Added & Changed
+
+- Закрытие скобки структуры MacRayInWindowTranslateCard и зелёный релиз MacRay
+
+
+## [2.3.15] (40) - 2026-12-11
+
+### Added & Changed
+
+- Исправление скобок на строке 1232 в MenuBarPopoverView.swift и релиз MacRay
+
+
+## [2.3.14] (39) - 2026-12-11
+
+### Added & Changed
+
+- Фикс синтаксиса строки 1232 и встройка MacRayInWindowTranslateCard в MenuBarPopoverView
+
+
+## [2.3.13] (38) - 2026-12-11
+
+### Added & Changed
+
+- Исправление синтаксиса в MenuBarPopoverView.swift и встройка MacRayInWindowTranslateCard
+
+
+## [2.3.12] (37) - 2026-12-11
+
+### Added & Changed
+
+- Встраивание MacRayInWindowTranslateCard в основной поток поповера MacRay
+
+
 ## [2.3.11] (36) - 2026-12-11
 
 ### Added & Changed
