@@ -2,6 +2,13 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.8] (33) - 2026-12-11
+
+### Added & Changed
+
+- Фикс ButtonStyle в MenuBarPopoverView.swift и зелёный релиз v2.3.x
+
+
 ## [2.3.7] (32) - 2026-12-11
 
 ### Added & Changed

@@ -1234,6 +1234,7 @@ struct MacRayQuickModeStrip: View {
 
 
 
+
 struct MacRayInWindowTranslateCard: View {
     @State private var sourceText: String = ""
     @State private var resultText: String = ""
@@ -1270,29 +1271,10 @@ struct MacRayInWindowTranslateCard: View {
             }
 
             HStack(spacing: 6) {
-                Button("Перевод") {
-                    activeAction = "Перевод"
-                    runTransform(mode: "Перевод")
-                }
-                .buttonStyle(activeAction == "Перевод" ? .borderedProminent : .bordered)
-
-                Button("Грамматика") {
-                    activeAction = "Грамматика"
-                    runTransform(mode: "Грамматика")
-                }
-                .buttonStyle(activeAction == "Грамматика" ? .borderedProminent : .bordered)
-
-                Button("Короче") {
-                    activeAction = "Короче"
-                    runTransform(mode: "Короче")
-                }
-                .buttonStyle(activeAction == "Короче" ? .borderedProminent : .bordered)
-
-                Button("Деловой") {
-                    activeAction = "Деловой"
-                    runTransform(mode: "Деловой")
-                }
-                .buttonStyle(activeAction == "Деловой" ? .borderedProminent : .bordered)
+                modeButton("Перевод")
+                modeButton("Грамматика")
+                modeButton("Короче")
+                modeButton("Деловой")
             }
 
             TextEditor(text: $sourceText)
@@ -1315,7 +1297,6 @@ struct MacRayInWindowTranslateCard: View {
                 Button("Запуск") {
                     runTransform(mode: activeAction)
                 }
-                .buttonStyle(.borderedProminent)
 
                 Button("Из буфера") {
                     if let pasted = NSPasteboard.general.string(forType: .string), !pasted.isEmpty {
@@ -1395,6 +1376,24 @@ struct MacRayInWindowTranslateCard: View {
         .animation(.easeInOut(duration: 0.22), value: resultText.isEmpty)
         .animation(.easeInOut(duration: 0.22), value: activeAction)
         .animation(.easeInOut(duration: 0.22), value: isExpanded)
+    }
+
+    private func modeButton(_ title: String) -> some View {
+        let selected = (activeAction == title)
+        return Button(title) {
+            activeAction = title
+            runTransform(mode: title)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(selected ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.05))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(selected ? Color.accentColor : Color.primary.opacity(0.10), lineWidth: 1)
+        )
     }
 
     private func runTransform(mode: String) {
