@@ -60,7 +60,7 @@ public final class InlineSelectionBarController: NSObject, NSWindowDelegate {
     private weak var appState: MacRayAppState?
     private var globalClickMonitor: Any?
     private var localKeyMonitor: Any?
-    private let defaultSize = NSSize(width: 428, height: 268)
+    private let defaultSize = NSSize(width: 428, height: 304)
 
     public var isVisible: Bool {
         panel?.isVisible == true
@@ -222,6 +222,7 @@ struct InlineSelectionBarView: View {
     let onDismiss: () -> Void
 
     @State private var copiedFeedback: Bool = false
+    @State private var customInstructionText: String = ""
 
     private var colorScheme: ColorScheme { state.resolvedSwiftUIColorScheme }
     private var isRU: Bool { state.localizer.languageCode == "ru" }
@@ -233,11 +234,12 @@ struct InlineSelectionBarView: View {
         VStack(alignment: .leading, spacing: 8) {
             headerRow
             quickChipsRow
+            customPromptRow
             outputCard
             footerActionsRow
         }
         .padding(12)
-        .frame(width: 428, height: 268)
+        .frame(width: 428, height: 304)
         .background(LiquidGlassPopoverCanvas())
         .overlay(LiquidGlassPopoverBorderOverlay(cornerRadius: 16))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -320,37 +322,94 @@ struct InlineSelectionBarView: View {
         }
     }
 
+    private var customPromptRow: some View {
+        let trimmed = customInstructionText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isCustomLoading = (state.activeRefinementID == "custom" && isGenerating)
+        return HStack(spacing: 6) {
+            Image(systemName: "wand.and.stars")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+            TextField(
+                isRU ? "Своя инструкция (например: короче, вежливее)…" : "Custom prompt (e.g. shorter, more polite)…",
+                text: $customInstructionText
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: 11.5))
+            .onSubmit {
+                guard !trimmed.isEmpty, !isGenerating else { return }
+                state.triggerCustomInstruction(trimmed)
+            }
+            if !trimmed.isEmpty {
+                Button {
+                    guard !isGenerating else { return }
+                    state.triggerCustomInstruction(trimmed)
+                } label: {
+                    Image(systemName: isCustomLoading ? "hourglass" : "arrow.up.circle.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                }
+                .buttonStyle(.plain)
+                .disabled(isGenerating)
+                .help(isRU ? "Выполнить (Return)" : "Run (Return)")
+            }
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.045))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme), lineWidth: 0.8)
+        )
+    }
+
     private var quickChipsRow: some View {
         let availability = state.aiControlsAvailability()
         let lang = state.localizer.languageCode
+        let styles = Array(MacRayTranslationStyle.allCases.enumerated())
+        let refinements = Array(MacRayTranslationRefinement.allCases.enumerated())
+        let styleCount = styles.count
 
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 5) {
-                ForEach(MacRayTranslationStyle.allCases) { style in
+                ForEach(styles, id: \.element.id) { index, style in
                     let isSelected = (state.settings.selectedTranslationStyle == style)
+                    let digit = index + 1
                     Button {
                         withAnimation(MacRayMotion.selectionSpring) {
                             state.selectTranslationStyle(style)
                         }
                     } label: {
-                        Text(style.localizedTitle(languageCode: lang))
-                            .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
-                            .foregroundStyle(
+                        HStack(spacing: 4) {
+                            Text(style.localizedTitle(languageCode: lang))
+                                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                            if digit <= 9 {
+                                Text("\(digit)")
+                                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .opacity(isSelected ? 0.85 : 0.48)
+                            }
+                        }
+                        .foregroundStyle(
+                            isSelected
+                                ? Color.white
+                                : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme).opacity(availability.canUseStyles ? 0.86 : 0.5)
+                        )
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule().fill(
                                 isSelected
-                                    ? Color.white
-                                    : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme).opacity(availability.canUseStyles ? 0.86 : 0.5)
+                                    ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
+                                    : (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.055))
                             )
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(
-                                Capsule().fill(
-                                    isSelected
-                                        ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
-                                        : (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.055))
-                                )
-                            )
+                        )
                     }
                     .buttonStyle(.plain)
+                    .keyboardShortcut(digit <= 9 ? KeyEquivalent(Character("\(digit)")) : KeyEquivalent("0"), modifiers: digit <= 9 ? .command : [])
+                    .help(digit <= 9 ? "\(style.localizedTitle(languageCode: lang)) (⌘\(digit))" : style.localizedTitle(languageCode: lang))
                     .disabled(!availability.canUseStyles)
                 }
 
@@ -359,21 +418,28 @@ struct InlineSelectionBarView: View {
                     .frame(width: 1, height: 14)
                     .padding(.horizontal, 2)
 
-                ForEach(MacRayTranslationRefinement.allCases) { ref in
+                ForEach(refinements, id: \.element.id) { index, ref in
                     let isSelected = (state.selectedRefinement == ref)
                     let isLoading = (state.loadingRefinement == ref)
+                    let digit = styleCount + index + 1
                     Button {
                         withAnimation(MacRayMotion.selectionSpring) {
                             state.triggerRefinement(ref)
                         }
                     } label: {
-                        HStack(spacing: 3) {
+                        HStack(spacing: 4) {
                             if isLoading {
                                 ProgressView().controlSize(.mini).scaleEffect(0.58)
                             }
                             Text(ref.localizedTitle(languageCode: lang))
                                 .font(.system(size: 11, weight: (isSelected || isLoading) ? .semibold : .medium))
                                 .appleIntelligenceTextGlow(isLoading)
+                            if digit <= 9 {
+                                Text("\(digit)")
+                                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .opacity(isSelected ? 0.85 : 0.48)
+                            }
                         }
                         .foregroundStyle(
                             isSelected
@@ -391,6 +457,8 @@ struct InlineSelectionBarView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .keyboardShortcut(digit <= 9 ? KeyEquivalent(Character("\(digit)")) : KeyEquivalent("0"), modifiers: digit <= 9 ? .command : [])
+                    .help(digit <= 9 ? "\(ref.localizedTitle(languageCode: lang)) (⌘\(digit))" : ref.localizedTitle(languageCode: lang))
                     .disabled(!availability.canUseRefinements && !isSelected)
                 }
             }

@@ -1554,6 +1554,144 @@ public final class MacRayAppState {
         }
     }
 
+    public func triggerCustomInstruction(_ rawInstruction: String) {
+        let instruction = rawInstruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !instruction.isEmpty else { return }
+
+        let cleanSource = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanCurrent = translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseText = cleanCurrent.isEmpty ? cleanSource : cleanCurrent
+        guard !baseText.isEmpty else { return }
+
+        let availability = aiControlsAvailability()
+        guard availability.canUseStyles else {
+            HapticFeedback.light()
+            let msg = availability.hint ?? (localizer.languageCode == "ru" ? "Для ИИ-команд добавьте ключ ИИ в Настройках" : "Add an AI API key in Settings for AI commands")
+            refinementErrorMessage = msg
+            showToast(msg)
+            return
+        }
+
+        HapticFeedback.medium()
+        activeTranslationTask?.cancel()
+        activeTranslationTask = nil
+        completedRefinementClearTask?.cancel()
+        translationGeneration &+= 1
+        let requestGeneration = translationGeneration
+
+        let previousRefinement = selectedRefinement
+        let previousOutput = translatorOutputText
+        let previousSource = translatorEngineSource
+
+        activeTranslationStartTime = Date()
+        activeTranslationModelUsed = nil
+        selectedRefinement = nil
+        loadingRefinement = nil
+        activeRefinementID = "custom"
+        completedRefinement = nil
+        refinementErrorMessage = nil
+        isTranslatingInPopover = true
+
+        let targetCode = settings.translationTargetLanguage
+        let resolvedSource = translatorDetectedSourceCode ?? settings.translationSourceLanguage
+        let sourceLangName = TranslatorLanguageOption.label(for: resolvedSource)
+        let targetLangName = TranslatorLanguageOption.label(for: targetCode)
+        let style = settings.selectedTranslationStyle
+        let cascadeConfig = buildCurrentCascadeConfig()
+        let uiLang = localizer.languageCode
+
+        let systemPrompt = """
+        You are an expert editor and translator.
+        Transform the text into \(targetLangName) (\(targetCode)), keeping tone '\(style.rawValue)' (\(style.promptInstruction)) and strictly following the user's custom instruction: \(instruction)
+        Preserve key facts and line breaks unless instructed otherwise.
+        Output ONLY the final rewritten text in \(targetLangName) with no quotes, markdown fences, or commentary.
+        """
+
+        let userText: String = {
+            if !cleanSource.isEmpty && !cleanCurrent.isEmpty {
+                return "Original (\(resolvedSource)): \(cleanSource)\nCurrent draft (\(targetCode)): \(cleanCurrent)"
+            }
+            return baseText
+        }()
+
+        activeTranslationTask = Task { [weak self] in
+            guard let self else { return }
+            let outcome: CascadeExecutionOutcome
+            if cascadeConfig.cascadeEnabledProviders.isEmpty {
+                outcome = CascadeExecutionOutcome()
+            } else {
+                outcome = await self.translationRouter.executeCascade(
+                    systemPrompt: systemPrompt,
+                    userText: userText,
+                    config: cascadeConfig,
+                    languageCode: uiLang
+                )
+            }
+            guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+
+            self.applyVerificationUpdates(outcome.updatedVerificationStates)
+            await self.refreshProviderRuntimeSnapshot()
+
+            var resolvedText = outcome.translatedText
+            var resolvedEngineSource = outcome.engineSource
+            var resolvedModel = outcome.usedProvider.map { self.settings.modelName(for: $0) }
+            var resolvedFallbackShortHint = outcome.didFallbackBetweenAIProviders ? outcome.fallbackShortHint : nil
+            var resolvedFallbackDetail = outcome.didFallbackBetweenAIProviders ? outcome.fallbackDetail : nil
+
+            if (resolvedText == nil || resolvedText?.isEmpty == true),
+               self.settings.appleIntelligenceCascadePosition != .disabled {
+                let liveAIStatus = await AppleIntelligenceService.shared.status()
+                self.appleIntelligenceStatus = liveAIStatus
+                if liveAIStatus == .available {
+                    do {
+                        let onDeviceText = try await AppleIntelligenceService.shared.transform(
+                            text: userText,
+                            systemInstruction: systemPrompt
+                        )
+                        if !onDeviceText.isEmpty {
+                            resolvedText = onDeviceText
+                            resolvedEngineSource = .appleIntelligence
+                            resolvedModel = "Apple Intelligence"
+                            if !cascadeConfig.cascadeEnabledProviders.isEmpty {
+                                resolvedFallbackShortHint = "Apple Intelligence"
+                                resolvedFallbackDetail = "Used on-device Apple Intelligence after cloud providers were unavailable"
+                            }
+                        }
+                    } catch {
+                        // Ignore and fallback below
+                    }
+                }
+            }
+
+            guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+            self.activeRefinementID = nil
+            self.isTranslatingInPopover = false
+
+            if let finalText = resolvedText, !finalText.isEmpty {
+                self.refinementErrorMessage = nil
+                await self.handlePopoverTranslationSuccess(
+                    sourceText: cleanSource.isEmpty ? baseText : cleanSource,
+                    translatedText: finalText,
+                    resolvedSource: resolvedSource,
+                    source: resolvedEngineSource,
+                    fallbackShortHint: resolvedFallbackShortHint,
+                    fallbackDetail: resolvedFallbackDetail,
+                    modelUsed: resolvedModel,
+                    refinementTag: "custom",
+                    generation: requestGeneration
+                )
+            } else {
+                self.selectedRefinement = previousRefinement
+                self.translatorOutputText = previousOutput
+                self.translatorEngineSource = previousSource
+                let isRU = self.localizer.languageCode == "ru"
+                let notice = isRU ? "ИИ временно недоступен — прежний результат сохранён" : "AI temporarily unavailable — kept existing result"
+                self.refinementErrorMessage = notice
+                self.showToast(notice)
+            }
+        }
+    }
+
     public func applyRefinementPreset(_ preset: TonePreset) {
         if let mapped = MacRayTranslationRefinement(rawValue: preset.id) {
             triggerRefinement(mapped)
