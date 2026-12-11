@@ -4,6 +4,7 @@ import Translation
 
 public enum TranslationEngineSource: Equatable, Sendable {
     case appleOffline
+    case appleIntelligence
     case geminiAI
     case openAICompatible(OpenAICompatiblePreset)
     case aiProvider(MacRayAIProvider)
@@ -29,6 +30,8 @@ public enum TranslationEngineSource: Equatable, Sendable {
         switch self {
         case .appleOffline:
             return "Apple Offline"
+        case .appleIntelligence:
+            return "✦ Apple Intelligence"
         case .geminiAI:
             return "✦ Gemini AI"
         case .openAICompatible(let preset):

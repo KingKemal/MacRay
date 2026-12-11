@@ -1009,6 +1009,7 @@ struct TranslatorAndAISection: View {
         translatorPreferencesCard
             .task {
                 await state.refreshProviderRuntimeSnapshot()
+                await state.refreshAppleIntelligenceStatus()
                 if state.allConfiguredProviders.contains(where: { MacRayAIProvider.backupProviders.contains($0) }) {
                     isBackupProvidersExpanded = true
                 }
@@ -1106,7 +1107,30 @@ struct TranslatorAndAISection: View {
                                 )
                             }
 
-                            if !cascadeItems.isEmpty {
+                            if !cascadeItems.isEmpty && state.isAppleIntelligenceAvailable {
+                                Image(systemName: "arrow.right")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            if state.isAppleIntelligenceAvailable {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "sparkles")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(.purple)
+                                    Text("Apple Intelligence")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Capsule()
+                                        .fill(Color.purple.opacity(colorScheme == .dark ? 0.20 : 0.12))
+                                )
+                            }
+
+                            if !cascadeItems.isEmpty || state.isAppleIntelligenceAvailable {
                                 Image(systemName: "arrow.right")
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(.secondary)
@@ -1128,6 +1152,36 @@ struct TranslatorAndAISection: View {
                             )
                         }
                     }
+
+                    // On-Device Apple Intelligence Status Line
+                    HStack(spacing: 8) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(state.isAppleIntelligenceAvailable ? .purple : .secondary)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(isRU ? "Apple Intelligence (офлайн ИИ-резерв)" : "Apple Intelligence (On-Device AI Fallback)")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                            Text(
+                                state.isAppleIntelligenceAvailable
+                                    ? (isRU ? "Работает локально без ключей для перевода, тонов и доработок перед Apple Offline." : "Runs locally without API keys for translation, tones & refinements before Apple Offline.")
+                                    : state.appleIntelligenceStatus.localizedLabel(languageCode: state.localizer.languageCode)
+                            )
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 4)
+                        Circle()
+                            .fill(state.isAppleIntelligenceAvailable ? Color.green : Color.secondary.opacity(0.5))
+                            .frame(width: 7, height: 7)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
+                    )
                 }
 
                 if state.allConfiguredProviders.count >= 2 {
