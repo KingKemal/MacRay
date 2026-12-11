@@ -2,6 +2,13 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.3] (28) - 2026-12-11
+
+### Added & Changed
+
+- Улучшение UI: доработка тем, оверлеев и поповера MacRay
+
+
 ## [2.3.2] (27) - 2026-12-11
 
 ### Added & Changed
