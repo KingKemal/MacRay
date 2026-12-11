@@ -5,7 +5,7 @@ import Foundation
 public enum AppUpdateConfig {
     public static let githubOwner: String = "KingKemal"
     public static let githubRepo: String = "MacRay"
-    public static let currentVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.3.4"
+    public static let currentVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.3.5"
     public static let currentBuild: String = "26"
 
     public static var latestReleaseAPIURL: URL {

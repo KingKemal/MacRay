@@ -2,6 +2,13 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.5] (30) - 2026-12-11
+
+### Added & Changed
+
+- Встроенное окно перевода и правок (Перевод/Грамматика/Короче/Деловой тон) в поповере MacRay
+
+
 ## [2.3.4] (29) - 2026-12-11
 
 ### Added & Changed
