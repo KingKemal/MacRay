@@ -1087,6 +1087,32 @@ struct TranslatorAndAISection: View {
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
+                            let showAIBefore = state.isAppleIntelligenceEnabledInCascade && state.settings.appleIntelligenceCascadePosition == .beforeCloud
+                            let showAIAfter = state.isAppleIntelligenceEnabledInCascade && state.settings.appleIntelligenceCascadePosition == .afterCloud
+
+                            if showAIBefore {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "sparkles")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(.purple)
+                                    Text("Apple Intelligence")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Capsule()
+                                        .fill(Color.purple.opacity(colorScheme == .dark ? 0.20 : 0.12))
+                                )
+
+                                if !cascadeItems.isEmpty {
+                                    Image(systemName: "arrow.right")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+
                             ForEach(Array(cascadeItems.enumerated()), id: \.element.id) { idx, provider in
                                 if idx > 0 {
                                     Image(systemName: "arrow.right")
@@ -1107,13 +1133,13 @@ struct TranslatorAndAISection: View {
                                 )
                             }
 
-                            if !cascadeItems.isEmpty && state.isAppleIntelligenceAvailable {
+                            if !cascadeItems.isEmpty && showAIAfter {
                                 Image(systemName: "arrow.right")
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(.secondary)
                             }
 
-                            if state.isAppleIntelligenceAvailable {
+                            if showAIAfter {
                                 HStack(spacing: 5) {
                                     Image(systemName: "sparkles")
                                         .font(.system(size: 10, weight: .semibold))
@@ -1130,7 +1156,7 @@ struct TranslatorAndAISection: View {
                                 )
                             }
 
-                            if !cascadeItems.isEmpty || state.isAppleIntelligenceAvailable {
+                            if !cascadeItems.isEmpty || state.isAppleIntelligenceEnabledInCascade {
                                 Image(systemName: "arrow.right")
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(.secondary)
@@ -1153,28 +1179,39 @@ struct TranslatorAndAISection: View {
                         }
                     }
 
-                    // On-Device Apple Intelligence Status Line
+                    // On-Device Apple Intelligence Status & Optional Cascade Placement
                     HStack(spacing: 8) {
                         Image(systemName: "sparkles")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(state.isAppleIntelligenceAvailable ? .purple : .secondary)
+                            .foregroundStyle(state.isAppleIntelligenceEnabledInCascade ? .purple : .secondary)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(isRU ? "Apple Intelligence (офлайн ИИ-резерв)" : "Apple Intelligence (On-Device AI Fallback)")
+                            Text(isRU ? "Apple Intelligence (офлайн ИИ)" : "Apple Intelligence (On-Device AI)")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                             Text(
                                 state.isAppleIntelligenceAvailable
-                                    ? (isRU ? "Работает локально без ключей для перевода, тонов и доработок перед Apple Offline." : "Runs locally without API keys for translation, tones & refinements before Apple Offline.")
+                                    ? (isRU ? "Бесплатный локальный ИИ без ключей перед/после облачных провайдеров." : "Free on-device AI without API keys before or after cloud providers.")
                                     : state.appleIntelligenceStatus.localizedLabel(languageCode: state.localizer.languageCode)
                             )
                             .font(.system(size: 11.5))
                             .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                             .fixedSize(horizontal: false, vertical: true)
                         }
-                        Spacer(minLength: 4)
-                        Circle()
-                            .fill(state.isAppleIntelligenceAvailable ? Color.green : Color.secondary.opacity(0.5))
-                            .frame(width: 7, height: 7)
+                        Spacer(minLength: 6)
+                        if state.isAppleIntelligenceAvailable {
+                            Picker("", selection: $state.settings.appleIntelligenceCascadePosition) {
+                                ForEach(AppleIntelligenceCascadePosition.allCases) { pos in
+                                    Text(pos.localizedTitle(languageCode: state.localizer.languageCode)).tag(pos)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .frame(maxWidth: 162)
+                        } else {
+                            Circle()
+                                .fill(Color.secondary.opacity(0.5))
+                                .frame(width: 7, height: 7)
+                        }
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)

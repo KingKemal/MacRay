@@ -129,6 +129,9 @@ public final class MacRayAppState {
     public var translationGeneration: UInt64 = 0
     public var appleIntelligenceStatus: AppleIntelligenceStatus = .unsupportedOS
     public var isAppleIntelligenceAvailable: Bool { appleIntelligenceStatus.isAvailable }
+    public var isAppleIntelligenceEnabledInCascade: Bool {
+        appleIntelligenceStatus.isAvailable && settings.appleIntelligenceCascadePosition != .disabled
+    }
     public var activeSelectionTarget: InlineSelectionReplacer.SelectionTarget?
     public var activeContextAppBundleID: String?
     public var activeContextAppName: String?
@@ -1292,7 +1295,7 @@ public final class MacRayAppState {
         let cascade = buildCurrentCascadeConfig()
         let configured = cascade.cascadeEnabledProviders
         if configured.isEmpty {
-            if isAppleIntelligenceAvailable {
+            if isAppleIntelligenceEnabledInCascade {
                 return (true, hasRefinableContent, nil)
             }
             return (
@@ -1306,7 +1309,7 @@ public final class MacRayAppState {
             let singleCooling = isProviderOnCooldown(single, now: now)
             let hasBackup = settings.autoFallbackOnLimit && (
                 configured.contains { $0.provider != single && !isProviderOnCooldown($0.provider, now: now) }
-                || isAppleIntelligenceAvailable
+                || isAppleIntelligenceEnabledInCascade
             )
             if singleCooling && !hasBackup {
                 let sec = remainingCooldownSeconds(for: single, now: now)
@@ -1316,7 +1319,7 @@ public final class MacRayAppState {
                     isRU ? "Пауза \(single.shortPillName) (\(sec) с)" : "\(single.shortPillName) cooldown (\(sec)s)"
                 )
             }
-        } else if configured.allSatisfy({ isProviderOnCooldown($0.provider, now: now) }) && !isAppleIntelligenceAvailable {
+        } else if configured.allSatisfy({ isProviderOnCooldown($0.provider, now: now) }) && !isAppleIntelligenceEnabledInCascade {
             let minSec = configured.map { remainingCooldownSeconds(for: $0.provider, now: now) }.filter { $0 > 0 }.min() ?? 1
             return (
                 false,
@@ -1458,7 +1461,8 @@ public final class MacRayAppState {
             var resolvedFallbackDetail = outcome.didFallbackBetweenAIProviders ? outcome.fallbackDetail : nil
             var onDeviceErrorDetail: String?
 
-            if resolvedRefinedText == nil || resolvedRefinedText?.isEmpty == true {
+            if (resolvedRefinedText == nil || resolvedRefinedText?.isEmpty == true),
+               self.settings.appleIntelligenceCascadePosition != .disabled {
                 let liveAIStatus = await AppleIntelligenceService.shared.status()
                 self.appleIntelligenceStatus = liveAIStatus
                 if liveAIStatus == .available {
@@ -1841,9 +1845,10 @@ public final class MacRayAppState {
         translatorFallbackDetail = nil
 
         let cascadeConfig = buildCurrentCascadeConfig()
+        let aiPosition = settings.appleIntelligenceCascadePosition
         let shouldAttemptAI = (
             settings.translationRoutingMode != .appleOfflineOnly
-            && (!cascadeConfig.cascadeEnabledProviders.isEmpty || isAppleIntelligenceAvailable)
+            && (!cascadeConfig.cascadeEnabledProviders.isEmpty || isAppleIntelligenceEnabledInCascade)
         )
 
         if shouldAttemptAI {
@@ -1860,6 +1865,43 @@ public final class MacRayAppState {
 
             activeTranslationTask = Task { [weak self] in
                 guard let self else { return }
+
+                // Optional on-device-first tier: try Apple Intelligence before cloud cascade when configured
+                if aiPosition == .beforeCloud && self.settings.preferredSingleAIProvider == nil {
+                    let liveAIStatus = await AppleIntelligenceService.shared.status()
+                    self.appleIntelligenceStatus = liveAIStatus
+                    if liveAIStatus == .available {
+                        do {
+                            let onDeviceText = try await AppleIntelligenceService.shared.transform(
+                                text: trimmed,
+                                systemInstruction: systemPrompt,
+                                temperature: 0.2
+                            )
+                            guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                            let cleanOnDevice = onDeviceText.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !cleanOnDevice.isEmpty {
+                                await self.handlePopoverTranslationSuccess(
+                                    sourceText: trimmed,
+                                    translatedText: cleanOnDevice,
+                                    resolvedSource: resolvedSource,
+                                    source: .appleIntelligence,
+                                    modelUsed: AppleIntelligenceService.defaultModelName,
+                                    generation: requestGeneration
+                                )
+                                return
+                            }
+                        } catch {
+                            if Task.isCancelled { return }
+                            let durationMs = self.elapsedTranslationMilliseconds()
+                            await self.errorLogService.log(
+                                .warn,
+                                category: "Translator",
+                                message: "provider=AppleIntelligence model=\(AppleIntelligenceService.defaultModelName) pair=\(resolvedSource)->\(target) chars=\(trimmed.count) status=fallback durationMs=\(durationMs) reason=\(error.localizedDescription)"
+                            )
+                        }
+                    }
+                }
+
                 let (orderedCandidates, initialSkipped) = await self.translationRouter.orderedCascadeCandidates(for: cascadeConfig)
                 var attemptedProviders: Set<MacRayAIProvider> = []
                 var primaryFallbackReason: String?
@@ -2023,57 +2065,59 @@ public final class MacRayAppState {
                     )
                 } else {
                     // On-device Apple Intelligence offline AI fallback before Apple Offline Translation
-                    let liveAIStatus = await AppleIntelligenceService.shared.status()
-                    self.appleIntelligenceStatus = liveAIStatus
                     var onDeviceFailureNote: String?
+                    if aiPosition == .afterCloud {
+                        let liveAIStatus = await AppleIntelligenceService.shared.status()
+                        self.appleIntelligenceStatus = liveAIStatus
 
-                    if liveAIStatus == .available {
-                        do {
-                            let onDeviceText = try await AppleIntelligenceService.shared.transform(
-                                text: trimmed,
-                                systemInstruction: systemPrompt,
-                                temperature: 0.2
-                            )
-                            guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
-                            let cleanOnDevice = onDeviceText.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if !cleanOnDevice.isEmpty {
-                                let fallbackShort: String? = {
-                                    if let skipped = firstFailedProvider {
-                                        return "\(skipped.provider.shortPillName) → Apple Intelligence"
-                                    }
-                                    if !cascadeConfig.cascadeEnabledProviders.isEmpty {
-                                        return cascadeOutcome.fallbackShortHint ?? primaryShortHint
-                                    }
-                                    return nil
-                                }()
-                                let fallbackInfo: String? = {
-                                    let combined = [primaryFallbackReason, cascadeOutcome.fallbackDetail]
-                                        .compactMap { $0 }
-                                        .joined(separator: "; ")
-                                    return combined.isEmpty ? fallbackShort : combined
-                                }()
-                                await self.handlePopoverTranslationSuccess(
-                                    sourceText: trimmed,
-                                    translatedText: cleanOnDevice,
-                                    resolvedSource: resolvedSource,
-                                    source: .appleIntelligence,
-                                    fallbackShortHint: fallbackShort,
-                                    fallbackDetail: fallbackInfo,
-                                    modelUsed: AppleIntelligenceService.defaultModelName,
-                                    generation: requestGeneration
+                        if liveAIStatus == .available {
+                            do {
+                                let onDeviceText = try await AppleIntelligenceService.shared.transform(
+                                    text: trimmed,
+                                    systemInstruction: systemPrompt,
+                                    temperature: 0.2
                                 )
-                                return
+                                guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                                let cleanOnDevice = onDeviceText.trimmingCharacters(in: .whitespacesAndNewlines)
+                                if !cleanOnDevice.isEmpty {
+                                    let fallbackShort: String? = {
+                                        if let skipped = firstFailedProvider {
+                                            return "\(skipped.provider.shortPillName) → Apple Intelligence"
+                                        }
+                                        if !cascadeConfig.cascadeEnabledProviders.isEmpty {
+                                            return cascadeOutcome.fallbackShortHint ?? primaryShortHint
+                                        }
+                                        return nil
+                                    }()
+                                    let fallbackInfo: String? = {
+                                        let combined = [primaryFallbackReason, cascadeOutcome.fallbackDetail]
+                                            .compactMap { $0 }
+                                            .joined(separator: "; ")
+                                        return combined.isEmpty ? fallbackShort : combined
+                                    }()
+                                    await self.handlePopoverTranslationSuccess(
+                                        sourceText: trimmed,
+                                        translatedText: cleanOnDevice,
+                                        resolvedSource: resolvedSource,
+                                        source: .appleIntelligence,
+                                        fallbackShortHint: fallbackShort,
+                                        fallbackDetail: fallbackInfo,
+                                        modelUsed: AppleIntelligenceService.defaultModelName,
+                                        generation: requestGeneration
+                                    )
+                                    return
+                                }
+                                onDeviceFailureNote = "Apple Intelligence returned empty response"
+                            } catch {
+                                if Task.isCancelled { return }
+                                onDeviceFailureNote = "Apple Intelligence: \(error.localizedDescription)"
+                                let durationMs = self.elapsedTranslationMilliseconds()
+                                await self.errorLogService.log(
+                                    .warn,
+                                    category: "Translator",
+                                    message: "provider=AppleIntelligence model=\(AppleIntelligenceService.defaultModelName) pair=\(resolvedSource)->\(target) chars=\(trimmed.count) status=error durationMs=\(durationMs) reason=\(error.localizedDescription)"
+                                )
                             }
-                            onDeviceFailureNote = "Apple Intelligence returned empty response"
-                        } catch {
-                            if Task.isCancelled { return }
-                            onDeviceFailureNote = "Apple Intelligence: \(error.localizedDescription)"
-                            let durationMs = self.elapsedTranslationMilliseconds()
-                            await self.errorLogService.log(
-                                .warn,
-                                category: "Translator",
-                                message: "provider=AppleIntelligence model=\(AppleIntelligenceService.defaultModelName) pair=\(resolvedSource)->\(target) chars=\(trimmed.count) status=error durationMs=\(durationMs) reason=\(error.localizedDescription)"
-                            )
                         }
                     }
 
@@ -2308,9 +2352,17 @@ public final class MacRayAppState {
     public func copyErrorReportToClipboard() {
         Task {
             let activeCascade = configuredCascadeProviders.map { "\($0.shortPillName)(\(settings.modelName(for: $0)))" }.joined(separator: " -> ")
-            let aiBackupPart = isAppleIntelligenceAvailable ? "Apple Intelligence -> Apple Offline" : "Apple Offline"
-            let cascadeText = activeCascade.isEmpty ? aiBackupPart : "\(activeCascade) -> \(aiBackupPart)"
-            let providerSummary = "\(settings.translationRoutingMode.rawValue) [cascade: \(cascadeText); autoFallback: \(settings.autoFallbackOnLimit); appleIntelligence: \(appleIntelligenceStatus.rawValue)]"
+            let cascadeText: String = {
+                switch (isAppleIntelligenceEnabledInCascade, settings.appleIntelligenceCascadePosition) {
+                case (true, .beforeCloud):
+                    return activeCascade.isEmpty ? "Apple Intelligence -> Apple Offline" : "Apple Intelligence -> \(activeCascade) -> Apple Offline"
+                case (true, .afterCloud):
+                    return activeCascade.isEmpty ? "Apple Intelligence -> Apple Offline" : "\(activeCascade) -> Apple Intelligence -> Apple Offline"
+                default:
+                    return activeCascade.isEmpty ? "Apple Offline" : "\(activeCascade) -> Apple Offline"
+                }
+            }()
+            let providerSummary = "\(settings.translationRoutingMode.rawValue) [cascade: \(cascadeText); autoFallback: \(settings.autoFallbackOnLimit); appleIntelligence: \(appleIntelligenceStatus.rawValue)/\(settings.appleIntelligenceCascadePosition.rawValue)]"
             let themeSummary = "mode=\(settings.themeMode.rawValue) effective=\(isEffectiveDarkMode ? "dark" : "light") osDark=\(systemIsDarkMode)"
             let currentWinSize = StatusBarPopoverController.shared.currentSize
             let presentation = isFloatingPanelDetached ? "floatingPanel" : "popover"
@@ -2522,7 +2574,9 @@ public final class MacRayAppState {
                 }
             }
 
-            if translated == nil, self.settings.translationRoutingMode != .appleOfflineOnly {
+            if translated == nil,
+               self.settings.translationRoutingMode != .appleOfflineOnly,
+               self.settings.appleIntelligenceCascadePosition != .disabled {
                 let liveStatus = await AppleIntelligenceService.shared.status()
                 self.appleIntelligenceStatus = liveStatus
                 if liveStatus == .available {

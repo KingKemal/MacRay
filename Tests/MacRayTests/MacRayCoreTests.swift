@@ -1513,11 +1513,18 @@ struct UpdateDonationLocalizationTests {
         disabled.rememberTonePerApp = false
         #expect(disabled.preferredTone(for: "net.whatsapp.WhatsApp") == nil)
 
-        // Legacy JSON backward-compatibility defaults rememberTonePerApp to true & inlineBarHotkey to ⌥⇧T
+        // Legacy JSON backward-compatibility defaults rememberTonePerApp to true,
+        // inlineBarHotkey to ⌥⇧T, and appleIntelligenceCascadePosition to .afterCloud
         let legacy = try JSONDecoder().decode(MacRaySettings.self, from: Data("{}".utf8))
         #expect(legacy.rememberTonePerApp == true)
         #expect(legacy.perAppTonePreferences.isEmpty)
         #expect(legacy.inlineBarHotkey == .defaultInlineBar)
+        #expect(legacy.appleIntelligenceCascadePosition == .afterCloud)
+
+        var customAI = legacy
+        customAI.appleIntelligenceCascadePosition = .beforeCloud
+        let aiDecoded = try JSONDecoder().decode(MacRaySettings.self, from: try JSONEncoder().encode(customAI))
+        #expect(aiDecoded.appleIntelligenceCascadePosition == .beforeCloud)
 
         // KeyTapConfigSnapshot carries distinct ⌥⇧T inline bar hotkey vs ⌥T translator hotkey
         let config = KeyTapConfigSnapshot(from: legacy)

@@ -386,6 +386,26 @@ public enum MacRayAIProvider: String, Codable, CaseIterable, Identifiable, Hasha
     }
 }
 
+public enum AppleIntelligenceCascadePosition: String, Codable, CaseIterable, Identifiable, Sendable {
+    case afterCloud = "after_cloud"
+    case beforeCloud = "before_cloud"
+    case disabled = "disabled"
+
+    public var id: String { rawValue }
+
+    public func localizedTitle(languageCode: String) -> String {
+        let isRU = languageCode.lowercased().hasPrefix("ru")
+        switch self {
+        case .afterCloud:
+            return isRU ? "После облачных ИИ" : "After cloud AI"
+        case .beforeCloud:
+            return isRU ? "Сначала локально" : "Before cloud AI"
+        case .disabled:
+            return isRU ? "Выкл." : "Off"
+        }
+    }
+}
+
 public enum MacRayTranslationStyle: String, Codable, CaseIterable, Identifiable, Sendable {
     case casual = "casual"
     case neutral = "neutral"
@@ -576,6 +596,8 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
     public var autoFallbackOnLimit: Bool
     public var preferredSingleAIProvider: MacRayAIProvider?
     public var selectedTranslationStyle: MacRayTranslationStyle
+    /// Optional placement of on-device Apple Intelligence in the AI cascade (`afterCloud` default, `beforeCloud`, or `disabled`).
+    public var appleIntelligenceCascadePosition: AppleIntelligenceCascadePosition
     /// When enabled, remembers the last selected translation tone per external app `bundleIdentifier`
     /// (e.g. casual in WhatsApp / Telegram, polite in Apple Mail).
     public var rememberTonePerApp: Bool
@@ -631,6 +653,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.autoFallbackOnLimit = true
         self.preferredSingleAIProvider = nil
         self.selectedTranslationStyle = .neutral
+        self.appleIntelligenceCascadePosition = .afterCloud
         self.rememberTonePerApp = true
         self.perAppTonePreferences = [:]
     }
@@ -705,6 +728,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.autoFallbackOnLimit = try c.decodeIfPresent(Bool.self, forKey: .autoFallbackOnLimit) ?? true
         self.preferredSingleAIProvider = try c.decodeIfPresent(MacRayAIProvider.self, forKey: .preferredSingleAIProvider)
         self.selectedTranslationStyle = try c.decodeIfPresent(MacRayTranslationStyle.self, forKey: .selectedTranslationStyle) ?? .neutral
+        self.appleIntelligenceCascadePosition = try c.decodeIfPresent(AppleIntelligenceCascadePosition.self, forKey: .appleIntelligenceCascadePosition) ?? .afterCloud
         self.rememberTonePerApp = try c.decodeIfPresent(Bool.self, forKey: .rememberTonePerApp) ?? true
         self.perAppTonePreferences = try c.decodeIfPresent([String: String].self, forKey: .perAppTonePreferences) ?? [:]
     }
