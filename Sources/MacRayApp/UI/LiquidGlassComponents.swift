@@ -1,3 +1,4 @@
+import AppKit
 import MacRayDesktopKit
 import SwiftUI
 
@@ -267,24 +268,37 @@ public struct DescribedPicker<SelectionValue: Hashable, Content: View>: View {
     }
 }
 
-/// Self-documenting shortcut selector with crisp monospaced shortcut badge (`14pt`, `height: 34`) and `13pt` description.
+/// Self-documenting shortcut selector with crisp monospaced shortcut badge (`14pt`, `height: 34`),
+/// custom key-combo recording, and inline duplicate-shortcut warning.
 public struct DescribedShortcutRow: View {
     @Environment(\.colorScheme) private var colorScheme
     let title: String
     let description: String
     @Binding var binding: HotkeyBinding
     let presets: [HotkeyBinding]
+    let recordLabel: String
+    let pressKeysLabel: String
+    let conflictMessage: String?
+
+    @State private var isRecording = false
+    @State private var keyMonitor: Any?
 
     public init(
         title: String,
         description: String,
         binding: Binding<HotkeyBinding>,
-        presets: [HotkeyBinding]
+        presets: [HotkeyBinding],
+        recordLabel: String = "Записать клавиши…",
+        pressKeysLabel: String = "Нажмите клавиши… (Esc)",
+        conflictMessage: String? = nil
     ) {
         self.title = title
         self.description = description
         self._binding = binding
         self.presets = presets
+        self.recordLabel = recordLabel
+        self.pressKeysLabel = pressKeysLabel
+        self.conflictMessage = conflictMessage
     }
 
     public var body: some View {
@@ -294,46 +308,146 @@ public struct DescribedShortcutRow: View {
                     .font(.system(size: 14.5, weight: .medium))
                     .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                 Spacer()
-                Menu {
-                    ForEach(presets, id: \.self) { preset in
-                        Button(preset.displayString) {
-                            binding = preset
+
+                if isRecording {
+                    Button {
+                        stopRecording()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "record.circle.fill")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Color.accentColor)
+                            Text(pressKeysLabel)
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .lineLimit(1)
                         }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "command")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text(binding.displayString)
-                            .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                    .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
-                    .frame(height: MacRayLayoutMetrics.buttonHeight)
-                    .background(
-                        AppleFrostedGlassSurface(
-                            shape: Capsule(),
-                            rimWidth: 0.75
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                        .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
+                        .frame(height: MacRayLayoutMetrics.buttonHeight)
+                        .background(
+                            Capsule()
+                                .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14))
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(Color.accentColor.opacity(0.75), lineWidth: 1.2)
+                                )
                         )
-                    )
-                    .shadow(
-                        color: AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme),
-                        radius: AppleLiquidGlassTokens.featherShadowRadius(colorScheme: colorScheme),
-                        x: 0,
-                        y: AppleLiquidGlassTokens.featherShadowY(colorScheme: colorScheme)
-                    )
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                } else {
+                    Menu {
+                        ForEach(presets, id: \.self) { preset in
+                            Button {
+                                binding = preset
+                            } label: {
+                                if preset == binding {
+                                    Label(preset.displayString, systemImage: "checkmark")
+                                } else {
+                                    Text(preset.displayString)
+                                }
+                            }
+                        }
+                        Divider()
+                        Button {
+                            startRecording()
+                        } label: {
+                            Label(recordLabel, systemImage: "keyboard")
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: conflictMessage != nil ? "exclamationmark.triangle.fill" : "command")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(
+                                    conflictMessage != nil
+                                        ? Color.orange
+                                        : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                                )
+                            Text(binding.displayString)
+                                .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                        .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
+                        .frame(height: MacRayLayoutMetrics.buttonHeight)
+                        .background(
+                            AppleFrostedGlassSurface(
+                                shape: Capsule(),
+                                rimWidth: conflictMessage != nil ? 1.1 : 0.75
+                            )
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.orange.opacity(conflictMessage != nil ? 0.72 : 0), lineWidth: 1.1)
+                        )
+                        .shadow(
+                            color: AppleLiquidGlassTokens.featherShadowColor(colorScheme: colorScheme),
+                            radius: AppleLiquidGlassTokens.featherShadowRadius(colorScheme: colorScheme),
+                            x: 0,
+                            y: AppleLiquidGlassTokens.featherShadowY(colorScheme: colorScheme)
+                        )
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
                 }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
             }
             Text(description)
                 .font(.system(size: 13))
                 .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
+
+            if let conflictMessage, !conflictMessage.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11.5, weight: .semibold))
+                    Text(conflictMessage)
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(Color.orange)
+                .padding(.top, 1)
+            }
         }
         .padding(.vertical, 3)
+        .onDisappear {
+            stopRecording()
+        }
+    }
+
+    private func startRecording() {
+        stopRecording()
+        isRecording = true
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == 53 { // Escape cancels recording
+                stopRecording()
+                return nil
+            }
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            var mods: KeyModifiers = []
+            if flags.contains(.command) { mods.insert(.command) }
+            if flags.contains(.option) { mods.insert(.option) }
+            if flags.contains(.control) { mods.insert(.control) }
+            if flags.contains(.shift) { mods.insert(.shift) }
+
+            // Require at least one primary modifier (⌘, ⌥, or ⌃) so regular typing keys stay safe.
+            let hasPrimaryModifier = mods.contains(.command) || mods.contains(.option) || mods.contains(.control)
+            guard hasPrimaryModifier, let label = HotkeyBinding.keyLabel(for: event.keyCode) else {
+                NSSound.beep()
+                return nil
+            }
+
+            binding = HotkeyBinding(keyCode: event.keyCode, modifiers: mods, keyLabel: label)
+            stopRecording()
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+        if let monitor = keyMonitor {
+            NSEvent.removeMonitor(monitor)
+            keyMonitor = nil
+        }
+        isRecording = false
     }
 }

@@ -88,4 +88,32 @@ public final class SystemSecureInputGuard: SecureInputChecking {
         }
         return stringValue
     }
+
+    /// Returns `true` when the currently focused UI element has an active IME marked-text composition
+    /// (e.g., Japanese, Chinese, Korean, or dead-key accent composition via `AXMarkedTextRange`),
+    /// so layout auto-switching and word hooks never corrupt active IME candidate selection.
+    public static func isIMECompositionActive() -> Bool {
+        guard AXIsProcessTrusted() else { return false }
+        var focusedRef: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(
+            AXUIElementCreateSystemWide(),
+            kAXFocusedUIElementAttribute as CFString,
+            &focusedRef
+        )
+        guard status == .success, let focusedRef, CFGetTypeID(focusedRef) == AXUIElementGetTypeID() else {
+            return false
+        }
+        let element = unsafeDowncast(focusedRef, to: AXUIElement.self)
+        var markedRef: CFTypeRef?
+        let markedStatus = AXUIElementCopyAttributeValue(element, "AXMarkedTextRange" as CFString, &markedRef)
+        guard markedStatus == .success, let markedRef, CFGetTypeID(markedRef) == AXValueGetTypeID() else {
+            return false
+        }
+        let axVal = unsafeDowncast(markedRef, to: AXValue.self)
+        var range = CFRange(location: 0, length: 0)
+        if AXValueGetValue(axVal, .cfRange, &range), range.length > 0 {
+            return true
+        }
+        return false
+    }
 }

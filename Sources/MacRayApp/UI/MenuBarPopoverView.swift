@@ -351,6 +351,30 @@ public struct MenuBarPopoverView: View {
             Spacer(minLength: 8)
 
             HStack(alignment: .center, spacing: MacRayLayoutMetrics.utilityButtonSpacing) {
+                if state.isAnyTranslationRequestActive {
+                    Button {
+                        state.cancelActiveTranslationRequest(reason: "headerCancelButton")
+                    } label: {
+                        Image(systemName: "stop.fill")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(.orange)
+                    }
+                    .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: true))
+                    .help(isRU ? "Остановить активный запрос (Esc или повтор шортката)" : "Stop active request (Esc or repeat shortcut)")
+                }
+
+                Button {
+                    state.showInlineSelectionBar(mode: .reading, autoBackTranslate: true)
+                } label: {
+                    Image(systemName: "book.pages")
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+                .help(
+                    isRU
+                        ? "Карточка чтения / обратного перевода (\(state.settings.inlineReadHotkey.displayString)) · Инлайн-бар (\(state.settings.inlineBarHotkey.displayString))"
+                        : "Reading / back-translation card (\(state.settings.inlineReadHotkey.displayString)) · Inline bar (\(state.settings.inlineBarHotkey.displayString))"
+                )
+
                 if state.settings.translationHistoryEnabled {
                     Button {
                         HapticFeedback.light()
@@ -762,6 +786,13 @@ public struct MenuBarPopoverView: View {
                         let isLoading = (state.loadingRefinement == refinement)
                         let isCompleted = (state.completedRefinement == refinement)
                         let isInteractive = availability.canUseRefinements || isSelected
+                        let assignedShortcut: String? = {
+                            switch refinement {
+                            case .shorter: return state.settings.inlineShorterHotkey.displayString
+                            case .fix: return state.settings.inlineFixHotkey.displayString
+                            case .simpler: return nil
+                            }
+                        }()
 
                         Button {
                             withAnimation(MacRayMotion.selectionSpring) {
@@ -790,6 +821,16 @@ public struct MenuBarPopoverView: View {
                                     .minimumScaleFactor(0.85)
                                     .allowsTightening(true)
                                     .appleIntelligenceTextGlow(isLoading)
+                                if let assignedShortcut {
+                                    Text(assignedShortcut)
+                                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(
+                                            isSelected
+                                                ? Color.white.opacity(0.90)
+                                                : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.78)
+                                        )
+                                        .lineLimit(1)
+                                }
                             }
                             .frame(maxWidth: .infinity)
                             .frame(height: 26)
@@ -803,6 +844,11 @@ public struct MenuBarPopoverView: View {
                             .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
+                        .help(
+                            assignedShortcut != nil
+                                ? "\(refinement.localizedTitle(languageCode: langCode)) — \(assignedShortcut!)"
+                                : refinement.localizedTitle(languageCode: langCode)
+                        )
                         .disabled(!isInteractive)
                     }
                 }

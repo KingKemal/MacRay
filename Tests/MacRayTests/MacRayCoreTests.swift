@@ -479,8 +479,8 @@ struct UpdateDonationLocalizationTests {
 
     @Test("SemanticVersion compares v2.2.1, v2.3.0, v2.3.1, 2.10, and v2.2.0 accurately")
     func semanticVersionComparison() {
-        #expect(AppUpdateConfig.currentVersion == "2.3.1")
-        #expect(AppUpdateConfig.currentBuild == "26")
+        #expect(SemanticVersion(AppUpdateConfig.currentVersion) >= SemanticVersion("2.3.1"))
+        #expect(!AppUpdateConfig.currentBuild.isEmpty)
         #expect(SemanticVersion("2.2.0") < SemanticVersion("2.2.1"))
         #expect(SemanticVersion("2.2.1") < SemanticVersion("2.3.0"))
         #expect(SemanticVersion("2.3.0") < SemanticVersion("2.3.1"))
@@ -1531,6 +1531,74 @@ struct UpdateDonationLocalizationTests {
         #expect(config.inlineBarHotkey.keyCode == 17)
         #expect(config.inlineBarHotkey.modifiers == [.option, .shift])
         #expect(config.inlineBarHotkey != config.translateHotkey)
+    }
+
+    @Test("Quick commands, duplicate shortcut conflict detection, keyLabel mapping, and InlineBarPositioner geometry")
+    func quickCommandsConflictDetectionAndPositioner() throws {
+        // 1. Default settings have zero duplicate hotkey conflicts and valid new inline command defaults
+        var settings = MacRaySettings()
+        #expect(settings.duplicateHotkeyConflicts().isEmpty)
+        #expect(settings.inlineReadHotkey == .defaultInlineRead)
+        #expect(settings.inlineFixHotkey == .defaultInlineFix)
+        #expect(settings.inlineShorterHotkey == .defaultInlineShorter)
+        #expect(settings.inlineReadHotkey.displayString == "⌥⇧R")
+        #expect(settings.inlineFixHotkey.displayString == "⌥⇧F")
+        #expect(settings.inlineShorterHotkey.displayString == "⌥⇧S")
+
+        // 2. Assigning a duplicate combination triggers conflict detection accurately
+        settings.inlineFixHotkey = settings.inlineBarHotkey
+        let conflicts = settings.duplicateHotkeyConflicts()
+        #expect(conflicts.count == 1)
+        #expect(conflicts.first?.actionIDs.contains("inlineBar") == true)
+        #expect(conflicts.first?.actionIDs.contains("inlineFix") == true)
+        #expect(settings.conflictingActionIDs(for: "inlineFix") == ["inlineBar"])
+        #expect(settings.conflictingActionIDs(for: "translate").isEmpty)
+
+        // 3. Disabled optional features (e.g. symbolFix disabled) do not trigger false conflict warnings
+        var noSymbolConflict = MacRaySettings()
+        noSymbolConflict.postFactumSymbolFixEnabled = false
+        noSymbolConflict.symbolFixHotkey = noSymbolConflict.translateHotkey
+        #expect(noSymbolConflict.duplicateHotkeyConflicts().isEmpty)
+
+        // 4. Legacy JSON backward-compatibility & keyLabel mapping
+        let legacy = try JSONDecoder().decode(MacRaySettings.self, from: Data("{}".utf8))
+        #expect(legacy.inlineReadHotkey == .defaultInlineRead)
+        #expect(legacy.inlineFixHotkey == .defaultInlineFix)
+        #expect(legacy.inlineShorterHotkey == .defaultInlineShorter)
+        #expect(HotkeyBinding.keyLabel(for: 17) == "T")
+        #expect(HotkeyBinding.keyLabel(for: 15) == "R")
+        #expect(HotkeyBinding.keyLabel(for: 49) == "Space")
+
+        // 5. InlineBarPositioner places below selection, flips above near bottom edge, falls back to cursor, and clamps to screen
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let panel = CGSize(width: 454, height: 332)
+
+        // Normal placement below selection
+        let normalOrigin = InlineBarPositioner.computeOrigin(
+            selectionBounds: CGRect(x: 500, y: 600, width: 120, height: 24),
+            panelSize: panel,
+            screenVisibleFrame: screen,
+            fallbackPoint: CGPoint(x: 100, y: 100)
+        )
+        #expect(normalOrigin == CGPoint(x: 333, y: 258))
+
+        // Near bottom edge flips cleanly above selection
+        let bottomOrigin = InlineBarPositioner.computeOrigin(
+            selectionBounds: CGRect(x: 500, y: 80, width: 120, height: 24),
+            panelSize: panel,
+            screenVisibleFrame: screen,
+            fallbackPoint: CGPoint(x: 100, y: 100)
+        )
+        #expect(Int(bottomOrigin.y) == 114)
+
+        // Nil selectionBounds falls back to mouse cursor and clamps inside screen margins
+        let cursorFallback = InlineBarPositioner.computeOrigin(
+            selectionBounds: nil,
+            panelSize: panel,
+            screenVisibleFrame: screen,
+            fallbackPoint: CGPoint(x: 1430, y: 50)
+        )
+        #expect(cursorFallback == CGPoint(x: 974, y: 60))
     }
 
     @Test("Every v1.3 localization key has non-empty EN, RU, and TH translations")

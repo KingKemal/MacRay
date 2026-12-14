@@ -8,7 +8,7 @@ private final class FloatingTranslatorPanel: NSPanel {
     override var canBecomeMain: Bool { true }
 
     override func cancelOperation(_ sender: Any?) {
-        StatusBarPopoverController.shared.closePopover()
+        StatusBarPopoverController.shared.handleEscapeKey()
     }
 }
 
@@ -242,12 +242,25 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         togglePopover(state: state)
     }
 
+    public func handleEscapeKey() {
+        if let state = appState, state.isAnyTranslationRequestActive {
+            state.cancelActiveTranslationRequest(reason: "windowEscape")
+            return
+        }
+        closePopover()
+    }
+
     private func presentStatusItemContextMenu(state: MacRayAppState) {
         let isRU = state.localizer.languageCode == "ru"
         let menu = NSMenu()
+        let trKey = state.settings.translateHotkey.displayString
+        let barKey = state.settings.inlineBarHotkey.displayString
+        let readKey = state.settings.inlineReadHotkey.displayString
+        let fixKey = state.settings.inlineFixHotkey.displayString
+        let shorterKey = state.settings.inlineShorterHotkey.displayString
 
         let openItem = NSMenuItem(
-            title: isRU ? "Открыть переводчик (⌥T)" : "Open Translator (⌥T)",
+            title: isRU ? "Открыть переводчик (\(trKey))" : "Open Translator (\(trKey))",
             action: #selector(handleMenuOpenTranslator),
             keyEquivalent: ""
         )
@@ -255,12 +268,36 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         menu.addItem(openItem)
 
         let inlineBarItem = NSMenuItem(
-            title: isRU ? "Инлайн-панель у выделения (⌥⇧T)" : "Inline Bar at Selection (⌥⇧T)",
+            title: isRU ? "Инлайн-панель у выделения (\(barKey))" : "Inline Bar at Selection (\(barKey))",
             action: #selector(handleMenuShowInlineBar),
             keyEquivalent: ""
         )
         inlineBarItem.target = self
         menu.addItem(inlineBarItem)
+
+        let inlineReadItem = NSMenuItem(
+            title: isRU ? "Чтение и обратный перевод (\(readKey))" : "Reading & Back-Translation (\(readKey))",
+            action: #selector(handleMenuShowInlineRead),
+            keyEquivalent: ""
+        )
+        inlineReadItem.target = self
+        menu.addItem(inlineReadItem)
+
+        let inlineFixItem = NSMenuItem(
+            title: isRU ? "Грамотнее / исправить (\(fixKey))" : "Fix & Polish Selection (\(fixKey))",
+            action: #selector(handleMenuInlineFix),
+            keyEquivalent: ""
+        )
+        inlineFixItem.target = self
+        menu.addItem(inlineFixItem)
+
+        let inlineShorterItem = NSMenuItem(
+            title: isRU ? "Сделать короче (\(shorterKey))" : "Shorten Selection (\(shorterKey))",
+            action: #selector(handleMenuInlineShorter),
+            keyEquivalent: ""
+        )
+        inlineShorterItem.target = self
+        menu.addItem(inlineShorterItem)
 
         let inlineItem = NSMenuItem(
             title: isRU ? "Перевести и заменить выделение" : "Translate & Replace Selection",
@@ -302,7 +339,22 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
 
     @objc private func handleMenuShowInlineBar() {
         guard let state = appState else { return }
-        state.showInlineSelectionBar()
+        state.showInlineSelectionBar(mode: .translateAndAct)
+    }
+
+    @objc private func handleMenuShowInlineRead() {
+        guard let state = appState else { return }
+        state.showInlineSelectionBar(mode: .reading, autoBackTranslate: true)
+    }
+
+    @objc private func handleMenuInlineFix() {
+        guard let state = appState else { return }
+        state.showInlineSelectionBar(mode: .translateAndAct, initialRefinement: .fix)
+    }
+
+    @objc private func handleMenuInlineShorter() {
+        guard let state = appState else { return }
+        state.showInlineSelectionBar(mode: .translateAndAct, initialRefinement: .shorter)
     }
 
     @objc private func handleMenuInlineReplace() {

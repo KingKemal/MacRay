@@ -56,6 +56,11 @@ public enum KeyTestStatus: Equatable, Sendable {
     case failure(String)
 }
 
+public enum InlinePopupMode: String, Sendable, Equatable {
+    case translateAndAct
+    case reading
+}
+
 @Observable
 @MainActor
 public final class MacRayAppState {
@@ -140,6 +145,9 @@ public final class MacRayAppState {
     public var activeContextAppBundleID: String?
     public var activeContextAppName: String?
     public var isReplacingSelectionInline: Bool = false
+    public var inlinePopupMode: InlinePopupMode = .translateAndAct
+    public var inlineBackTranslationText: String?
+    public var isGeneratingBackTranslation: Bool = false
 
     // Services (Actor-isolated)
     public let settingsStore: SettingsStore
@@ -161,10 +169,12 @@ public final class MacRayAppState {
     private var dailyUpdateTimerTask: Task<Void, Never>?
     private var saveDebounceTask: Task<Void, Never>?
     private var activeTranslationTask: Task<Void, Never>?
+    private var backTranslationTask: Task<Void, Never>?
     private var pendingHistoryCommitTask: Task<Void, Never>?
     private var cooldownRefreshTask: Task<Void, Never>?
     private var completedRefinementClearTask: Task<Void, Never>?
     private var finalizedHistoryGeneration: UInt64?
+    private var autoBackTranslatePending: Bool = false
     private var activeTranslationStartTime: Date?
     private var activeTranslationModelUsed: String?
     private var lastCompletedSnapshot: (sourceLang: String, targetLang: String, sourceText: String, translatedText: String)?
@@ -1055,6 +1065,7 @@ public final class MacRayAppState {
         dailyUpdateTimerTask?.cancel()
         saveDebounceTask?.cancel()
         activeTranslationTask?.cancel()
+        backTranslationTask?.cancel()
         pendingHistoryCommitTask?.cancel()
         await eventTapService.stop()
         InlineSelectionBarController.shared.dismiss()
@@ -1063,14 +1074,92 @@ public final class MacRayAppState {
 
     // MARK: - Global Hotkey Dispatch
 
+    public var isAnyTranslationRequestActive: Bool {
+        isTranslatingInPopover
+            || isStreamingAI
+            || loadingRefinement != nil
+            || activeRefinementID != nil
+            || isGeneratingBackTranslation
+    }
+
+    public func cancelActiveTranslationRequest(reason: String = "userCancel", showNotice: Bool = true) {
+        let wasActive = isAnyTranslationRequestActive
+        activeTranslationTask?.cancel()
+        activeTranslationTask = nil
+        backTranslationTask?.cancel()
+        backTranslationTask = nil
+        autoBackTranslatePending = false
+        translationGeneration &+= 1
+        isTranslatingInPopover = false
+        isStreamingAI = false
+        loadingRefinement = nil
+        activeRefinementID = nil
+        isGeneratingBackTranslation = false
+        translationConfiguration = nil
+
+        guard wasActive else { return }
+        HapticFeedback.light()
+        let isRU = localizer.languageCode == "ru"
+        let msg = isRU ? "Запрос отменён" : "Request cancelled"
+        translatorStatusNote = msg
+        if showNotice {
+            showToast(msg)
+        }
+        Task {
+            await errorLogService.log(.info, category: "Translator", message: "status=cancelled reason=\(reason)")
+        }
+    }
+
+    public func setInlineOverlayKeyIntercept(_ active: Bool) {
+        Task {
+            await eventTapService.setInlineOverlayActive(active)
+        }
+    }
+
+    public func confirmInlineBarPrimaryAction() {
+        guard InlineSelectionBarController.shared.isVisible else { return }
+        let hasOutput = !translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard hasOutput, !isAnyTranslationRequestActive else { return }
+        if activeSelectionTarget?.isEditable == true {
+            InlineSelectionBarController.shared.dismiss()
+            pasteTranslationIntoActiveApp()
+        } else {
+            copyInlineBarTranslation()
+            InlineSelectionBarController.shared.dismiss()
+        }
+    }
+
+    public func handleInlineOverlayEscape() {
+        guard InlineSelectionBarController.shared.isVisible else { return }
+        if isAnyTranslationRequestActive {
+            cancelActiveTranslationRequest(reason: "escapeKey")
+        } else {
+            InlineSelectionBarController.shared.dismiss()
+        }
+    }
+
     private func handleGlobalHotkey(action: HotkeyAction, contextText: String) async {
         switch action {
         case .quickAddWordToDictionary:
             await quickAddWord(contextText)
         case .openTranslatorPopover:
+            if StatusBarPopoverController.shared.isShown && isAnyTranslationRequestActive {
+                cancelActiveTranslationRequest(reason: "repeatTranslateHotkey")
+                return
+            }
             openQuickTranslator(initialText: settings.translatorAutoGrabSelection ? contextText : nil)
         case .openInlineSelectionBar:
-            showInlineSelectionBar()
+            showInlineSelectionBar(mode: .translateAndAct)
+        case .openInlineReadMode:
+            showInlineSelectionBar(mode: .reading, autoBackTranslate: true)
+        case .runInlineFixAction:
+            showInlineSelectionBar(mode: .translateAndAct, initialRefinement: .fix)
+        case .runInlineShorterAction:
+            showInlineSelectionBar(mode: .translateAndAct, initialRefinement: .shorter)
+        case .inlineOverlayConfirm:
+            confirmInlineBarPrimaryAction()
+        case .inlineOverlayEscape:
+            handleInlineOverlayEscape()
         case .convertLastWordOrSelection, .postFactumSymbolFix, .cycleSelectionCase:
             break
         }
@@ -1175,33 +1264,163 @@ public final class MacRayAppState {
         }
     }
 
-    /// Shows the compact Liquid Glass inline bar right next to the user's selected text
-    /// (`selectionBounds`) with remembered per-app tone, quick tone/refinement chips,
-    /// `Replace (⌘↩)` / `Copy` / `Try again`, and read-only mode for non-editable fields.
-    public func showInlineSelectionBar() {
+    /// Shows the compact non-activating Liquid Glass inline bar right next to the user's selected text
+    /// (`selectionBounds`, falling back to cursor when bounds are unavailable), supporting quick language/tone/action
+    /// selection, custom instructions, repeat-invoke cancellation, and Reading / Back-Translation mode.
+    public func showInlineSelectionBar(
+        mode: InlinePopupMode = .translateAndAct,
+        initialRefinement: MacRayTranslationRefinement? = nil,
+        autoBackTranslate: Bool = false
+    ) {
         let isRU = localizer.languageCode == "ru"
         if SystemSecureInputGuard().currentSnapshot().isProtectedPasswordContext {
             showToast(isRU ? "Заблокировано в поле пароля" : "Blocked inside password field")
             return
         }
-        guard let target = InlineSelectionReplacer.shared.captureSelection(ignoreOwnProcess: true) else {
-            openQuickTranslator()
+
+        // Repeat hotkey invocation while a request is running cleanly cancels the in-flight request.
+        if InlineSelectionBarController.shared.isVisible && isAnyTranslationRequestActive {
+            cancelActiveTranslationRequest(reason: "repeatInlineHotkey")
             return
         }
 
-        let trimmed = target.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
+        let captured = InlineSelectionReplacer.shared.captureSelection(ignoreOwnProcess: true)
+        let trimmedSelection = captured?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        // If already visible with identical selection and same mode (and no specific refinement), toggle off cleanly.
+        if InlineSelectionBarController.shared.isVisible,
+           initialRefinement == nil,
+           inlinePopupMode == mode,
+           (trimmedSelection.isEmpty || trimmedSelection == translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            InlineSelectionBarController.shared.dismiss()
+            return
+        }
+
+        guard let target = captured, !trimmedSelection.isEmpty else {
+            let existingSource = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if mode == .reading && !existingSource.isEmpty {
+                inlinePopupMode = .reading
+                inlineBackTranslationText = nil
+                autoBackTranslatePending = autoBackTranslate
+                StatusBarPopoverController.shared.closePopover()
+                InlineSelectionBarController.shared.show(target: nil, state: self)
+                if translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
+                } else if autoBackTranslate {
+                    autoBackTranslatePending = false
+                    triggerInlineBackTranslation()
+                }
+                return
+            }
             openQuickTranslator()
             return
         }
 
         activeSelectionTarget = target
         applyRememberedToneIfAvailable(for: target.bundleIdentifier, appName: target.appName)
-        translatorSourceText = trimmed
+        let resolvedMode: InlinePopupMode = (!target.isEditable && initialRefinement == nil) ? .reading : mode
+        inlinePopupMode = resolvedMode
+        inlineBackTranslationText = nil
+        isGeneratingBackTranslation = false
+        autoBackTranslatePending = autoBackTranslate && (resolvedMode == .reading)
+
+        translatorSourceText = trimmedSelection
         translatorOutputText = ""
+        translatorDetectedSourceCode = settings.translationSourceLanguage == "auto"
+            ? TranslationRouterService.detectEffectiveSourceLanguage(
+                for: trimmedSelection,
+                targetCode: settings.translationTargetLanguage
+            )
+            : settings.translationSourceLanguage
+
         StatusBarPopoverController.shared.closePopover()
         InlineSelectionBarController.shared.show(target: target, state: self)
-        triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
+
+        if let initialRefinement, aiControlsAvailability().canUseRefinements {
+            triggerRefinement(initialRefinement)
+        } else {
+            triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
+        }
+    }
+
+    public func triggerInlineBackTranslation() {
+        let translated = translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !translated.isEmpty else { return }
+        if isGeneratingBackTranslation {
+            backTranslationTask?.cancel()
+            backTranslationTask = nil
+            isGeneratingBackTranslation = false
+            return
+        }
+
+        let originLang = translatorDetectedSourceCode ?? (
+            settings.translationSourceLanguage == "auto"
+                ? TranslationRouterService.detectEffectiveSourceLanguage(
+                    for: translatorSourceText,
+                    targetCode: settings.translationTargetLanguage
+                )
+                : settings.translationSourceLanguage
+        )
+        let currentTarget = settings.translationTargetLanguage
+        guard originLang != currentTarget else {
+            inlineBackTranslationText = translated
+            return
+        }
+
+        let originName = TranslatorLanguageOption.label(for: originLang)
+        let targetName = TranslatorLanguageOption.label(for: currentTarget)
+        let cascadeConfig = buildCurrentCascadeConfig()
+        let uiLang = localizer.languageCode
+
+        let systemPrompt = """
+        You are MacRay, a literal meaning-verification translator.
+        Translate the text from \(targetName) (\(currentTarget)) back into \(originName) (\(originLang)) accurately and naturally so the user can verify the exact meaning and nuance.
+        Output ONLY the back-translated text in \(originName) with no commentary or quotes.
+        """
+
+        backTranslationTask?.cancel()
+        isGeneratingBackTranslation = true
+        inlineBackTranslationText = nil
+
+        backTranslationTask = Task { [weak self] in
+            guard let self else { return }
+            var backText: String?
+
+            if self.settings.translationRoutingMode != .appleOfflineOnly && !cascadeConfig.cascadeEnabledProviders.isEmpty {
+                let outcome = await self.translationRouter.executeCascade(
+                    systemPrompt: systemPrompt,
+                    userText: translated,
+                    config: cascadeConfig,
+                    languageCode: uiLang
+                )
+                if !Task.isCancelled {
+                    backText = outcome.translatedText?.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+
+            if (backText == nil || backText?.isEmpty == true),
+               self.settings.appleIntelligenceCascadePosition != .disabled {
+                let status = await AppleIntelligenceService.shared.status()
+                if status == .available {
+                    backText = try? await AppleIntelligenceService.shared.transform(
+                        text: translated,
+                        systemInstruction: systemPrompt,
+                        temperature: 0.15
+                    ).trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+
+            guard !Task.isCancelled else { return }
+            self.isGeneratingBackTranslation = false
+            if let backText, !backText.isEmpty {
+                self.inlineBackTranslationText = backText
+            } else {
+                let isRU = self.localizer.languageCode == "ru"
+                self.inlineBackTranslationText = isRU
+                    ? "Для обратного перевода подключите ключ ИИ или Apple Intelligence в Настройках."
+                    : "Enable an AI provider key or Apple Intelligence in Settings for back-translation."
+            }
+        }
     }
 
     public func copyInlineBarTranslation() {
@@ -1602,7 +1821,7 @@ public final class MacRayAppState {
 
         let systemPrompt = """
         You are an expert editor and translator.
-        Transform the text into \(targetLangName) (\(targetCode)), keeping tone '\(style.rawValue)' (\(style.promptInstruction)) and strictly following the user's custom instruction: \(instruction)
+        Transform the text (original language: \(sourceLangName)) into \(targetLangName) (\(targetCode)), keeping tone '\(style.rawValue)' (\(style.promptInstruction)) and strictly following the user's custom instruction: \(instruction)
         Preserve key facts and line breaks unless instructed otherwise.
         Output ONLY the final rewritten text in \(targetLangName) with no quotes, markdown fences, or commentary.
         """
@@ -1616,6 +1835,65 @@ public final class MacRayAppState {
 
         activeTranslationTask = Task { [weak self] in
             guard let self else { return }
+
+            // Live streaming path via top healthy provider so AppleIntelligenceTextGlow shimmers smoothly
+            let (orderedCandidates, _) = await self.translationRouter.orderedCascadeCandidates(for: cascadeConfig)
+            if let topCandidate = orderedCandidates.first,
+               let streamSpec = self.buildStreamingSpec(for: topCandidate) {
+                let eligibility = await self.translationRouter.checkProviderEligibility(
+                    providerKey: streamSpec.providerKey,
+                    providerDisplayName: streamSpec.providerDisplayName,
+                    text: userText,
+                    baseURL: streamSpec.baseURL,
+                    model: streamSpec.model
+                )
+                if eligibility.allowed {
+                    let req = MacRayAIRequest(
+                        provider: streamSpec.provider,
+                        apiKey: streamSpec.apiKey,
+                        model: streamSpec.model,
+                        baseURL: streamSpec.baseURL,
+                        systemPrompt: systemPrompt,
+                        userText: userText,
+                        timeoutSeconds: 12
+                    )
+                    self.isStreamingAI = true
+                    var streamedOutput = ""
+                    do {
+                        for try await chunk in await MacRayAIClient.shared.streamText(req) {
+                            guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                            streamedOutput += chunk
+                            self.translatorOutputText = streamedOutput
+                            self.translatorEngineSource = streamSpec.engineBadge
+                        }
+                        self.isStreamingAI = false
+                        let finalClean = streamedOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !finalClean.isEmpty {
+                            guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
+                            self.activeRefinementID = nil
+                            self.isTranslatingInPopover = false
+                            self.refinementErrorMessage = nil
+                            await self.translationRouter.clearStatus(for: topCandidate.provider)
+                            self.applyVerificationUpdates([topCandidate.provider: .verified])
+                            await self.refreshProviderRuntimeSnapshot()
+                            await self.handlePopoverTranslationSuccess(
+                                sourceText: cleanSource.isEmpty ? baseText : cleanSource,
+                                translatedText: finalClean,
+                                resolvedSource: resolvedSource,
+                                source: streamSpec.engineBadge,
+                                modelUsed: streamSpec.model,
+                                refinementTag: "custom",
+                                generation: requestGeneration
+                            )
+                            return
+                        }
+                    } catch {
+                        self.isStreamingAI = false
+                        if Task.isCancelled { return }
+                    }
+                }
+            }
+
             let outcome: CascadeExecutionOutcome
             if cascadeConfig.cascadeEnabledProviders.isEmpty {
                 outcome = CascadeExecutionOutcome()
@@ -1736,6 +2014,11 @@ public final class MacRayAppState {
     }
 
     public func clearTranslator() {
+        backTranslationTask?.cancel()
+        backTranslationTask = nil
+        autoBackTranslatePending = false
+        inlineBackTranslationText = nil
+        isGeneratingBackTranslation = false
         activeTranslationTask?.cancel()
         activeTranslationTask = nil
         pendingHistoryCommitTask?.cancel()
@@ -2439,6 +2722,12 @@ public final class MacRayAppState {
             }
         }
         await refreshTranslationPackStatus()
+        if autoBackTranslatePending && InlineSelectionBarController.shared.isVisible && inlinePopupMode == .reading && isMeaningfulTranslation {
+            autoBackTranslatePending = false
+            triggerInlineBackTranslation()
+        } else {
+            autoBackTranslatePending = false
+        }
     }
 
     public func handlePopoverTranslationFailure(

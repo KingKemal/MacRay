@@ -511,6 +511,93 @@ public struct HotkeyBinding: Codable, Hashable, Sendable {
     public static let defaultQuickAddDictionary = HotkeyBinding(keyCode: 2, modifiers: [.control, .option], keyLabel: "D")
     public static let defaultTranslate = HotkeyBinding(keyCode: 17, modifiers: [.option], keyLabel: "T")
     public static let defaultInlineBar = HotkeyBinding(keyCode: 17, modifiers: [.option, .shift], keyLabel: "T")
+    public static let defaultInlineRead = HotkeyBinding(keyCode: 15, modifiers: [.option, .shift], keyLabel: "R")
+    public static let defaultInlineFix = HotkeyBinding(keyCode: 3, modifiers: [.option, .shift], keyLabel: "F")
+    public static let defaultInlineShorter = HotkeyBinding(keyCode: 1, modifiers: [.option, .shift], keyLabel: "S")
+
+    /// Maps standard macOS virtual keycodes (ANSI US layout base) to clean display labels for custom shortcut recording.
+    public static func keyLabel(for keyCode: UInt16) -> String? {
+        switch keyCode {
+        case 0: return "A"
+        case 1: return "S"
+        case 2: return "D"
+        case 3: return "F"
+        case 4: return "H"
+        case 5: return "G"
+        case 6: return "Z"
+        case 7: return "X"
+        case 8: return "C"
+        case 9: return "V"
+        case 11: return "B"
+        case 12: return "Q"
+        case 13: return "W"
+        case 14: return "E"
+        case 15: return "R"
+        case 16: return "Y"
+        case 17: return "T"
+        case 18: return "1"
+        case 19: return "2"
+        case 20: return "3"
+        case 21: return "4"
+        case 22: return "6"
+        case 23: return "5"
+        case 24: return "="
+        case 25: return "9"
+        case 26: return "7"
+        case 27: return "-"
+        case 28: return "8"
+        case 29: return "0"
+        case 30: return "]"
+        case 31: return "O"
+        case 32: return "U"
+        case 33: return "["
+        case 34: return "I"
+        case 35: return "P"
+        case 36: return "↩"
+        case 37: return "L"
+        case 38: return "J"
+        case 39: return "'"
+        case 40: return "K"
+        case 41: return ";"
+        case 42: return "\\"
+        case 43: return ","
+        case 44: return "/"
+        case 45: return "N"
+        case 46: return "M"
+        case 47: return "."
+        case 48: return "⇥"
+        case 49: return "Space"
+        case 50: return "`"
+        case 96: return "F5"
+        case 97: return "F6"
+        case 98: return "F7"
+        case 99: return "F3"
+        case 100: return "F8"
+        case 101: return "F9"
+        case 103: return "F11"
+        case 109: return "F10"
+        case 111: return "F12"
+        case 118: return "F4"
+        case 120: return "F2"
+        case 122: return "F1"
+        default: return nil
+        }
+    }
+}
+
+public struct HotkeyConflict: Equatable, Sendable, Identifiable {
+    public var id: String { "\(keyCode)-\(modifiers.rawValue)" }
+    public let keyCode: UInt16
+    public let modifiers: KeyModifiers
+    public let bindingDisplay: String
+    public let actionIDs: [String]
+
+    public init(keyCode: UInt16, modifiers: KeyModifiers, bindingDisplay: String, actionIDs: [String]) {
+        self.keyCode = keyCode
+        self.modifiers = modifiers
+        self.bindingDisplay = bindingDisplay
+        self.actionIDs = actionIDs
+    }
 }
 
 public struct AppExceptionRule: Codable, Identifiable, Hashable, Sendable {
@@ -571,6 +658,9 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
     public var quickAddDictionaryHotkey: HotkeyBinding
     public var translateHotkey: HotkeyBinding
     public var inlineBarHotkey: HotkeyBinding
+    public var inlineReadHotkey: HotkeyBinding
+    public var inlineFixHotkey: HotkeyBinding
+    public var inlineShorterHotkey: HotkeyBinding
 
     // Per-App Exceptions
     public var appRules: [AppExceptionRule]
@@ -631,6 +721,9 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.quickAddDictionaryHotkey = .defaultQuickAddDictionary
         self.translateHotkey = .defaultTranslate
         self.inlineBarHotkey = .defaultInlineBar
+        self.inlineReadHotkey = .defaultInlineRead
+        self.inlineFixHotkey = .defaultInlineFix
+        self.inlineShorterHotkey = .defaultInlineShorter
 
         self.appRules = AppExceptionRule.defaultRules
 
@@ -688,6 +781,9 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.quickAddDictionaryHotkey = try c.decodeIfPresent(HotkeyBinding.self, forKey: .quickAddDictionaryHotkey) ?? defaults.quickAddDictionaryHotkey
         self.translateHotkey = try c.decodeIfPresent(HotkeyBinding.self, forKey: .translateHotkey) ?? defaults.translateHotkey
         self.inlineBarHotkey = try c.decodeIfPresent(HotkeyBinding.self, forKey: .inlineBarHotkey) ?? defaults.inlineBarHotkey
+        self.inlineReadHotkey = try c.decodeIfPresent(HotkeyBinding.self, forKey: .inlineReadHotkey) ?? defaults.inlineReadHotkey
+        self.inlineFixHotkey = try c.decodeIfPresent(HotkeyBinding.self, forKey: .inlineFixHotkey) ?? defaults.inlineFixHotkey
+        self.inlineShorterHotkey = try c.decodeIfPresent(HotkeyBinding.self, forKey: .inlineShorterHotkey) ?? defaults.inlineShorterHotkey
 
         self.appRules = try c.decodeIfPresent([AppExceptionRule].self, forKey: .appRules) ?? defaults.appRules
 
@@ -792,6 +888,62 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
 
     public func verificationState(for provider: MacRayAIProvider) -> APIKeyVerificationState {
         aiProviderVerificationStates[provider.rawValue] ?? .untested
+    }
+
+    /// Ordered map of all active hotkey slots (`actionID`, `binding`) used for conflict detection.
+    public var activeHotkeyEntries: [(id: String, binding: HotkeyBinding)] {
+        var list: [(id: String, binding: HotkeyBinding)] = [
+            ("translate", translateHotkey),
+            ("inlineBar", inlineBarHotkey),
+            ("inlineRead", inlineReadHotkey),
+            ("inlineFix", inlineFixHotkey),
+            ("inlineShorter", inlineShorterHotkey),
+            ("convertWord", convertWordHotkey),
+            ("quickAddDictionary", quickAddDictionaryHotkey)
+        ]
+        if postFactumSymbolFixEnabled {
+            list.append(("symbolFix", symbolFixHotkey))
+        }
+        if caseCyclerEnabled {
+            list.append(("caseCycle", caseCycleHotkey))
+        }
+        return list
+    }
+
+    /// Detects duplicate shortcut combinations across active hotkeys so users are warned immediately.
+    public func duplicateHotkeyConflicts() -> [HotkeyConflict] {
+        struct KeySlot: Hashable {
+            let keyCode: UInt16
+            let modifiers: UInt64
+        }
+        var grouped: [KeySlot: (display: String, ids: [String])] = [:]
+        var orderedKeys: [KeySlot] = []
+        for entry in activeHotkeyEntries {
+            let slot = KeySlot(keyCode: entry.binding.keyCode, modifiers: entry.binding.modifiers.rawValue)
+            if grouped[slot] == nil {
+                orderedKeys.append(slot)
+                grouped[slot] = (entry.binding.displayString, [entry.id])
+            } else {
+                grouped[slot]?.ids.append(entry.id)
+            }
+        }
+        return orderedKeys.compactMap { slot -> HotkeyConflict? in
+            guard let info = grouped[slot], info.ids.count > 1 else { return nil }
+            return HotkeyConflict(
+                keyCode: slot.keyCode,
+                modifiers: KeyModifiers(rawValue: slot.modifiers),
+                bindingDisplay: info.display,
+                actionIDs: info.ids
+            )
+        }
+    }
+
+    /// Returns other action IDs sharing the exact same keyCode + modifiers as `actionID`.
+    public func conflictingActionIDs(for actionID: String) -> [String] {
+        for conflict in duplicateHotkeyConflicts() where conflict.actionIDs.contains(actionID) {
+            return conflict.actionIDs.filter { $0 != actionID }
+        }
+        return []
     }
 }
 

@@ -18,6 +18,11 @@ public enum HotkeyAction: Sendable, Equatable {
     case quickAddWordToDictionary
     case openTranslatorPopover
     case openInlineSelectionBar
+    case openInlineReadMode
+    case runInlineFixAction
+    case runInlineShorterAction
+    case inlineOverlayConfirm
+    case inlineOverlayEscape
 }
 
 public struct KeyTapConfigSnapshot: Sendable {
@@ -34,6 +39,9 @@ public struct KeyTapConfigSnapshot: Sendable {
     public var quickAddDictionaryHotkey: HotkeyBinding
     public var translateHotkey: HotkeyBinding
     public var inlineBarHotkey: HotkeyBinding
+    public var inlineReadHotkey: HotkeyBinding
+    public var inlineFixHotkey: HotkeyBinding
+    public var inlineShorterHotkey: HotkeyBinding
 
     public init(from settings: MacRaySettings) {
         self.isMasterEnabled = settings.isMasterEnabled
@@ -49,6 +57,9 @@ public struct KeyTapConfigSnapshot: Sendable {
         self.quickAddDictionaryHotkey = settings.quickAddDictionaryHotkey
         self.translateHotkey = settings.translateHotkey
         self.inlineBarHotkey = settings.inlineBarHotkey
+        self.inlineReadHotkey = settings.inlineReadHotkey
+        self.inlineFixHotkey = settings.inlineFixHotkey
+        self.inlineShorterHotkey = settings.inlineShorterHotkey
     }
 }
 
@@ -175,6 +186,7 @@ final class EventTapCallbackBridge: @unchecked Sendable {
         var handles: TapHandles = TapHandles()
         var config: KeyTapConfigSnapshot
         var rightOptionPressedAlone: Bool = false
+        var inlineOverlayActive: Bool = false
     }
 
     let lock: OSAllocatedUnfairLock<State>
@@ -196,6 +208,10 @@ final class EventTapCallbackBridge: @unchecked Sendable {
 
     func updateConfig(_ config: KeyTapConfigSnapshot) {
         lock.withLock { $0.config = config }
+    }
+
+    func updateInlineOverlayActive(_ active: Bool) {
+        lock.withLock { $0.inlineOverlayActive = active }
     }
 
     func setTapHandles(_ handles: TapHandles) {
@@ -230,9 +246,9 @@ final class EventTapCallbackBridge: @unchecked Sendable {
             return Unmanaged.passUnretained(event)
         }
 
-        // 3. Respect master toggle.
-        let config = lock.withLock { $0.config }
-        guard config.isMasterEnabled else {
+        // 3. Snapshot config & inline overlay state.
+        let (config, inlineOverlayActive) = lock.withLock { ($0.config, $0.inlineOverlayActive) }
+        if !config.isMasterEnabled && !inlineOverlayActive {
             return Unmanaged.passUnretained(event)
         }
 
@@ -285,6 +301,23 @@ final class EventTapCallbackBridge: @unchecked Sendable {
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
         let modifiers = Self.extractModifiers(from: flags)
+
+        // 5c. When the non-activating Liquid Glass inline bar is open, intercept ⌘↩ (Replace/Copy)
+        // and Esc (Cancel/Dismiss) cleanly so focus stays in the source app without triggering app send shortcuts.
+        if inlineOverlayActive {
+            if keyCode == 53 && modifiers.isEmpty { // Escape
+                onHotkey(.inlineOverlayEscape)
+                return nil
+            }
+            if (keyCode == 36 || keyCode == 76) && modifiers == [.command] { // ⌘↩
+                onHotkey(.inlineOverlayConfirm)
+                return nil
+            }
+        }
+
+        guard config.isMasterEnabled else {
+            return Unmanaged.passUnretained(event)
+        }
 
         // 6. Check global MacRay hotkeys first and consume the triggering keyDown.
         if let matchedAction = Self.matchHotkey(keyCode: keyCode, modifiers: modifiers, config: config) {
@@ -351,6 +384,9 @@ final class EventTapCallbackBridge: @unchecked Sendable {
         if config.caseCyclerEnabled && matches(config.caseCycleHotkey) { return .cycleSelectionCase }
         if matches(config.quickAddDictionaryHotkey) { return .quickAddWordToDictionary }
         if matches(config.inlineBarHotkey) { return .openInlineSelectionBar }
+        if matches(config.inlineReadHotkey) { return .openInlineReadMode }
+        if matches(config.inlineFixHotkey) { return .runInlineFixAction }
+        if matches(config.inlineShorterHotkey) { return .runInlineShorterAction }
         if matches(config.translateHotkey) { return .openTranslatorPopover }
         return nil
     }
@@ -434,6 +470,10 @@ public actor EventTapService {
         let snapshot = KeyTapConfigSnapshot(from: settings)
         self.config = snapshot
         bridge?.updateConfig(snapshot)
+    }
+
+    public func setInlineOverlayActive(_ active: Bool) {
+        bridge?.updateInlineOverlayActive(active)
     }
 
     public func refreshLayoutTables(primaryLang: String, secondaryLang: String) async {
@@ -575,6 +615,10 @@ public actor EventTapService {
             return
 
         case .returnKey:
+            if SystemSecureInputGuard.isIMECompositionActive() {
+                buffer.clearAll()
+                return
+            }
             let wordBeforeReturn = buffer.currentWord
             let line = buffer.currentLine
             buffer.appendCharacter("\n")
@@ -593,6 +637,10 @@ public actor EventTapService {
                 isInSecureField = false
                 await secureStateObserver?(false)
             }
+            if SystemSecureInputGuard.isIMECompositionActive() {
+                buffer.clearAll()
+                return
+            }
             let wordBeforeBoundary = buffer.currentWord
             buffer.appendCharacter(char)
 
@@ -608,7 +656,8 @@ public actor EventTapService {
     @discardableResult
     private func handleWordCompleted(_ word: String, boundaryChar: Character) async -> Bool {
         guard !isSynthesizingReplacement else { return false }
-        guard !secureInputGuard.currentSnapshot().isProtectedPasswordContext else {
+        guard !secureInputGuard.currentSnapshot().isProtectedPasswordContext,
+              !SystemSecureInputGuard.isIMECompositionActive() else {
             buffer.clearAll()
             return false
         }
@@ -750,10 +799,22 @@ public actor EventTapService {
 
         switch action {
         case .convertLastWordOrSelection:
+            guard !SystemSecureInputGuard.isIMECompositionActive() else {
+                buffer.clearAll()
+                return
+            }
             await convertLastWordOrSelection()
         case .postFactumSymbolFix:
+            guard !SystemSecureInputGuard.isIMECompositionActive() else {
+                buffer.clearAll()
+                return
+            }
             await fixTrailingSymbol()
         case .cycleSelectionCase:
+            guard !SystemSecureInputGuard.isIMECompositionActive() else {
+                buffer.clearAll()
+                return
+            }
             await cycleSelectedTextCase()
         case .quickAddWordToDictionary:
             let word = buffer.activeOrLastWord()
@@ -761,7 +822,7 @@ public actor EventTapService {
         case .openTranslatorPopover:
             let selected = await captureSelectedTextIfAny() ?? buffer.activeOrLastWord()
             await hotkeyHandler?(action, selected)
-        case .openInlineSelectionBar:
+        case .openInlineSelectionBar, .openInlineReadMode, .runInlineFixAction, .runInlineShorterAction, .inlineOverlayConfirm, .inlineOverlayEscape:
             await hotkeyHandler?(action, "")
         }
     }

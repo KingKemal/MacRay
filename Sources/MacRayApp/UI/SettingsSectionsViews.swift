@@ -785,6 +785,7 @@ struct SyncAndLogsSettingsSection: View {
 // MARK: - 2. Layout Switcher, Micro-Fixes & Shortcuts
 
 struct SwitcherSettingsSection: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
     @State private var isAppRulesExpanded: Bool = false
     @State private var isDictionaryExpanded: Bool = false
@@ -932,6 +933,102 @@ struct SwitcherSettingsSection: View {
             )
         }
 
+        shortcutConflictBannerIfNeeded
+
+        GlassSectionCard(
+            title: state.localizer.languageCode == "ru" ? "Команды перевода и всплывающего окна" : "Translation & Popup Commands",
+            symbolName: "sparkles.rectangle.stack",
+            accent: .indigo
+        ) {
+            DescribedShortcutRow(
+                title: state.t("setting.hotkey.translate.title"),
+                description: state.localizer.languageCode == "ru"
+                    ? "Открывает главное окно переводчика. Повторное нажатие во время генерации аккуратно отменяет активный запрос."
+                    : "Opens the main translator window. Pressing again while generating cleanly cancels the active request.",
+                binding: $state.settings.translateHotkey,
+                presets: [
+                    .defaultTranslate,
+                    HotkeyBinding(keyCode: 17, modifiers: [.control, .option], keyLabel: "T"),
+                    HotkeyBinding(keyCode: 16, modifiers: [.control, .option], keyLabel: "Y"),
+                ],
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: shortcutConflictMessage(for: "translate")
+            )
+
+            Divider()
+
+            DescribedShortcutRow(
+                title: state.localizer.languageCode == "ru" ? "Всплывающий инлайн-бар у выделения" : "Inline Popup Bar at Selection",
+                description: state.localizer.languageCode == "ru"
+                    ? "Открывает Liquid Glass окно рядом с выделением без отбора фокуса (выбор языка, тона, действия, свободная инструкция и Replace ⌘↩)."
+                    : "Opens the non-activating Liquid Glass popup near your selection (language, tone, actions, custom prompt, and Replace ⌘↩).",
+                binding: $state.settings.inlineBarHotkey,
+                presets: [
+                    .defaultInlineBar,
+                    HotkeyBinding(keyCode: 17, modifiers: [.control, .option, .shift], keyLabel: "T"),
+                    HotkeyBinding(keyCode: 14, modifiers: [.option, .shift], keyLabel: "E"),
+                ],
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: shortcutConflictMessage(for: "inlineBar")
+            )
+
+            Divider()
+
+            DescribedShortcutRow(
+                title: state.localizer.languageCode == "ru" ? "Чтение и обратный перевод" : "Reading & Back-Translation Card",
+                description: state.localizer.languageCode == "ru"
+                    ? "Открывает карточку просмотра с оригиналом, переводом и автоматической проверкой обратного смысла."
+                    : "Opens the reading card showing original text, translation, and automatic back-translation meaning check.",
+                binding: $state.settings.inlineReadHotkey,
+                presets: [
+                    .defaultInlineRead,
+                    HotkeyBinding(keyCode: 15, modifiers: [.control, .option], keyLabel: "R"),
+                    HotkeyBinding(keyCode: 15, modifiers: [.control, .option, .shift], keyLabel: "R"),
+                ],
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: shortcutConflictMessage(for: "inlineRead")
+            )
+
+            Divider()
+
+            DescribedShortcutRow(
+                title: state.localizer.languageCode == "ru" ? "Быстрое действие: Грамотнее" : "Quick Action: Fix & Polish",
+                description: state.localizer.languageCode == "ru"
+                    ? "Открывает инлайн-бар у выделения и сразу запускает ИИ-доработку «Грамотнее»."
+                    : "Opens the inline popup at your selection and immediately runs the Fix & Polish AI action.",
+                binding: $state.settings.inlineFixHotkey,
+                presets: [
+                    .defaultInlineFix,
+                    HotkeyBinding(keyCode: 3, modifiers: [.control, .option], keyLabel: "F"),
+                    HotkeyBinding(keyCode: 3, modifiers: [.control, .option, .shift], keyLabel: "F"),
+                ],
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: shortcutConflictMessage(for: "inlineFix")
+            )
+
+            Divider()
+
+            DescribedShortcutRow(
+                title: state.localizer.languageCode == "ru" ? "Быстрое действие: Короче" : "Quick Action: Shorter",
+                description: state.localizer.languageCode == "ru"
+                    ? "Открывает инлайн-бар у выделения и сразу сжимает перевод или текст без потери смысла."
+                    : "Opens the inline popup at your selection and immediately makes the text more concise.",
+                binding: $state.settings.inlineShorterHotkey,
+                presets: [
+                    .defaultInlineShorter,
+                    HotkeyBinding(keyCode: 1, modifiers: [.control, .option], keyLabel: "S"),
+                    HotkeyBinding(keyCode: 1, modifiers: [.control, .option, .shift], keyLabel: "S"),
+                ],
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: shortcutConflictMessage(for: "inlineShorter")
+            )
+        }
+
         GlassSectionCard(
             title: state.localizer.languageCode == "ru" ? "Горячие клавиши раскладки" : "Layout Shortcuts",
             symbolName: "command.square",
@@ -941,7 +1038,10 @@ struct SwitcherSettingsSection: View {
                 title: state.t("setting.hotkey.convert.title"),
                 description: state.t("setting.hotkey.convert.desc"),
                 binding: $state.settings.convertWordHotkey,
-                presets: Self.convertPresets
+                presets: Self.convertPresets,
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: shortcutConflictMessage(for: "convertWord")
             )
 
             Divider()
@@ -950,7 +1050,10 @@ struct SwitcherSettingsSection: View {
                 title: state.t("setting.hotkey.symbolFix.title"),
                 description: state.t("setting.hotkey.symbolFix.desc"),
                 binding: $state.settings.symbolFixHotkey,
-                presets: Self.symbolFixPresets
+                presets: Self.symbolFixPresets,
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: shortcutConflictMessage(for: "symbolFix")
             )
 
             Divider()
@@ -959,7 +1062,10 @@ struct SwitcherSettingsSection: View {
                 title: state.t("setting.hotkey.caseCycle.title"),
                 description: state.t("setting.hotkey.caseCycle.desc"),
                 binding: $state.settings.caseCycleHotkey,
-                presets: Self.caseCyclePresets
+                presets: Self.caseCyclePresets,
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: shortcutConflictMessage(for: "caseCycle")
             )
 
             Divider()
@@ -968,36 +1074,40 @@ struct SwitcherSettingsSection: View {
                 title: state.t("setting.hotkey.quickAdd.title"),
                 description: state.t("setting.hotkey.quickAdd.desc"),
                 binding: $state.settings.quickAddDictionaryHotkey,
-                presets: Self.quickAddPresets
+                presets: Self.quickAddPresets,
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: shortcutConflictMessage(for: "quickAddDictionary")
             )
 
             Divider()
 
-            DescribedShortcutRow(
-                title: state.t("setting.hotkey.translate.title"),
-                description: state.t("setting.hotkey.translate.desc"),
-                binding: $state.settings.translateHotkey,
-                presets: [
-                    .defaultTranslate,
-                    HotkeyBinding(keyCode: 17, modifiers: [.control, .option], keyLabel: "T"),
-                    HotkeyBinding(keyCode: 16, modifiers: [.control, .option], keyLabel: "Y"),
-                ]
-            )
+            HStack {
+                Text(
+                    state.localizer.languageCode == "ru"
+                        ? "Активный ввод IME (японский, китайский и др.) автоматически защищён от автопереключения."
+                        : "Active IME composition (Japanese, Chinese, etc.) is automatically protected from auto-switching."
+                )
+                .font(.system(size: 12))
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
 
-            Divider()
+                Spacer(minLength: 12)
 
-            DescribedShortcutRow(
-                title: state.localizer.languageCode == "ru" ? "Инлайн-бар у выделения" : "Inline Bar at Selection",
-                description: state.localizer.languageCode == "ru"
-                    ? "Показывает компактную панель Liquid Glass с тонами и кнопкой Replace прямо рядом с выделенным текстом."
-                    : "Shows a compact Liquid Glass bar with tone chips and Replace right next to your selected text.",
-                binding: $state.settings.inlineBarHotkey,
-                presets: [
-                    .defaultInlineBar,
-                    HotkeyBinding(keyCode: 17, modifiers: [.control, .option, .shift], keyLabel: "T"),
-                    HotkeyBinding(keyCode: 14, modifiers: [.option, .shift], keyLabel: "E"),
-                ]
-            )
+                Button(state.localizer.languageCode == "ru" ? "Сбросить шорткаты" : "Reset Shortcuts") {
+                    HapticFeedback.light()
+                    state.settings.translateHotkey = .defaultTranslate
+                    state.settings.inlineBarHotkey = .defaultInlineBar
+                    state.settings.inlineReadHotkey = .defaultInlineRead
+                    state.settings.inlineFixHotkey = .defaultInlineFix
+                    state.settings.inlineShorterHotkey = .defaultInlineShorter
+                    state.settings.convertWordHotkey = .defaultConvertWord
+                    state.settings.symbolFixHotkey = .defaultSymbolFix
+                    state.settings.caseCycleHotkey = .defaultCaseCycle
+                    state.settings.quickAddDictionaryHotkey = .defaultQuickAddDictionary
+                    state.persistSettings()
+                }
+                .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+            }
         }
 
         // Cleanly integrated collapsible subsections for Per-App Rules & Personal Dictionary
@@ -1048,6 +1158,66 @@ struct SwitcherSettingsSection: View {
             )
             .onChange(of: isDictionaryExpanded) { _, _ in HapticFeedback.light() }
         }
+    }
+
+    private var shortcutRecordLabel: String {
+        state.localizer.languageCode == "ru" ? "Записать клавиши…" : "Record Shortcut…"
+    }
+
+    private var shortcutPressKeysLabel: String {
+        state.localizer.languageCode == "ru" ? "Нажмите клавиши… (Esc)" : "Press shortcut… (Esc)"
+    }
+
+    @ViewBuilder
+    private var shortcutConflictBannerIfNeeded: some View {
+        let conflicts = state.settings.duplicateHotkeyConflicts()
+        if !conflicts.isEmpty {
+            let isRU = state.localizer.languageCode == "ru"
+            let summary = conflicts.map { c in
+                let names = c.actionIDs.map { shortcutActionTitle(for: $0) }.joined(separator: ", ")
+                return "\(c.bindingDisplay): \(names)"
+            }.joined(separator: " • ")
+
+            GlassSectionCard(
+                title: isRU ? "Обнаружены дублирующиеся комбинации клавиш" : "Duplicate Shortcuts Detected",
+                symbolName: "exclamationmark.triangle.fill",
+                accent: .orange
+            ) {
+                Text(
+                    isRU
+                        ? "Несколько команд назначены на одну комбинацию (\(summary)). Измените один из шорткатов ниже, чтобы команды не перекрывали друг друга."
+                        : "Multiple commands share the same shortcut (\(summary)). Rebind one of the highlighted rows below so commands do not collide."
+                )
+                .font(.system(size: 13))
+                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func shortcutActionTitle(for id: String) -> String {
+        let isRU = state.localizer.languageCode == "ru"
+        switch id {
+        case "translate": return state.t("setting.hotkey.translate.title")
+        case "inlineBar": return isRU ? "Инлайн-бар" : "Inline Bar"
+        case "inlineRead": return isRU ? "Чтение и обратный перевод" : "Reading & Back-Translation"
+        case "inlineFix": return isRU ? "Грамотнее" : "Fix & Polish"
+        case "inlineShorter": return isRU ? "Короче" : "Shorter"
+        case "convertWord": return state.t("setting.hotkey.convert.title")
+        case "symbolFix": return state.t("setting.hotkey.symbolFix.title")
+        case "caseCycle": return state.t("setting.hotkey.caseCycle.title")
+        case "quickAddDictionary": return state.t("setting.hotkey.quickAdd.title")
+        default: return id
+        }
+    }
+
+    private func shortcutConflictMessage(for actionID: String) -> String? {
+        let others = state.settings.conflictingActionIDs(for: actionID)
+        guard !others.isEmpty else { return nil }
+        let names = others.map { shortcutActionTitle(for: $0) }.joined(separator: ", ")
+        return state.localizer.languageCode == "ru"
+            ? "Дублируется с: \(names)"
+            : "Conflicts with: \(names)"
     }
 }
 

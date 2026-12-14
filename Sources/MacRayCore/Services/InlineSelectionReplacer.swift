@@ -3,6 +3,54 @@ import AppKit
 import ApplicationServices
 import Carbon
 
+/// Pure screen-clamped geometry helper for placing the compact inline Liquid Glass bar
+/// right below (or above) the captured Accessibility selection bounds, falling back to the mouse cursor.
+public enum InlineBarPositioner {
+    public static func computeOrigin(
+        selectionBounds: CGRect?,
+        panelSize: CGSize,
+        screenVisibleFrame: CGRect,
+        fallbackPoint: CGPoint,
+        gap: CGFloat = 10,
+        margin: CGFloat = 12
+    ) -> CGPoint {
+        let preferredX: CGFloat
+        let preferredY: CGFloat
+
+        if let bounds = selectionBounds, (bounds.width > 0 || bounds.height > 0) {
+            preferredX = bounds.midX - panelSize.width * 0.5
+            let belowY = bounds.minY - panelSize.height - gap
+            let aboveY = bounds.maxY + gap
+            if belowY >= screenVisibleFrame.minY + margin {
+                preferredY = belowY
+            } else if aboveY + panelSize.height <= screenVisibleFrame.maxY - margin {
+                preferredY = aboveY
+            } else {
+                preferredY = belowY
+            }
+        } else {
+            preferredX = fallbackPoint.x - panelSize.width * 0.5
+            let belowCursorY = fallbackPoint.y - panelSize.height - gap
+            let aboveCursorY = fallbackPoint.y + gap
+            if belowCursorY >= screenVisibleFrame.minY + margin {
+                preferredY = belowCursorY
+            } else {
+                preferredY = aboveCursorY
+            }
+        }
+
+        let minX = screenVisibleFrame.minX + margin
+        let maxX = max(minX, screenVisibleFrame.maxX - panelSize.width - margin)
+        let minY = screenVisibleFrame.minY + margin
+        let maxY = max(minY, screenVisibleFrame.maxY - panelSize.height - margin)
+
+        return CGPoint(
+            x: round(min(max(preferredX, minX), maxX)),
+            y: round(min(max(preferredY, minY), maxY))
+        )
+    }
+}
+
 /// Native macOS Accessibility selection capturer & zero-pollution inline replacer.
 /// - Reads focused selection via `AXSelectedText` + `AXSelectedTextRange`, with WebKit / Apple Mail
 ///   fallback (`AXSelectedTextMarkerRange` + `AXStringForTextMarkerRange`).
