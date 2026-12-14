@@ -1394,8 +1394,12 @@ struct UpdateDonationLocalizationTests {
         #expect(await router.isOnCooldown(.groq) == false)
 
         // 5. Tone styles & refinements (shorter / simpler / fix) integrity
-        #expect(MacRayTranslationStyle.allCases == [.casual, .neutral, .polite])
+        #expect(MacRayTranslationStyle.allCases == [.casual, .neutral, .polite, .business])
         #expect(MacRayTranslationRefinement.allCases == [.shorter, .simpler, .fix])
+        for style in MacRayTranslationStyle.allCases {
+            #expect(!style.promptInstruction.isEmpty)
+            #expect(style.recommendedTemperature > 0.1)
+        }
         for ref in MacRayTranslationRefinement.allCases {
             #expect(!ref.promptInstruction.isEmpty)
             #expect(!ref.localizedTitle(languageCode: "ru").isEmpty)
@@ -1599,6 +1603,73 @@ struct UpdateDonationLocalizationTests {
             fallbackPoint: CGPoint(x: 1430, y: 50)
         )
         #expect(cursorFallback == CGPoint(x: 974, y: 60))
+    }
+
+    @Test("Same-language Auto bidirectional target switching, lexical fidelity policy, and ErrorLogService filtering/clear")
+    func bidirectionalAutoTargetLexicalFidelityAndLogClear() async {
+        // 1. Auto -> RU with Russian input automatically redirects to EN (or previous counterpart TH)
+        let ruToEn = TranslatorLanguageLogic.resolveBidirectionalTargetWhenAutoMatchesTarget(
+            text: "Привет, как дела?",
+            detectedSource: "ru",
+            currentTarget: "ru",
+            primaryLanguageCode: "en",
+            secondaryLanguageCode: "ru"
+        )
+        #expect(ruToEn == "en")
+
+        let ruToPrevTh = TranslatorLanguageLogic.resolveBidirectionalTargetWhenAutoMatchesTarget(
+            text: "попа",
+            detectedSource: "ru",
+            currentTarget: "ru",
+            primaryLanguageCode: "en",
+            secondaryLanguageCode: "ru",
+            previousCounterpartCode: "th"
+        )
+        #expect(ruToPrevTh == "th")
+
+        // Auto -> EN with English input automatically redirects to RU
+        let enToRu = TranslatorLanguageLogic.resolveBidirectionalTargetWhenAutoMatchesTarget(
+            text: "Hello my friend",
+            detectedSource: "en",
+            currentTarget: "en",
+            primaryLanguageCode: "en",
+            secondaryLanguageCode: "ru"
+        )
+        #expect(enToRu == "ru")
+
+        // TranslationRouterService.translate never echoes identical Russian input in Auto -> RU
+        let router = TranslationRouterService(
+            nativeBackend: MockNativeTranslator(status: .installed, output: "ass"),
+            geminiClient: MockGeminiClient(result: .failure(URLError(.notConnectedToInternet))),
+            openAIClient: MockOpenAIClient(result: .failure(URLError(.notConnectedToInternet)))
+        )
+        let routed = await router.translate("жопа", sourceCode: "auto", targetCode: "ru")
+        #expect(routed.sourceLanguageCode == "ru")
+        #expect(routed.targetLanguageCode == "en")
+        #expect(routed.translatedText == "ass")
+
+        // 2. Lexical fidelity prompt policy explicitly guards colloquial register
+        #expect(MacRayTranslationPromptPolicy.lexicalFidelityRule.contains("ass"))
+        #expect(MacRayTranslationPromptPolicy.lexicalFidelityRule.contains("without self-censorship"))
+
+        // 3. ErrorLogService error/warn filtering and clearLogs()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("macray-log-clear-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let logger = ErrorLogService(fileURL: dir.appendingPathComponent("macray.log"))
+        await logger.log(.info, category: "App", message: "Normal event")
+        await logger.log(.warn, category: "Translator", message: "Cooldown fallback")
+        await logger.log(.error, category: "Router", message: "HTTP 500 failure")
+
+        let onlyProblems = await logger.recentLines(limit: 20, errorsAndWarningsOnly: true)
+        #expect(onlyProblems.count == 2)
+        #expect(onlyProblems.allSatisfy { $0.contains("[WARN]") || $0.contains("[ERROR]") })
+
+        await logger.clearLogs()
+        let afterClearProblems = await logger.recentLines(limit: 20, errorsAndWarningsOnly: true)
+        #expect(afterClearProblems.isEmpty)
+        let afterClearAll = await logger.recentLines(limit: 20, errorsAndWarningsOnly: false)
+        #expect(afterClearAll.count == 1)
+        #expect(afterClearAll.first?.contains("Log cleared by user") == true)
     }
 
     @Test("Every v1.3 localization key has non-empty EN, RU, and TH translations")

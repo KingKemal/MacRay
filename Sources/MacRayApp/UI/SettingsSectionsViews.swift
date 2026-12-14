@@ -397,6 +397,9 @@ struct GeneralSettingsSection: View {
 struct SyncAndLogsSettingsSection: View {
     @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
+    @State private var isLogViewerExpanded: Bool = false
+    @State private var showErrorsAndWarningsOnly: Bool = false
+    @State private var liveLogLines: [String] = []
 
     private var isRU: Bool { state.localizer.languageCode == "ru" }
 
@@ -494,6 +497,100 @@ struct SyncAndLogsSettingsSection: View {
                 }
                 .buttonStyle(PrimaryPillButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
             }
+
+            Divider()
+
+            DisclosureGroup(
+                isExpanded: $isLogViewerExpanded,
+                content: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Picker("", selection: $showErrorsAndWarningsOnly) {
+                                Text(isRU ? "Все события" : "All Events").tag(false)
+                                Text(isRU ? "Ошибки и сбои" : "Warnings & Errors").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
+                            .frame(width: 220)
+                            .onChange(of: showErrorsAndWarningsOnly) { _, _ in
+                                reloadLiveLogs()
+                            }
+
+                            Spacer()
+
+                            Button {
+                                HapticFeedback.light()
+                                reloadLiveLogs()
+                            } label: {
+                                Label(isRU ? "Обновить" : "Refresh", systemImage: "arrow.clockwise")
+                            }
+                            .buttonStyle(CleanBorderedButtonStyle(height: 28))
+
+                            Button {
+                                Task {
+                                    await state.clearErrorLogs()
+                                    reloadLiveLogs()
+                                }
+                            } label: {
+                                Label(isRU ? "Очистить" : "Clear", systemImage: "trash")
+                            }
+                            .buttonStyle(CleanBorderedButtonStyle(tint: .red, height: 28))
+                        }
+                        .padding(.top, 6)
+
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 4) {
+                                if liveLogLines.isEmpty {
+                                    Text(
+                                        showErrorsAndWarningsOnly
+                                            ? (isRU ? "Ошибок и предупреждений не зафиксировано ✓" : "No warnings or errors recorded ✓")
+                                            : (isRU ? "Записей в логе пока нет." : "No log entries yet.")
+                                    )
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(8)
+                                } else {
+                                    ForEach(Array(liveLogLines.enumerated()), id: \.offset) { _, line in
+                                        let isErr = line.contains("[ERROR]")
+                                        let isWarn = line.contains("[WARN]")
+                                        Text(line)
+                                            .font(.system(size: 11, design: .monospaced))
+                                            .foregroundStyle(
+                                                isErr
+                                                    ? Color.red
+                                                    : (isWarn ? Color.orange : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme).opacity(0.86))
+                                            )
+                                            .textSelection(.enabled)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                }
+                            }
+                            .padding(8)
+                        }
+                        .frame(height: 170)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(colorScheme == .dark ? Color.black.opacity(0.32) : Color.black.opacity(0.04))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme), lineWidth: 0.75)
+                        )
+                    }
+                },
+                label: {
+                    Text(isRU ? "Просмотр и очистка логов прямо в приложении" : "Inspect & clear diagnostic logs in-app")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                }
+            )
+            .onChange(of: isLogViewerExpanded) { _, expanded in
+                HapticFeedback.light()
+                if expanded {
+                    reloadLiveLogs()
+                }
+            }
         }
 
         GlassSectionCard(
@@ -529,6 +626,16 @@ struct SyncAndLogsSettingsSection: View {
         }
 
         developerQuickEntryCard
+    }
+
+    private func reloadLiveLogs() {
+        let filterErrors = showErrorsAndWarningsOnly
+        Task {
+            let fetched = await state.fetchRecentLogLines(errorsOnly: filterErrors, limit: 80)
+            await MainActor.run {
+                liveLogLines = fetched.reversed()
+            }
+        }
     }
 
     private var subscriptionAndAccessCard: some View {
@@ -2177,22 +2284,20 @@ struct AboutCreatorMacView: View {
                         .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 10, x: 0, y: 4)
                 }
 
-                VStack(spacing: 6) {
-                    Group {
-                        if colorScheme == .dark {
-                            Image("KMLDLogoWhite")
-                                .resizable()
-                                .scaledToFit()
-                        } else {
-                            Image("KMLDLogo")
-                                .renderingMode(.template)
-                                .resizable()
-                                .scaledToFit()
-                                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                        }
+                VStack(spacing: 8) {
+                    HStack(spacing: 10) {
+                        Image("MacRayBrandIcon")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 34, height: 34)
+                            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.30 : 0.12), radius: 4, x: 0, y: 2)
+
+                        Image("KMLDLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 30)
+                            .accessibilityLabel("KMLD MUSIC LAB")
                     }
-                    .frame(height: 30)
-                    .accessibilityLabel("KMLD MUSIC LAB")
 
                     Text("KMLD MUSIC LAB")
                         .font(.system(size: 19, weight: .bold))

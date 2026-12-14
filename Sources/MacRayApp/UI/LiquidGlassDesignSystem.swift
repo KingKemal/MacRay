@@ -1,19 +1,41 @@
 import AppKit
 import SwiftUI
 
-// MARK: - 0. Unified 120Hz ProMotion Spring Motion System (Aligned with MacRay Mobile)
+// MARK: - 0. Unified 120Hz ProMotion Spring Motion System (Aligned with MacRay Mobile & Reduce Motion)
 
 public enum MacRayMotion {
-    public static let tapSpring = Animation.spring(response: 0.22, dampingFraction: 0.72)
-    public static let pressSpring = Animation.spring(response: 0.18, dampingFraction: 0.78)
-    public static let selectionSpring = Animation.spring(response: 0.24, dampingFraction: 0.80)
-    public static let layoutSpring = Animation.spring(response: 0.28, dampingFraction: 0.84)
-    public static let panelSpring = Animation.spring(response: 0.25, dampingFraction: 0.84)
-    public static let swapSpring = Animation.spring(response: 0.30, dampingFraction: 0.74)
-    public static let hoverEase = Animation.easeOut(duration: 0.13)
-    public static let textFade = Animation.easeInOut(duration: 0.16)
+    private static var reduceMotion: Bool {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+
+    public static var tapSpring: Animation {
+        reduceMotion ? .easeOut(duration: 0.08) : .spring(response: 0.22, dampingFraction: 0.72)
+    }
+    public static var pressSpring: Animation {
+        reduceMotion ? .easeOut(duration: 0.06) : .spring(response: 0.18, dampingFraction: 0.78)
+    }
+    public static var selectionSpring: Animation {
+        reduceMotion ? .easeInOut(duration: 0.10) : .spring(response: 0.24, dampingFraction: 0.80)
+    }
+    public static var layoutSpring: Animation {
+        reduceMotion ? .easeInOut(duration: 0.12) : .spring(response: 0.28, dampingFraction: 0.84)
+    }
+    public static var panelSpring: Animation {
+        reduceMotion ? .easeInOut(duration: 0.12) : .spring(response: 0.25, dampingFraction: 0.84)
+    }
+    public static var swapSpring: Animation {
+        reduceMotion ? .easeInOut(duration: 0.12) : .spring(response: 0.30, dampingFraction: 0.74)
+    }
+    public static var hoverEase: Animation {
+        reduceMotion ? .linear(duration: 0.01) : .easeOut(duration: 0.13)
+    }
+    public static var textFade: Animation {
+        reduceMotion ? .linear(duration: 0.01) : .easeInOut(duration: 0.16)
+    }
     /// Smooth 120Hz crossfade for Light / Dark / Auto appearance transitions without bounce or geometry relayout.
-    public static let themeFade = Animation.easeInOut(duration: 0.20)
+    public static var themeFade: Animation {
+        reduceMotion ? .linear(duration: 0.05) : .easeInOut(duration: 0.20)
+    }
 }
 
 // MARK: - 1. True Translucent macOS Liquid Glass Window Backing (NSVisualEffectView)

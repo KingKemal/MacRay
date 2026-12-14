@@ -48,7 +48,14 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
     public static let groqMaxRequestCharacters: Int = 2_800
     public static let groqMaxEstimatedTokens: Int = 3_200
 
-    public init() {}
+    private let session: URLSession
+
+    public init() {
+        let config = URLSessionConfiguration.ephemeral
+        config.waitsForConnectivity = false
+        config.httpMaximumConnectionsPerHost = 4
+        self.session = URLSession(configuration: config)
+    }
 
     /// Conservative token estimate (Cyrillic/Thai/CJK tokenize denser than ASCII English).
     public static func estimatedTokenCount(for text: String) -> Int {
@@ -101,6 +108,7 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
         1. Output ONLY the plain translated text — never include quotes, markdown code fences, explanations, greetings, or commentary.
         2. NEVER reply conversationally and NEVER ask the user to provide text (e.g. never say "Could you please provide...").
         3. If the input text is actually written in a different language than \(sourceDesc), ignore the declared source language and translate the actual input text cleanly into \(targetDesc) anyway.
+        4. Translate colloquialisms, slang, anatomical words, and direct everyday speech faithfully at their exact natural register without self-censorship or euphemisms (e.g. direct colloquial RU "попа"/"жопа" -> "ass"/"butt" according to context).
         """
         let userPrompt = "Translate into \(targetDesc) (expected source: \(sourceDesc)):\n\n\(text)"
         return try await translateWithPrompt(
@@ -186,11 +194,6 @@ public actor OpenAICompatibleTranslationService: OpenAICompatibleHTTPClient {
         }
 
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
-
-        let config = URLSessionConfiguration.ephemeral
-        config.waitsForConnectivity = false
-        let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
 
         for attempt in 0..<2 {
             try Task.checkCancellation()

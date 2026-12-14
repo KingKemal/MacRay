@@ -1390,6 +1390,8 @@ public actor TranslationRouterService {
     }
 
     /// End-to-end translation routing (AI providers first if enabled/configured, then Apple Offline fallback).
+    /// When `sourceCode == "auto"` and the input text is already in `targetCode`, automatically redirects to the opposite
+    /// bidirectional target language instead of returning a pointless same-language echo.
     public func translate(
         _ text: String,
         sourceCode: String,
@@ -1410,11 +1412,23 @@ public actor TranslationRouterService {
             )
         }
 
-        if resolvedSource == targetCode {
+        var effectiveTarget = targetCode
+        if sourceCode == "auto",
+           resolvedSource == effectiveTarget,
+           let switched = TranslatorLanguageLogic.resolveBidirectionalTargetWhenAutoMatchesTarget(
+               text: trimmed,
+               detectedSource: resolvedSource,
+               currentTarget: effectiveTarget
+           ) {
+            effectiveTarget = switched
+        }
+
+        if resolvedSource == effectiveTarget {
+            let polished = TextTransformEngine().polishPunctuationAndSpacing(trimmed)
             return TranslationRouteResult(
-                translatedText: trimmed,
+                translatedText: polished,
                 sourceLanguageCode: resolvedSource,
-                targetLanguageCode: targetCode,
+                targetLanguageCode: effectiveTarget,
                 source: .appleOffline
             )
         }
@@ -1422,25 +1436,25 @@ public actor TranslationRouterService {
         let (aiResult, fallbackReason, fallbackShortHint) = await tryAIProviders(
             trimmed,
             sourceCode: resolvedSource,
-            targetCode: targetCode,
+            targetCode: effectiveTarget,
             config: config
         )
         if let aiResult {
             return aiResult
         }
 
-        let packStatus = await nativeBackend.languagePairStatus(sourceCode: resolvedSource, targetCode: targetCode)
+        let packStatus = await nativeBackend.languagePairStatus(sourceCode: resolvedSource, targetCode: effectiveTarget)
         if packStatus == .installed {
             do {
                 let translated = try await nativeBackend.translateInstalled(
                     text: trimmed,
                     sourceCode: resolvedSource,
-                    targetCode: targetCode
+                    targetCode: effectiveTarget
                 )
                 return TranslationRouteResult(
                     translatedText: translated,
                     sourceLanguageCode: resolvedSource,
-                    targetLanguageCode: targetCode,
+                    targetLanguageCode: effectiveTarget,
                     source: .appleOffline,
                     fellBackToAppleOffline: fallbackReason != nil,
                     fallbackReason: fallbackReason,
@@ -1450,7 +1464,7 @@ public actor TranslationRouterService {
                 return TranslationRouteResult(
                     translatedText: "",
                     sourceLanguageCode: resolvedSource,
-                    targetLanguageCode: targetCode,
+                    targetLanguageCode: effectiveTarget,
                     source: .appleOffline,
                     fellBackToAppleOffline: fallbackReason != nil,
                     fallbackReason: fallbackReason,
@@ -1467,7 +1481,7 @@ public actor TranslationRouterService {
         return TranslationRouteResult(
             translatedText: "",
             sourceLanguageCode: resolvedSource,
-            targetLanguageCode: targetCode,
+            targetLanguageCode: effectiveTarget,
             source: .appleOffline,
             fellBackToAppleOffline: fallbackReason != nil,
             fallbackReason: fallbackReason,

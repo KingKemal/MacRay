@@ -109,6 +109,59 @@ public enum TranslatorLanguageLogic {
         return (targetLanguage, sourceLanguage, true)
     }
 
+    /// When `sourceLanguage == "auto"` and the user's input text is reliably detected as ALREADY being in `targetLanguage`
+    /// (e.g., `Auto -> RU` and user types Russian, or `Auto -> EN` and user types English), picks the natural opposite
+    /// target language so MacRay performs real bidirectional translation instead of echoing the input unchanged.
+    public static func resolveBidirectionalTargetWhenAutoMatchesTarget(
+        text: String,
+        detectedSource: String,
+        currentTarget: String,
+        primaryLanguageCode: String = "en",
+        secondaryLanguageCode: String = "ru",
+        previousCounterpartCode: String? = nil,
+        confidenceThreshold: Double = 0.65
+    ) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, detectedSource == currentTarget else {
+            return nil
+        }
+
+        let (confidentCode, confidence) = detectLanguageWithConfidence(for: trimmed)
+        let isReliablySame: Bool = {
+            if let confidentCode, confidentCode == currentTarget, confidence >= confidenceThreshold {
+                return true
+            }
+            // Short single-word Cyrillic or Thai tokens (e.g. "Привет", "попа") are 100% unambiguous by script
+            if currentTarget == "ru" && trimmed.unicodeScalars.contains(where: { (0x0400...0x04FF).contains($0.value) }) {
+                return true
+            }
+            if currentTarget == "th" && trimmed.unicodeScalars.contains(where: { (0x0E00...0x0E7F).contains($0.value) }) {
+                return true
+            }
+            if currentTarget == "en" && trimmed.count >= 2 && trimmed.unicodeScalars.allSatisfy({ $0.isASCII }) {
+                return true
+            }
+            return false
+        }()
+
+        guard isReliablySame else { return nil }
+
+        if let prev = previousCounterpartCode,
+           !prev.isEmpty,
+           prev != "auto",
+           prev != currentTarget {
+            return prev
+        }
+
+        if currentTarget == secondaryLanguageCode && primaryLanguageCode != currentTarget {
+            return primaryLanguageCode
+        }
+        if currentTarget == primaryLanguageCode && secondaryLanguageCode != currentTarget {
+            return secondaryLanguageCode
+        }
+        return currentTarget == "ru" ? "en" : "ru"
+    }
+
     /// Combines unambiguous script-ratio detection (for short Thai/Cyrillic/CJK/Arabic phrases)
     /// with Apple's `NLLanguageRecognizer` hypothesis probability.
     public static func detectLanguageWithConfidence(for text: String) -> (code: String?, confidence: Double) {

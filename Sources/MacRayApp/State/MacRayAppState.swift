@@ -179,6 +179,7 @@ public final class MacRayAppState {
     private var activeTranslationModelUsed: String?
     private var lastCompletedSnapshot: (sourceLang: String, targetLang: String, sourceText: String, translatedText: String)?
     private var lastTranslatedSignature: (text: String, source: String, target: String, tone: String, mode: TranslationRoutingMode, single: MacRayAIProvider?)?
+    private var explicitStyleContrastDraft: String?
 
     public var localizer: MacRayLocalizer {
         MacRayLocalizer(selectedLanguageCode: settings.uiLanguageCode)
@@ -654,6 +655,9 @@ public final class MacRayAppState {
                 _ = KeychainStore.saveProviderKey(candidate, for: provider)
                 if let ref = self.mappedCoreCredentialRef(for: provider), ref.supportsCloudSync {
                     _ = SynchronizableKeychainStore.shared.saveAPIKey(candidate, for: ref)
+                }
+                if let verifiedModel = result.modelUsed, !verifiedModel.isEmpty, verifiedModel != config.model {
+                    self.settings.aiProviderModels[provider.rawValue] = verifiedModel
                 }
                 self.refreshConfiguredProviderKeyFlags()
             }
@@ -1556,7 +1560,6 @@ public final class MacRayAppState {
 
     public func selectTranslationStyle(_ style: MacRayTranslationStyle) {
         HapticFeedback.light()
-        let wasSame = (settings.selectedTranslationStyle == style)
         settings.selectedTranslationStyle = style
         selectedToneID = style.rawValue
         let targetBundle = activeSelectionTarget?.bundleIdentifier ?? activeContextAppBundleID ?? lastExternalApplication?.bundleIdentifier
@@ -1570,9 +1573,9 @@ public final class MacRayAppState {
 
         let trimmed = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        if !wasSame || !translatorEngineSource.isAIProvider {
-            triggerPopoverTranslation(finalizeHistory: true, force: true)
-        }
+        let existingOut = translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        explicitStyleContrastDraft = existingOut.isEmpty ? nil : String(existingOut.prefix(400))
+        triggerPopoverTranslation(finalizeHistory: true, force: true)
     }
 
     public func selectTonePreset(_ presetID: String) {
@@ -1649,7 +1652,9 @@ public final class MacRayAppState {
         let systemPrompt = """
         You are an expert editor and translator.
         Rewrite the translation of Original (\(sourceLangName)) into \(targetLangName) (\(targetCode)), keeping tone '\(style.rawValue)' (\(style.promptInstruction)) and applying this instruction: \(refinement.promptInstruction)
+        \(MacRayTranslationPromptPolicy.lexicalFidelityRule)
         Treat Original as the source of truth so no key facts or line breaks are lost.
+        Ensure the rewritten text visibly applies '\(refinement.rawValue)' compared to the current draft.
         Output ONLY the final rewritten text in \(targetLangName) with no quotes, markdown fences, or commentary.
         """
         let userText: String = {
@@ -1686,29 +1691,23 @@ public final class MacRayAppState {
 
             if (resolvedRefinedText == nil || resolvedRefinedText?.isEmpty == true),
                self.settings.appleIntelligenceCascadePosition != .disabled {
-                let liveAIStatus = await AppleIntelligenceService.shared.status()
-                self.appleIntelligenceStatus = liveAIStatus
-                if liveAIStatus == .available {
-                    do {
-                        let onDeviceText = try await AppleIntelligenceService.shared.transform(
-                            text: userText,
-                            systemInstruction: systemPrompt,
-                            temperature: 0.2
-                        )
-                        let cleanOnDevice = onDeviceText.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !cleanOnDevice.isEmpty {
-                            resolvedRefinedText = cleanOnDevice
-                            resolvedEngineSource = .appleIntelligence
-                            resolvedModel = AppleIntelligenceService.defaultModelName
-                            if !cascadeConfig.cascadeEnabledProviders.isEmpty {
-                                resolvedFallbackShortHint = outcome.fallbackShortHint ?? (uiLang == "ru" ? "Автопереход → Apple Intelligence" : "Fallback → Apple Intelligence")
-                                resolvedFallbackDetail = outcome.fallbackDetail ?? resolvedFallbackShortHint
-                            }
+                do {
+                    if let onDeviceText = try await self.runAppleIntelligenceWithTimeoutAndBusyRetry(
+                        text: userText,
+                        systemInstruction: systemPrompt,
+                        temperature: style.recommendedTemperature
+                    ) {
+                        resolvedRefinedText = onDeviceText
+                        resolvedEngineSource = .appleIntelligence
+                        resolvedModel = AppleIntelligenceService.defaultModelName
+                        if !cascadeConfig.cascadeEnabledProviders.isEmpty {
+                            resolvedFallbackShortHint = outcome.fallbackShortHint ?? (uiLang == "ru" ? "Автопереход → Apple Intelligence" : "Fallback → Apple Intelligence")
+                            resolvedFallbackDetail = outcome.fallbackDetail ?? resolvedFallbackShortHint
                         }
-                    } catch {
-                        if Task.isCancelled { return }
-                        onDeviceErrorDetail = "Apple Intelligence: \(error.localizedDescription)"
                     }
+                } catch {
+                    if Task.isCancelled { return }
+                    onDeviceErrorDetail = "Apple Intelligence: \(error.localizedDescription)"
                 }
             }
 
@@ -1822,6 +1821,7 @@ public final class MacRayAppState {
         let systemPrompt = """
         You are an expert editor and translator.
         Transform the text (original language: \(sourceLangName)) into \(targetLangName) (\(targetCode)), keeping tone '\(style.rawValue)' (\(style.promptInstruction)) and strictly following the user's custom instruction: \(instruction)
+        \(MacRayTranslationPromptPolicy.lexicalFidelityRule)
         Preserve key facts and line breaks unless instructed otherwise.
         Output ONLY the final rewritten text in \(targetLangName) with no quotes, markdown fences, or commentary.
         """
@@ -2225,7 +2225,15 @@ public final class MacRayAppState {
         let requestGeneration = translationGeneration
         finalizedHistoryGeneration = finalizeHistory ? requestGeneration : nil
 
-        // Smart Auto-Flip when target-language text is pasted into a manually locked source slot
+        // 1. Smart Auto-Flip when target-language text is pasted into a manually locked source slot (e.g. EN -> RU with RU input)
+        let previousCounterpart: String? = {
+            if let snap = lastCompletedSnapshot {
+                if snap.sourceLang != settings.translationTargetLanguage { return snap.sourceLang }
+                if snap.targetLang != settings.translationTargetLanguage { return snap.targetLang }
+            }
+            return nil
+        }()
+
         let autoFlip = TranslatorLanguageLogic.resolveAutoFlipIfTargetLanguagePasted(
             text: trimmed,
             sourceLanguage: settings.translationSourceLanguage,
@@ -2248,16 +2256,27 @@ public final class MacRayAppState {
             : settings.translationSourceLanguage
         translatorDetectedSourceCode = resolvedSource
 
-        if resolvedSource == settings.translationTargetLanguage {
-            translatorOutputText = trimmed
-            translatorEngineSource = .appleOffline
-            translatorFallbackShortHint = nil
-            translatorFallbackDetail = nil
-            translatorStatusNote = nil
-            isTranslatingInPopover = false
-            lastTranslatedSignature = candidateSignature
-            return
+        // 2. Bidirectional target switch in Auto mode: if input is already in targetLanguage (e.g. Auto -> RU with Russian text),
+        // automatically switch target to the opposite language instead of producing a useless same-language echo.
+        if settings.translationSourceLanguage == "auto",
+           let switchedTarget = TranslatorLanguageLogic.resolveBidirectionalTargetWhenAutoMatchesTarget(
+               text: trimmed,
+               detectedSource: resolvedSource,
+               currentTarget: settings.translationTargetLanguage,
+               primaryLanguageCode: settings.primaryLanguageCode,
+               secondaryLanguageCode: settings.secondaryLanguageCode,
+               previousCounterpartCode: previousCounterpart
+           ) {
+            withAnimation(MacRayMotion.selectionSpring) {
+                settings.translationTargetLanguage = switchedTarget
+            }
+            persistSettings()
         }
+
+        let effectiveTarget = settings.translationTargetLanguage
+        let isSameLanguageRewrite = (resolvedSource == effectiveTarget)
+        let contrastDraft = explicitStyleContrastDraft
+        explicitStyleContrastDraft = nil
 
         if clearStaleOutput || isDrasticInputChange {
             translatorOutputText = ""
@@ -2277,53 +2296,63 @@ public final class MacRayAppState {
         )
 
         if shouldAttemptAI {
-            let target = settings.translationTargetLanguage
+            let target = effectiveTarget
             let style = settings.selectedTranslationStyle
             let srcName = TranslatorLanguageOption.label(for: resolvedSource)
             let dstName = TranslatorLanguageOption.label(for: target)
             let uiLang = localizer.languageCode
-            let systemPrompt = """
-            You are MacRay, a precision translator. Translate the user text from \(srcName) (\(resolvedSource)) into \(dstName) (\(target)).
-            Style / tone (\(style.rawValue)): \(style.promptInstruction)
-            Preserve line breaks, formatting, code identifiers, and URLs cleanly. Output ONLY the translated text.
-            """
+            let contrastClause: String = {
+                guard let draft = contrastDraft, !draft.isEmpty else { return "" }
+                return "\nSTYLE VARIATION RULE: The user explicitly switched style to '\(style.rawValue)'. Ensure the phrasing and register clearly reflect '\(style.rawValue)' and visibly differ in stylistic tone from the previous draft (\"\(draft)\") while keeping the exact meaning."
+            }()
+
+            let systemPrompt: String = {
+                if isSameLanguageRewrite {
+                    return """
+                    You are MacRay, a precision language stylist and editor.
+                    The input text is already in \(dstName) (\(target)). Do NOT repeat it verbatim — rewrite, polish, and improve it naturally in \(dstName) (\(target)) using style '\(style.rawValue)': \(style.promptInstruction)
+                    \(MacRayTranslationPromptPolicy.lexicalFidelityRule)\(contrastClause)
+                    Fix any grammar/punctuation slips while preserving line breaks, formatting, code identifiers, and URLs. Output ONLY the rewritten text in \(dstName).
+                    """
+                }
+                return """
+                You are MacRay, a precision translator. Translate the user text from \(srcName) (\(resolvedSource)) into \(dstName) (\(target)).
+                Style / tone (\(style.rawValue)): \(style.promptInstruction)
+                \(MacRayTranslationPromptPolicy.lexicalFidelityRule)\(contrastClause)
+                Preserve line breaks, formatting, code identifiers, and URLs cleanly. Output ONLY the translated text.
+                """
+            }()
 
             activeTranslationTask = Task { [weak self] in
                 guard let self else { return }
 
                 // Optional on-device-first tier: try Apple Intelligence before cloud cascade when configured
                 if aiPosition == .beforeCloud && self.settings.preferredSingleAIProvider == nil {
-                    let liveAIStatus = await AppleIntelligenceService.shared.status()
-                    self.appleIntelligenceStatus = liveAIStatus
-                    if liveAIStatus == .available {
-                        do {
-                            let onDeviceText = try await AppleIntelligenceService.shared.transform(
-                                text: trimmed,
-                                systemInstruction: systemPrompt,
-                                temperature: 0.2
-                            )
+                    do {
+                        if let cleanOnDevice = try await self.runAppleIntelligenceWithTimeoutAndBusyRetry(
+                            text: trimmed,
+                            systemInstruction: systemPrompt,
+                            temperature: style.recommendedTemperature
+                        ) {
                             guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
-                            let cleanOnDevice = onDeviceText.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if !cleanOnDevice.isEmpty {
-                                await self.handlePopoverTranslationSuccess(
-                                    sourceText: trimmed,
-                                    translatedText: cleanOnDevice,
-                                    resolvedSource: resolvedSource,
-                                    source: .appleIntelligence,
-                                    modelUsed: AppleIntelligenceService.defaultModelName,
-                                    generation: requestGeneration
-                                )
-                                return
-                            }
-                        } catch {
-                            if Task.isCancelled { return }
-                            let durationMs = self.elapsedTranslationMilliseconds()
-                            await self.errorLogService.log(
-                                .warn,
-                                category: "Translator",
-                                message: "provider=AppleIntelligence model=\(AppleIntelligenceService.defaultModelName) pair=\(resolvedSource)->\(target) chars=\(trimmed.count) status=fallback durationMs=\(durationMs) reason=\(error.localizedDescription)"
+                            await self.handlePopoverTranslationSuccess(
+                                sourceText: trimmed,
+                                translatedText: cleanOnDevice,
+                                resolvedSource: resolvedSource,
+                                source: .appleIntelligence,
+                                modelUsed: AppleIntelligenceService.defaultModelName,
+                                generation: requestGeneration
                             )
+                            return
                         }
+                    } catch {
+                        if Task.isCancelled { return }
+                        let durationMs = self.elapsedTranslationMilliseconds()
+                        await self.errorLogService.log(
+                            .warn,
+                            category: "Translator",
+                            message: "provider=AppleIntelligence model=\(AppleIntelligenceService.defaultModelName) pair=\(resolvedSource)->\(target) chars=\(trimmed.count) status=fallback durationMs=\(durationMs) reason=\(error.localizedDescription)"
+                        )
                     }
                 }
 
@@ -2492,57 +2521,49 @@ public final class MacRayAppState {
                     // On-device Apple Intelligence offline AI fallback before Apple Offline Translation
                     var onDeviceFailureNote: String?
                     if aiPosition == .afterCloud {
-                        let liveAIStatus = await AppleIntelligenceService.shared.status()
-                        self.appleIntelligenceStatus = liveAIStatus
-
-                        if liveAIStatus == .available {
-                            do {
-                                let onDeviceText = try await AppleIntelligenceService.shared.transform(
-                                    text: trimmed,
-                                    systemInstruction: systemPrompt,
-                                    temperature: 0.2
-                                )
+                        do {
+                            if let cleanOnDevice = try await self.runAppleIntelligenceWithTimeoutAndBusyRetry(
+                                text: trimmed,
+                                systemInstruction: systemPrompt,
+                                temperature: style.recommendedTemperature
+                            ) {
                                 guard !Task.isCancelled, self.translationGeneration == requestGeneration else { return }
-                                let cleanOnDevice = onDeviceText.trimmingCharacters(in: .whitespacesAndNewlines)
-                                if !cleanOnDevice.isEmpty {
-                                    let fallbackShort: String? = {
-                                        if let skipped = firstFailedProvider {
-                                            return "\(skipped.provider.shortPillName) → Apple Intelligence"
-                                        }
-                                        if !cascadeConfig.cascadeEnabledProviders.isEmpty {
-                                            return cascadeOutcome.fallbackShortHint ?? primaryShortHint
-                                        }
-                                        return nil
-                                    }()
-                                    let fallbackInfo: String? = {
-                                        let combined = [primaryFallbackReason, cascadeOutcome.fallbackDetail]
-                                            .compactMap { $0 }
-                                            .joined(separator: "; ")
-                                        return combined.isEmpty ? fallbackShort : combined
-                                    }()
-                                    await self.handlePopoverTranslationSuccess(
-                                        sourceText: trimmed,
-                                        translatedText: cleanOnDevice,
-                                        resolvedSource: resolvedSource,
-                                        source: .appleIntelligence,
-                                        fallbackShortHint: fallbackShort,
-                                        fallbackDetail: fallbackInfo,
-                                        modelUsed: AppleIntelligenceService.defaultModelName,
-                                        generation: requestGeneration
-                                    )
-                                    return
-                                }
-                                onDeviceFailureNote = "Apple Intelligence returned empty response"
-                            } catch {
-                                if Task.isCancelled { return }
-                                onDeviceFailureNote = "Apple Intelligence: \(error.localizedDescription)"
-                                let durationMs = self.elapsedTranslationMilliseconds()
-                                await self.errorLogService.log(
-                                    .warn,
-                                    category: "Translator",
-                                    message: "provider=AppleIntelligence model=\(AppleIntelligenceService.defaultModelName) pair=\(resolvedSource)->\(target) chars=\(trimmed.count) status=error durationMs=\(durationMs) reason=\(error.localizedDescription)"
+                                let fallbackShort: String? = {
+                                    if let skipped = firstFailedProvider {
+                                        return "\(skipped.provider.shortPillName) → Apple Intelligence"
+                                    }
+                                    if !cascadeConfig.cascadeEnabledProviders.isEmpty {
+                                        return cascadeOutcome.fallbackShortHint ?? primaryShortHint
+                                    }
+                                    return nil
+                                }()
+                                let fallbackInfo: String? = {
+                                    let combined = [primaryFallbackReason, cascadeOutcome.fallbackDetail]
+                                        .compactMap { $0 }
+                                        .joined(separator: "; ")
+                                    return combined.isEmpty ? fallbackShort : combined
+                                }()
+                                await self.handlePopoverTranslationSuccess(
+                                    sourceText: trimmed,
+                                    translatedText: cleanOnDevice,
+                                    resolvedSource: resolvedSource,
+                                    source: .appleIntelligence,
+                                    fallbackShortHint: fallbackShort,
+                                    fallbackDetail: fallbackInfo,
+                                    modelUsed: AppleIntelligenceService.defaultModelName,
+                                    generation: requestGeneration
                                 )
+                                return
                             }
+                        } catch {
+                            if Task.isCancelled { return }
+                            onDeviceFailureNote = "Apple Intelligence: \(error.localizedDescription)"
+                            let durationMs = self.elapsedTranslationMilliseconds()
+                            await self.errorLogService.log(
+                                .warn,
+                                category: "Translator",
+                                message: "provider=AppleIntelligence model=\(AppleIntelligenceService.defaultModelName) pair=\(resolvedSource)->\(target) chars=\(trimmed.count) status=error durationMs=\(durationMs) reason=\(error.localizedDescription)"
+                            )
                         }
                     }
 
@@ -2564,16 +2585,104 @@ public final class MacRayAppState {
                             )
                         }
                     }
-                    self.triggerNativeAppleTranslationSession(sourceCode: resolvedSource, targetCode: target)
+                    if isSameLanguageRewrite {
+                        let polished = TextTransformEngine().polishPunctuationAndSpacing(trimmed)
+                        await self.handlePopoverTranslationSuccess(
+                            sourceText: trimmed,
+                            translatedText: polished,
+                            resolvedSource: resolvedSource,
+                            source: .appleOffline,
+                            fallbackShortHint: finalHint,
+                            fallbackDetail: finalReason.isEmpty ? nil : finalReason,
+                            generation: requestGeneration
+                        )
+                    } else {
+                        self.triggerNativeAppleTranslationSession(sourceCode: resolvedSource, targetCode: target)
+                    }
                 }
+            }
+            return
+        }
+
+        if isSameLanguageRewrite {
+            let polished = TextTransformEngine().polishPunctuationAndSpacing(trimmed)
+            Task { [weak self] in
+                await self?.handlePopoverTranslationSuccess(
+                    sourceText: trimmed,
+                    translatedText: polished,
+                    resolvedSource: resolvedSource,
+                    source: .appleOffline,
+                    generation: requestGeneration
+                )
             }
             return
         }
 
         triggerNativeAppleTranslationSession(
             sourceCode: resolvedSource,
-            targetCode: settings.translationTargetLanguage
+            targetCode: effectiveTarget
         )
+    }
+
+    /// Runs on-device Apple Intelligence with busy/not-ready retry backoff and a hard timeout guard
+    /// so local FoundationModels never hang the cascade or drop blank lines on multi-chunk inputs.
+    private func runAppleIntelligenceWithTimeoutAndBusyRetry(
+        text: String,
+        systemInstruction: String,
+        temperature: Double = 0.25
+    ) async throws -> String? {
+        var liveStatus = await AppleIntelligenceService.shared.status()
+        self.appleIntelligenceStatus = liveStatus
+        if liveStatus == .modelNotReady {
+            try await Task.sleep(nanoseconds: 350_000_000)
+            liveStatus = await AppleIntelligenceService.shared.status()
+            self.appleIntelligenceStatus = liveStatus
+        }
+        guard liveStatus == .available else { return nil }
+
+        let timeoutNanoseconds: UInt64 = text.count > 1_400 ? 32_000_000_000 : 18_000_000_000
+        var lastError: Error?
+
+        for attempt in 0..<2 {
+            try Task.checkCancellation()
+            do {
+                let output = try await withThrowingTaskGroup(of: String.self) { group in
+                    group.addTask {
+                        try await AppleIntelligenceService.shared.transform(
+                            text: text,
+                            systemInstruction: systemInstruction,
+                            temperature: temperature
+                        )
+                    }
+                    group.addTask {
+                        try await Task.sleep(nanoseconds: timeoutNanoseconds)
+                        throw NSError(
+                            domain: "MacRay.AppleIntelligence",
+                            code: 408,
+                            userInfo: [NSLocalizedDescriptionKey: "Apple Intelligence timed out"]
+                        )
+                    }
+                    let first = try await group.next() ?? ""
+                    group.cancelAll()
+                    return first
+                }
+                let cleaned = output.trimmingCharacters(in: .whitespacesAndNewlines)
+                return cleaned.isEmpty ? nil : cleaned
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                lastError = error
+                let desc = error.localizedDescription.lowercased()
+                let isBusy = desc.contains("busy") || desc.contains("rate") || desc.contains("not ready") || desc.contains("timed out")
+                if attempt == 0 && isBusy {
+                    try await Task.sleep(nanoseconds: 450_000_000)
+                    continue
+                }
+                throw error
+            }
+        }
+        if let lastError { throw lastError }
+        return nil
     }
 
     private func triggerNativeAppleTranslationSession(sourceCode: String, targetCode: String) {
@@ -2978,13 +3087,25 @@ public final class MacRayAppState {
                     targetCode: self.settings.translationTargetLanguage
                 )
                 : self.settings.translationSourceLanguage
-            let targetCode = self.settings.translationTargetLanguage
+            var targetCode = self.settings.translationTargetLanguage
+            if self.settings.translationSourceLanguage == "auto",
+               resolvedSource == targetCode,
+               let switched = TranslatorLanguageLogic.resolveBidirectionalTargetWhenAutoMatchesTarget(
+                   text: trimmed,
+                   detectedSource: resolvedSource,
+                   currentTarget: targetCode,
+                   primaryLanguageCode: self.settings.primaryLanguageCode,
+                   secondaryLanguageCode: self.settings.secondaryLanguageCode
+               ) {
+                targetCode = switched
+            }
             let style = self.settings.selectedTranslationStyle
             let srcName = TranslatorLanguageOption.label(for: resolvedSource)
             let dstName = TranslatorLanguageOption.label(for: targetCode)
             let systemPrompt = """
             You are MacRay, a precision translator. Translate the user text from \(srcName) (\(resolvedSource)) into \(dstName) (\(targetCode)).
             Style / tone (\(style.rawValue)): \(style.promptInstruction)
+            \(MacRayTranslationPromptPolicy.lexicalFidelityRule)
             Preserve line breaks, formatting, code identifiers, and URLs cleanly. Output ONLY the translated text.
             """
 
@@ -3008,20 +3129,13 @@ public final class MacRayAppState {
             if translated == nil,
                self.settings.translationRoutingMode != .appleOfflineOnly,
                self.settings.appleIntelligenceCascadePosition != .disabled {
-                let liveStatus = await AppleIntelligenceService.shared.status()
-                self.appleIntelligenceStatus = liveStatus
-                if liveStatus == .available {
-                    if let aiOut = try? await AppleIntelligenceService.shared.transform(
-                        text: trimmed,
-                        systemInstruction: systemPrompt,
-                        temperature: 0.2
-                    ) {
-                        let clean = aiOut.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !clean.isEmpty {
-                            translated = clean
-                            usedLabel = TranslationEngineSource.appleIntelligence.badgeTitle
-                        }
-                    }
+                if let clean = try? await self.runAppleIntelligenceWithTimeoutAndBusyRetry(
+                    text: trimmed,
+                    systemInstruction: systemPrompt,
+                    temperature: style.recommendedTemperature
+                ) {
+                    translated = clean
+                    usedLabel = TranslationEngineSource.appleIntelligence.badgeTitle
                 }
             }
 
@@ -3269,6 +3383,55 @@ public final class MacRayAppState {
         Task {
             await clipboardService.copyPlainText(text)
         }
+    }
+
+    public func fetchRecentLogLines(errorsOnly: Bool = false, limit: Int = 80) async -> [String] {
+        await errorLogService.recentLines(limit: limit, errorsAndWarningsOnly: errorsOnly)
+    }
+
+    public func clearErrorLogs() async {
+        HapticFeedback.light()
+        await errorLogService.clearLogs()
+        let isRU = localizer.languageCode == "ru"
+        showToast(isRU ? "Лог диагностики очищен" : "Diagnostics log cleared")
+    }
+
+    /// Converts keyboard layout (`EN ↔ RU` / configured primary ↔ secondary layouts) across `translatorSourceText`
+    /// using `TextTransformEngine` and immediately triggers fresh translation.
+    public func convertTranslatorInputKeyboardLayout() {
+        let raw = translatorSourceText
+        guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        HapticFeedback.light()
+        let engine = TextTransformEngine()
+        let pTable = layoutMapper.buildTable(forLanguageCode: settings.primaryLanguageCode) ?? KeyboardLayoutMapper.referenceUSLayout
+        let sTable = layoutMapper.buildTable(forLanguageCode: settings.secondaryLanguageCode) ?? KeyboardLayoutMapper.referenceRussianLayout
+        let (converted, _) = engine.convertWord(raw, primaryTable: pTable, secondaryTable: sTable)
+        guard converted != raw else { return }
+        translatorSourceText = converted
+        triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
+    }
+
+    /// Polishes punctuation, quotation marks, brackets, and duplicate whitespace in `translatorSourceText`
+    /// (and `translatorOutputText` if present) without prefix stubs.
+    public func polishTranslatorInputPunctuation() {
+        let engine = TextTransformEngine()
+        let rawSrc = translatorSourceText
+        let rawOut = translatorOutputText
+        guard !rawSrc.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        HapticFeedback.light()
+        let polishedSrc = engine.polishPunctuationAndSpacing(rawSrc)
+        let changedSrc = (polishedSrc != rawSrc)
+        if changedSrc {
+            translatorSourceText = polishedSrc
+        }
+        if !rawOut.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            translatorOutputText = engine.polishPunctuationAndSpacing(rawOut)
+        }
+        if changedSrc {
+            triggerPopoverTranslation(finalizeHistory: true, force: true)
+        }
+        let isRU = localizer.languageCode == "ru"
+        showToast(isRU ? "Пунктуация и пробелы вычищены ✓" : "Punctuation & spacing polished ✓")
     }
 
     public func showToast(_ message: String) {

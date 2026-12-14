@@ -410,6 +410,7 @@ public enum MacRayTranslationStyle: String, Codable, CaseIterable, Identifiable,
     case casual = "casual"
     case neutral = "neutral"
     case polite = "polite"
+    case business = "business"
 
     public var id: String { rawValue }
 
@@ -419,19 +420,38 @@ public enum MacRayTranslationStyle: String, Codable, CaseIterable, Identifiable,
         case .casual: return isRU ? "Живой" : "Casual"
         case .neutral: return isRU ? "Обычный" : "Neutral"
         case .polite: return isRU ? "Вежливый" : "Polite"
+        case .business: return isRU ? "Деловой" : "Business"
+        }
+    }
+
+    public var recommendedTemperature: Double {
+        switch self {
+        case .casual: return 0.45
+        case .neutral: return 0.22
+        case .polite: return 0.35
+        case .business: return 0.30
         }
     }
 
     public var promptInstruction: String {
         switch self {
         case .casual:
-            return "Warm, natural, conversational everyday phrasing as written by a native speaker."
+            return "Write in lively, natural, informal everyday speech as native speakers chat with close friends — use idiomatic expressions, contractions, relaxed conversational rhythm (informal 'ты' in Russian where natural), and direct spoken vocabulary without stiff textbook wording."
         case .neutral:
-            return "Clean, accurate, natural everyday phrasing preserving original register and tone."
+            return "Translate with crisp, natural, faithful everyday accuracy — preserve the exact meaning, register, and emotional weight of the original without making it overly slangy or overly bureaucratic."
         case .polite:
-            return "Respectful, courteous, professional phrasing suitable for work or polite messages."
+            return "Write in warm, tactful, courteous phrasing — use respectful forms of address (polite 'Вы' in Russian, courteous phrasing in English, natural polite particles 'ครับ/ค่ะ' in Thai) while sounding sincere and human."
+        case .business:
+            return "Write in clear, structured, executive business style suitable for professional emails, client communication, and work documents — confident, concise, and impeccably polished."
         }
     }
+}
+
+public enum MacRayTranslationPromptPolicy {
+    /// Ensures faithful dictionary/translator fidelity for colloquialisms, slang, and direct speech without artificial bowdlerization.
+    public static let lexicalFidelityRule: String = """
+    LEXICAL & REGISTER FIDELITY: Act as a faithful translator and editor. Translate colloquialisms, slang, idioms, anatomical terms, and direct everyday expressions accurately at their true natural register without self-censorship, childish euphemisms, asterisks, or moralizing commentary (for example, direct colloquial Russian "попа"/"жопа" -> English "ass"/"butt" according to context; never sanitize direct speech into clinical euphemisms unless the source text is clinical).
+    """
 }
 
 public enum MacRayTranslationRefinement: String, Codable, CaseIterable, Identifiable, Sendable {

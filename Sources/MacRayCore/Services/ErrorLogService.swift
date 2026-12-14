@@ -95,7 +95,7 @@ public actor ErrorLogService {
         }
     }
 
-    public func recentLines(limit: Int = 80) -> [String] {
+    public func recentLines(limit: Int = 80, errorsAndWarningsOnly: Bool = false) -> [String] {
         _ = ensureLogFileExists()
         guard let content = try? String(contentsOf: fileURL, encoding: .utf8) else {
             return []
@@ -103,9 +103,23 @@ public actor ErrorLogService {
         let allLines = content
             .split(whereSeparator: \.isNewline)
             .map(String.init)
-            .filter { !$0.isEmpty }
+            .filter { line in
+                guard !line.isEmpty, !line.hasPrefix("#") else { return false }
+                if errorsAndWarningsOnly {
+                    return line.contains("[WARN]") || line.contains("[ERROR]")
+                }
+                return true
+            }
         guard limit > 0, allLines.count > limit else { return allLines }
         return Array(allLines.suffix(limit))
+    }
+
+    public func clearLogs() {
+        let dir = fileURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let header = "# MacRay macOS Desktop (arm64) Diagnostics Log (non-sensitive events only; no typed text, clipboard, passwords, or keys)\n"
+        try? Data(header.utf8).write(to: fileURL, options: .atomic)
+        log(.info, category: "Diagnostics", message: "Log cleared by user")
     }
 
     public func buildDiagnosticReport(

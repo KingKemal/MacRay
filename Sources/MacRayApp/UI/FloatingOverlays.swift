@@ -214,23 +214,94 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
 
     public func refreshStatusItem(from state: MacRayAppState) {
         guard let button = statusItem?.button else { return }
-        let symbolName: String
+        button.appearsDisabled = false
+        button.alphaValue = 1.0
+        button.font = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .bold)
+
+        let image: NSImage
         if state.isInSecurePasswordField {
-            symbolName = "lock.shield.fill"
-        } else if !state.permissions.accessibilityGranted || !state.isEventTapRunning {
-            symbolName = "exclamationmark.triangle.fill"
+            let sym = NSImage(systemSymbolName: "lock.shield.fill", accessibilityDescription: "MacRay Protected")
+            let cfg = NSImage.SymbolConfiguration(pointSize: 14, weight: .bold)
+            image = sym?.withSymbolConfiguration(cfg) ?? Self.makeCrispStatusBarTemplateIcon(showAttentionDot: false)
+            image.isTemplate = true
         } else {
-            symbolName = "keyboard"
+            let needsAttention = !state.permissions.accessibilityGranted || !state.isEventTapRunning
+            image = Self.makeCrispStatusBarTemplateIcon(showAttentionDot: needsAttention)
         }
 
-        if let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "MacRay") {
-            let config = NSImage.SymbolConfiguration(pointSize: 13.5, weight: .medium)
-            let configured = image.withSymbolConfiguration(config) ?? image
-            configured.isTemplate = true
-            button.image = configured
-        }
+        button.image = image
+        button.imageScaling = .scaleProportionallyDown
         button.imagePosition = state.settings.showLayoutBadgeInMenuBar ? .imageLeading : .imageOnly
         button.title = state.settings.showLayoutBadgeInMenuBar ? " \(state.activeLayoutBadge)" : ""
+    }
+
+    /// Vector Retina template icon (`isTemplate = true`, full-opacity black strokes, zero translucent fills)
+    /// so macOS renders 100% crisp dark ink on light menu bars and 100% crisp white ink on dark menu bars.
+    private static func makeCrispStatusBarTemplateIcon(showAttentionDot: Bool) -> NSImage {
+        let size = NSSize(width: 18, height: 18)
+        let img = NSImage(size: size, flipped: false) { _ in
+            NSColor.black.setStroke()
+            NSColor.black.setFill()
+
+            // Outer pixel-aligned rounded keycap / translation badge frame
+            let frameRect = NSRect(x: 1.25, y: 2.25, width: 15.5, height: 13.5)
+            let border = NSBezierPath(roundedRect: frameRect, xRadius: 3.6, yRadius: 3.6)
+            border.lineWidth = 1.65
+            border.stroke()
+
+            // Crisp geometric KMLD "K-Ray" mark on the left + translation ray lines on the right
+            let kStem = NSBezierPath()
+            kStem.lineWidth = 1.75
+            kStem.lineCapStyle = .round
+            kStem.lineJoinStyle = .round
+            kStem.move(to: NSPoint(x: 5.0, y: 5.4))
+            kStem.line(to: NSPoint(x: 5.0, y: 12.6))
+            kStem.stroke()
+
+            let kArms = NSBezierPath()
+            kArms.lineWidth = 1.65
+            kArms.lineCapStyle = .round
+            kArms.lineJoinStyle = .round
+            kArms.move(to: NSPoint(x: 9.6, y: 12.5))
+            kArms.line(to: NSPoint(x: 5.3, y: 8.9))
+            kArms.line(to: NSPoint(x: 9.6, y: 5.5))
+            kArms.stroke()
+
+            // Bidirectional translation indicator bars on the right half
+            let rayTop = NSBezierPath()
+            rayTop.lineWidth = 1.55
+            rayTop.lineCapStyle = .round
+            rayTop.move(to: NSPoint(x: 11.4, y: 11.0))
+            rayTop.line(to: NSPoint(x: 14.0, y: 11.0))
+            rayTop.stroke()
+
+            let rayMid = NSBezierPath()
+            rayMid.lineWidth = 1.55
+            rayMid.lineCapStyle = .round
+            rayMid.move(to: NSPoint(x: 10.6, y: 9.0))
+            rayMid.line(to: NSPoint(x: 14.0, y: 9.0))
+            rayMid.stroke()
+
+            let rayBot = NSBezierPath()
+            rayBot.lineWidth = 1.55
+            rayBot.lineCapStyle = .round
+            rayBot.move(to: NSPoint(x: 11.4, y: 7.0))
+            rayBot.line(to: NSPoint(x: 14.0, y: 7.0))
+            rayBot.stroke()
+
+            if showAttentionDot {
+                let dotRect = NSRect(x: 13.2, y: 12.6, width: 3.8, height: 3.8)
+                // Clear halo around attention dot for instant legibility
+                NSGraphicsContext.current?.cgContext.setBlendMode(.clear)
+                NSBezierPath(ovalIn: dotRect.insetBy(dx: -0.9, dy: -0.9)).fill()
+                NSGraphicsContext.current?.cgContext.setBlendMode(.normal)
+                NSColor.black.setFill()
+                NSBezierPath(ovalIn: dotRect).fill()
+            }
+            return true
+        }
+        img.isTemplate = true
+        return img
     }
 
     @objc private func handleStatusItemClick(_ sender: AnyObject?) {

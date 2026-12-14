@@ -106,6 +106,8 @@ public struct MenuBarPopoverView: View {
     @State private var debounceTask: Task<Void, Never>?
     @State private var swapRotation: Double = 0
     @State private var isHistoryPopoverPresented: Bool = false
+    @State private var isQuickCommandsPopoverPresented: Bool = false
+    @State private var quickCommandCustomInstruction: String = ""
     @State private var savedTranslatorSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
 
     @Namespace private var sourceTabNamespace
@@ -338,9 +340,13 @@ public struct MenuBarPopoverView: View {
 
         return HStack(alignment: .center, spacing: 10) {
             HStack(spacing: 7) {
+                Image("MacRayBrandIcon")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 19, height: 19)
                 Circle()
                     .fill(isHealthy ? Color.green : Color.orange)
-                    .frame(width: 7, height: 7)
+                    .frame(width: 6.5, height: 6.5)
                 Text("MacRay")
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
@@ -361,6 +367,19 @@ public struct MenuBarPopoverView: View {
                     }
                     .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: true))
                     .help(isRU ? "Остановить активный запрос (Esc или повтор шортката)" : "Stop active request (Esc or repeat shortcut)")
+                }
+
+                Button {
+                    HapticFeedback.light()
+                    isQuickCommandsPopoverPresented.toggle()
+                } label: {
+                    Image(systemName: "command")
+                }
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: isQuickCommandsPopoverPresented))
+                .keyboardShortcut("k", modifiers: .command)
+                .help(isRU ? "Быстрые команды, раскладка и ИИ-инструкция (⌘K)" : "Quick commands, layout fix & custom AI prompt (⌘K)")
+                .popover(isPresented: $isQuickCommandsPopoverPresented, arrowEdge: .bottom) {
+                    quickCommandsPopoverContent
                 }
 
                 Button {
@@ -1185,6 +1204,208 @@ public struct MenuBarPopoverView: View {
         .environment(\.colorScheme, state.resolvedSwiftUIColorScheme)
         .preferredColorScheme(state.resolvedSwiftUIColorScheme)
     }
+
+    private var quickCommandsPopoverContent: some View {
+        let isRU = state.localizer.languageCode == "ru"
+        let hasInput = !state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let availability = state.aiControlsAvailability()
+        let trimmedPrompt = quickCommandCustomInstruction.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label(
+                    isRU ? "Быстрые команды MacRay" : "MacRay Quick Commands",
+                    systemImage: "sparkles.rectangle.stack"
+                )
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+
+                Spacer()
+
+                Text("⌘K")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.primary.opacity(0.08)))
+            }
+
+            // Free-form custom AI instruction row
+            HStack(spacing: 6) {
+                Image(systemName: "wand.and.stars")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                TextField(
+                    isRU ? "Своя ИИ-инструкция (например: списком, с юмором)…" : "Custom AI instruction (e.g. bullet points)…",
+                    text: $quickCommandCustomInstruction
+                )
+                .textFieldStyle(.plain)
+                .font(.system(size: 12.5))
+                .onSubmit {
+                    guard !trimmedPrompt.isEmpty else { return }
+                    isQuickCommandsPopoverPresented = false
+                    state.triggerCustomInstruction(trimmedPrompt)
+                    quickCommandCustomInstruction = ""
+                }
+                Button {
+                    guard !trimmedPrompt.isEmpty else { return }
+                    isQuickCommandsPopoverPresented = false
+                    state.triggerCustomInstruction(trimmedPrompt)
+                    quickCommandCustomInstruction = ""
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                }
+                .buttonStyle(.plain)
+                .disabled(trimmedPrompt.isEmpty || !hasInput || !availability.canUseStyles)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.045))
+            )
+
+            Divider()
+
+            VStack(spacing: 5) {
+                quickCommandButtonRow(
+                    icon: "globe",
+                    title: isRU ? "Перевести текст" : "Translate Text",
+                    subtitle: isRU ? "Активный каскад ИИ / Apple Offline" : "Run active AI cascade / Apple Offline",
+                    shortcut: state.settings.translateHotkey.displayString,
+                    enabled: hasInput
+                ) {
+                    isQuickCommandsPopoverPresented = false
+                    state.triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
+                }
+
+                quickCommandButtonRow(
+                    icon: "keyboard.badge.eye",
+                    title: isRU ? "Исправить раскладку текста" : "Convert Keyboard Layout",
+                    subtitle: isRU ? "Конвертировать ошибочный набор EN ↔ RU" : "Fix mistyped EN ↔ RU layout in input",
+                    shortcut: state.settings.convertWordHotkey.displayString,
+                    enabled: hasInput
+                ) {
+                    isQuickCommandsPopoverPresented = false
+                    state.convertTranslatorInputKeyboardLayout()
+                }
+
+                quickCommandButtonRow(
+                    icon: "text.quote",
+                    title: isRU ? "Вычистить пунктуацию и пробелы" : "Polish Punctuation & Spacing",
+                    subtitle: isRU ? "Убрать двойные пробелы, выровнять скобки и кавычки" : "Clean extra spaces, brackets & quotes",
+                    shortcut: state.settings.symbolFixHotkey.displayString,
+                    enabled: hasInput
+                ) {
+                    isQuickCommandsPopoverPresented = false
+                    state.polishTranslatorInputPunctuation()
+                }
+
+                quickCommandButtonRow(
+                    icon: "checkmark.seal",
+                    title: isRU ? "Грамотнее и чище" : "Fix Grammar & Polish",
+                    subtitle: isRU ? "ИИ-редактура грамматики и естественности" : "Holistic AI grammar & phrasing polish",
+                    shortcut: state.settings.inlineFixHotkey.displayString,
+                    enabled: hasInput && availability.canUseStyles
+                ) {
+                    isQuickCommandsPopoverPresented = false
+                    state.triggerRefinement(.fix)
+                }
+
+                quickCommandButtonRow(
+                    icon: "arrow.down.right.and.arrow.up.left",
+                    title: isRU ? "Сделать короче" : "Make Shorter",
+                    subtitle: isRU ? "Сжать до сути без потери фактов" : "Condense cleanly without losing facts",
+                    shortcut: state.settings.inlineShorterHotkey.displayString,
+                    enabled: hasInput && availability.canUseStyles
+                ) {
+                    isQuickCommandsPopoverPresented = false
+                    state.triggerRefinement(.shorter)
+                }
+
+                quickCommandButtonRow(
+                    icon: "briefcase",
+                    title: isRU ? "Деловой стиль" : "Business Style",
+                    subtitle: isRU ? "Профессиональная деловая подача" : "Executive professional register",
+                    shortcut: isRU ? "Тон" : "Tone",
+                    enabled: hasInput && availability.canUseStyles
+                ) {
+                    isQuickCommandsPopoverPresented = false
+                    state.selectTranslationStyle(.business)
+                }
+
+                quickCommandButtonRow(
+                    icon: "book.pages",
+                    title: isRU ? "Карточка чтения и обратного перевода" : "Reading & Back-Translation Card",
+                    subtitle: isRU ? "Оригинал + перевод + проверка обратного смысла" : "Original + translation + meaning verification",
+                    shortcut: state.settings.inlineReadHotkey.displayString,
+                    enabled: true
+                ) {
+                    isQuickCommandsPopoverPresented = false
+                    state.showInlineSelectionBar(mode: .reading, autoBackTranslate: true)
+                }
+            }
+        }
+        .padding(13)
+        .frame(width: 372)
+        .background(LiquidGlassPopoverCanvas())
+        .overlay {
+            LiquidGlassPopoverBorderOverlay(cornerRadius: 12)
+        }
+        .environment(\.colorScheme, state.resolvedSwiftUIColorScheme)
+        .preferredColorScheme(state.resolvedSwiftUIColorScheme)
+    }
+
+    private func quickCommandButtonRow(
+        icon: String,
+        title: String,
+        subtitle: String,
+        shortcut: String,
+        enabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
+                    .frame(width: 22)
+
+                VStack(alignment: .leading, spacing: 1.5) {
+                    Text(title)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                    Text(subtitle)
+                        .font(.system(size: 11))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 6)
+
+                Text(shortcut)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2.5)
+                    .background(
+                        Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.055))
+                    )
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.60))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1.0 : 0.48)
+    }
 }
 
 // MARK: - Animated Tactile 3D Language Tab Pill & Circular Center Swap Disc
@@ -1245,379 +1466,4 @@ private struct LanguageTabPillView: View {
         .onHover { isHovered = $0 }
         .animation(MacRayMotion.hoverEase, value: isHovered)
     }
-}
-
-
-import SwiftUI
-
-struct MacRayQuickModeStrip: View {
-    @Binding var selectedMode: String
-    let onRunAction: (String) -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Button("Перевод") {
-                selectedMode = "translate"
-                onRunAction("Переведи текст точно и естественно, сохраняя смысл.")
-            }
-            .buttonStyle(.borderedProminent)
-
-            Button("Грамматика") {
-                selectedMode = "grammar"
-                onRunAction("Исправь грамматику, пунктуацию и опечатки, сохранив стиль автора.")
-            }
-            .buttonStyle(.bordered)
-
-            Button("Улучшить") {
-                selectedMode = "polish"
-                onRunAction("Сделай формулировку чище, яснее и выразительнее.")
-            }
-            .buttonStyle(.bordered)
-        }
-    MacRayInWindowTranslateCard()
-}
-
-
-
-
-
-
-
-struct MacRayInWindowTranslateCard: View {
-    @State private var sourceText: String = ""
-    @State private var resultText: String = ""
-    @State private var customPrompt: String = ""
-    @State private var targetLanguage: String = "Русский"
-    @State private var activeAction: String = "Перевод"
-    @State private var isExpanded: Bool = true
-    @State private var isFullScreenText: Bool = false
-    @State private var isTranslating: Bool = false
-    @State private var copiedFeedback: Bool = false
-    @State private var showShortcutsGuide: Bool = true
-    @AppStorage("macraySoftLightCard") private var softLightCard: Bool = true
-
-    private let languages = ["Русский", "English", "Türkçe", "Қазақша", "Deutsch", "Français"]
-
-    private struct QuickCommandItem: Identifiable {
-        let id = UUID()
-        let title: String
-        let shortcutHint: String
-        let description: String
-        let modeName: String
-        let presetPrompt: String
-    }
-
-    private let quickCommands: [QuickCommandItem] = [
-        QuickCommandItem(
-            title: "Перевод",
-            shortcutHint: "⌘↩",
-            description: "Перевести текст на выбранный язык",
-            modeName: "Перевод",
-            presetPrompt: ""
-        ),
-        QuickCommandItem(
-            title: "Раскладка",
-            shortcutHint: "⌥⇧T",
-            description: "Исправить раскладку, пробелы и пунктуацию",
-            modeName: "Грамматика",
-            presetPrompt: "Исправь раскладку клавиатуры, лишние пробелы и пунктуацию"
-        ),
-        QuickCommandItem(
-            title: "Грамматика",
-            shortcutHint: "Правка",
-            description: "Вычистить опечатки, знаки препинания и отступы",
-            modeName: "Грамматика",
-            presetPrompt: ""
-        ),
-        QuickCommandItem(
-            title: "Короче",
-            shortcutHint: "Кратко",
-            description: "Сжать текст до сути без потери смысла",
-            modeName: "Короче",
-            presetPrompt: ""
-        ),
-        QuickCommandItem(
-            title: "Деловой",
-            shortcutHint: "Тон",
-            description: "Переписать в вежливом деловом стиле",
-            modeName: "Деловой",
-            presetPrompt: ""
-        )
-    ]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text("Перевод и правки")
-                    .font(.headline)
-                Spacer()
-                Picker("", selection: $targetLanguage) {
-                    ForEach(languages, id: \.self) { lang in
-                        Text(lang).tag(lang)
-                    }
-                }
-                .labelsHidden()
-                .frame(width: 120)
-
-                Button(showShortcutsGuide ? "Скрыть команды" : "Команды") {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        showShortcutsGuide.toggle()
-                    }
-                }
-                .font(.caption)
-
-                Button(isFullScreenText ? "Свернуть" : "На весь экран") {
-                    withAnimation(.easeInOut(duration: 0.22)) {
-                        isFullScreenText.toggle()
-                    }
-                }
-                .font(.caption)
-            }
-
-            if showShortcutsGuide {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Быстрые команды и раскладка")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("Нажмите команду для запуска")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(quickCommands) { cmd in
-                                Button {
-                                    activeAction = cmd.modeName
-                                    customPrompt = cmd.presetPrompt
-                                    triggerTransform(mode: cmd.modeName)
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        HStack(spacing: 4) {
-                                            Text(cmd.title)
-                                                .font(.caption.weight(.semibold))
-                                            Text(cmd.shortcutHint)
-                                                .font(.caption2.monospaced())
-                                                .padding(.horizontal, 4)
-                                                .padding(.vertical, 1)
-                                                .background(Capsule().fill(Color.primary.opacity(0.08)))
-                                        }
-                                        Text(cmd.description)
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(1)
-                                    }
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 6)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .fill(activeAction == cmd.modeName ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.04))
-                                    )
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8)
-                                            .stroke(activeAction == cmd.modeName ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.08), lineWidth: 1)
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                }
-                .padding(8)
-                .background(
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(softLightCard ? Color(red: 0.955, green: 0.96, blue: 0.97) : Color(nsColor: .controlBackgroundColor).opacity(0.75))
-                )
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-
-            HStack(spacing: 6) {
-                modeButton("Перевод")
-                modeButton("Грамматика")
-                modeButton("Короче")
-                modeButton("Деловой")
-            }
-
-            TextEditor(text: $sourceText)
-                .font(.body)
-                .frame(minHeight: isFullScreenText ? 160 : 72, maxHeight: isFullScreenText ? 260 : 108)
-                .padding(8)
-                .background(
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(softLightCard ? Color(red: 0.965, green: 0.968, blue: 0.975) : Color(nsColor: .controlBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(isTranslating ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.10), lineWidth: isTranslating ? 1.5 : 1)
-                )
-
-            HStack(spacing: 8) {
-                TextField("Своя инструкция или команда...", text: $customPrompt)
-                    .textFieldStyle(.roundedBorder)
-
-                Button(isTranslating ? "Думаю..." : "Запуск") {
-                    triggerTransform(mode: activeAction)
-                }
-                .disabled(isTranslating)
-
-                Button("Из буфера") {
-                    if let pasted = NSPasteboard.general.string(forType: .string), !pasted.isEmpty {
-                        sourceText = pasted
-                        triggerTransform(mode: activeAction)
-                    }
-                }
-
-                Button("Поменять") {
-                    swapSourceAndResult()
-                }
-                .disabled(resultText.isEmpty)
-
-                Button("Очистить") {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        sourceText = ""
-                        resultText = ""
-                        customPrompt = ""
-                    }
-                }
-            }
-
-            if !resultText.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Button(isExpanded ? "Скрыть карточку" : "Раскрыть карточку") {
-                            withAnimation(.easeInOut(duration: 0.22)) {
-                                isExpanded.toggle()
-                            }
-                        }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-
-                        Text("• \(activeAction) → \(targetLanguage)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-
-                        Spacer()
-
-                        Button("В ввод") {
-                            sourceText = resultText
-                        }
-                        .font(.caption)
-
-                        Button(copiedFeedback ? "Скопировано" : "Копировать") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(resultText, forType: .string)
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                copiedFeedback = true
-                            }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    copiedFeedback = false
-                                }
-                            }
-                        }
-                        .font(.caption)
-                    }
-
-                    if isExpanded {
-                        ScrollView {
-                            Text(resultText)
-                                .font(isFullScreenText ? .title3 : .body)
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(10)
-                        }
-                        .frame(maxHeight: isFullScreenText ? 320 : 160)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .fill(softLightCard ? Color(red: 0.96, green: 0.964, blue: 0.972) : Color(nsColor: .underPageBackgroundColor))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(isTranslating ? Color.accentColor.opacity(0.55) : Color.clear, lineWidth: 1.2)
-                        )
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-                }
-            }
-        }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(softLightCard ? Color(red: 0.975, green: 0.977, blue: 0.982) : Color(nsColor: .windowBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(isTranslating ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.08), lineWidth: 1)
-        )
-        .animation(.easeInOut(duration: 0.22), value: resultText.isEmpty)
-        .animation(.easeInOut(duration: 0.22), value: activeAction)
-        .animation(.easeInOut(duration: 0.22), value: isExpanded)
-        .animation(.easeInOut(duration: 0.22), value: isTranslating)
-        .animation(.easeInOut(duration: 0.2), value: showShortcutsGuide)
-    }
-
-    private func modeButton(_ title: String) -> some View {
-        let selected = (activeAction == title)
-        return Button(title) {
-            activeAction = title
-            triggerTransform(mode: title)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(selected ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.05))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(selected ? Color.accentColor : Color.primary.opacity(0.10), lineWidth: 1)
-        )
-    }
-
-    private func swapSourceAndResult() {
-        let currentResult = resultText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !currentResult.isEmpty else { return }
-        withAnimation(.easeInOut(duration: 0.2)) {
-            sourceText = currentResult
-            resultText = ""
-        }
-    }
-
-    private func triggerTransform(mode: String) {
-        let trimmed = sourceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let note = customPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty || !note.isEmpty else { return }
-
-        let baseText = trimmed.isEmpty ? note : trimmed
-        isExpanded = true
-        isTranslating = true
-
-        Task { @MainActor in
-            let output = await computeResult(text: baseText, mode: mode, note: note, lang: targetLanguage)
-            withAnimation(.easeInOut(duration: 0.22)) {
-                resultText = output
-                isTranslating = false
-            }
-        }
-    }
-
-    private func computeResult(text: String, mode: String, note: String, lang: String) async -> String {
-        let promptSuffix = note.isEmpty ? "" : "\nИнструкция: \(note)"
-        switch mode {
-        case "Грамматика":
-            let cleaned = TextTransformEngine().polishPunctuationAndSpacing(text)
-            return "Грамматика и пунктуация (\(lang))\(promptSuffix):\n\(cleaned)"
-        case "Короче":
-            let words = text.split(separator: " ")
-            let shortText = words.count > 18 ? words.prefix(18).joined(separator: " ") + "…" : text
-            return "Кратко (\(lang))\(promptSuffix):\n\(shortText)"
-        case "Деловой":
-            return "Деловой стиль (\(lang))\(promptSuffix):\n\(text)"
-        default:
-            return "Перевод → \(lang)\(promptSuffix):\n\(text)"
-        }
-    }
-}
 }

@@ -210,10 +210,19 @@ public actor GeminiTranslationService: GeminiHTTPClient {
     public static let fallbackModels: [String] = [
         "gemini-2.5-flash",
         "gemini-2.5-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-flash-latest",
         "gemini-2.0-flash",
     ]
 
-    public init() {}
+    private let session: URLSession
+
+    public init() {
+        let config = URLSessionConfiguration.ephemeral
+        config.waitsForConnectivity = false
+        config.httpMaximumConnectionsPerHost = 4
+        self.session = URLSession(configuration: config)
+    }
 
     /// Returns true for Google AI Studio / Vertex AI Express auth keys prefixed with `AQ.`.
     public static func isVertexExpressKey(_ rawKey: String) -> Bool {
@@ -270,6 +279,7 @@ public actor GeminiTranslationService: GeminiHTTPClient {
         1. Return ONLY the plain translated text with no quotes, markdown code blocks, explanations, or extra commentary.
         2. NEVER reply conversationally or ask the user for text.
         3. If the input text is actually written in a different language than \(sourceDesc), translate the actual input text cleanly into \(targetDesc) anyway.
+        4. Translate colloquialisms, slang, anatomical words, and direct everyday speech faithfully at their exact natural register without self-censorship or euphemisms (e.g. direct colloquial RU "попа"/"жопа" -> "ass"/"butt" according to context).
         """
         return try await translateWithPrompt(
             systemPrompt: systemPrompt,
@@ -310,15 +320,17 @@ public actor GeminiTranslationService: GeminiHTTPClient {
                 ]
             ],
             "generationConfig": [
-                "temperature": 0.2,
+                "temperature": 0.25,
+            ],
+            "safetySettings": [
+                ["category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_ONLY_HIGH"],
+                ["category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_ONLY_HIGH"],
+                ["category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_ONLY_HIGH"],
+                ["category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_ONLY_HIGH"],
             ],
         ]
 
         let bodyData = try JSONSerialization.data(withJSONObject: payload)
-        let config = URLSessionConfiguration.ephemeral
-        config.waitsForConnectivity = false
-        let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
 
         var modelsToTry: [String] = []
         if let preferred = preferredModel?.trimmingCharacters(in: .whitespacesAndNewlines), !preferred.isEmpty {
@@ -380,7 +392,11 @@ public actor GeminiTranslationService: GeminiHTTPClient {
                     )
                     lastError = providerErr
 
-                    if http.statusCode == 404 || http.statusCode == 429 {
+                    if http.statusCode == 404 {
+                        shouldTryNextModel = true
+                        continue
+                    }
+                    if http.statusCode == 429 {
                         shouldTryNextModel = true
                         break
                     }
