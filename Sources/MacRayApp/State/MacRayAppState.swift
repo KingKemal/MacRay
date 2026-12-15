@@ -2003,6 +2003,44 @@ public final class MacRayAppState {
         }
     }
 
+    public func selectTranslatorSourceLanguage(_ code: String) {
+        HapticFeedback.light()
+        let resolved = TranslatorLanguageLogic.resolveLanguageTabSelection(
+            newSource: code,
+            currentSource: settings.translationSourceLanguage,
+            currentTarget: settings.translationTargetLanguage,
+            primaryLanguageCode: settings.primaryLanguageCode,
+            secondaryLanguageCode: settings.secondaryLanguageCode
+        )
+        withAnimation(MacRayMotion.selectionSpring) {
+            settings.translationSourceLanguage = resolved.source
+            settings.translationTargetLanguage = resolved.target
+        }
+        inlineBackTranslationText = nil
+        lastTranslatedSignature = nil
+        persistSettings()
+        triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
+    }
+
+    public func selectTranslatorTargetLanguage(_ code: String) {
+        HapticFeedback.light()
+        let resolved = TranslatorLanguageLogic.resolveLanguageTabSelection(
+            newTarget: code,
+            currentSource: settings.translationSourceLanguage,
+            currentTarget: settings.translationTargetLanguage,
+            primaryLanguageCode: settings.primaryLanguageCode,
+            secondaryLanguageCode: settings.secondaryLanguageCode
+        )
+        withAnimation(MacRayMotion.selectionSpring) {
+            settings.translationSourceLanguage = resolved.source
+            settings.translationTargetLanguage = resolved.target
+        }
+        inlineBackTranslationText = nil
+        lastTranslatedSignature = nil
+        persistSettings()
+        triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
+    }
+
     public func pasteClipboardIntoTranslator() {
         if let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !clip.isEmpty {

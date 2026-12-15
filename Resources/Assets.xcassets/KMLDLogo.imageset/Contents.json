@@ -1,33 +1,24 @@
 {
-  "images": [
+  "images" : [
     {
-      "filename": "KMLDLogo.png",
-      "idiom": "universal",
-      "appearances": [
-        {
-          "appearance": "luminosity",
-          "value": "light"
-        }
-      ]
+      "filename" : "KMLDLogo.png",
+      "idiom" : "universal",
+      "scale" : "2x"
     },
     {
-      "filename": "KMLDLogoDark.png",
-      "idiom": "universal",
-      "appearances": [
+      "appearances" : [
         {
-          "appearance": "luminosity",
-          "value": "dark"
+          "appearance" : "luminosity",
+          "value" : "dark"
         }
-      ]
-    },
-    {
-      "filename": "StatusBarTranslateTemplate.png",
-      "idiom": "universal",
-      "scale": "2x"
+      ],
+      "filename" : "KMLDLogoDark.png",
+      "idiom" : "universal",
+      "scale" : "2x"
     }
   ],
-  "info": {
-    "author": "xcode",
-    "version": 1
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
   }
 }

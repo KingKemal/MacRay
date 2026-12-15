@@ -68,18 +68,18 @@ public struct GlassSectionCard<Content: View>: View {
                 shape
                     .fill(
                         colorScheme == .dark
-                            ? Color(red: 0.09, green: 0.13, blue: 0.22).opacity(0.62)
-                            : Color.white.opacity(0.88)
+                            ? AppleLiquidGlassTokens.darkCardSurface.opacity(0.76)
+                            : AppleLiquidGlassTokens.softLightCardSurface.opacity(0.90)
                     )
                 if colorScheme == .light {
-                    shape.strokeBorder(Color.black.opacity(0.085), lineWidth: 0.75)
+                    shape.strokeBorder(Color.black.opacity(0.08), lineWidth: 0.75)
                     shape
                         .inset(by: 0.75)
                         .strokeBorder(
                             LinearGradient(
                                 stops: [
-                                    .init(color: Color.white.opacity(0.98), location: 0.0),
-                                    .init(color: Color.white.opacity(0.22), location: 0.35),
+                                    .init(color: AppleLiquidGlassTokens.softLightCardSurface.opacity(0.92), location: 0.0),
+                                    .init(color: AppleLiquidGlassTokens.softLightCardSurface.opacity(0.24), location: 0.35),
                                     .init(color: Color.clear, location: 1.0),
                                 ],
                                 startPoint: .top,

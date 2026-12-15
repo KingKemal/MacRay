@@ -93,6 +93,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     }
 
     private func applyFadeTransitionIfVisible(to view: NSView?) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         guard let view, view.window?.isVisible == true else { return }
         view.wantsLayer = true
         guard let layer = view.layer else { return }
@@ -166,6 +167,16 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
 
         InlineSelectionBarController.shared.applyAppearance(concrete, animated: animated && appearanceChanged)
 
+        if let concrete, let dynamicIcon = NSImage(named: "MacRayBrandIcon") {
+            let renderedDockIcon = NSImage(size: NSSize(width: 512, height: 512))
+            renderedDockIcon.lockFocus()
+            concrete.performAsCurrentDrawingAppearance {
+                dynamicIcon.draw(in: NSRect(x: 0, y: 0, width: 512, height: 512))
+            }
+            renderedDockIcon.unlockFocus()
+            NSApp.applicationIconImage = renderedDockIcon
+        }
+
         CATransaction.commit()
     }
 
@@ -235,63 +246,67 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         button.title = state.settings.showLayoutBadgeInMenuBar ? " \(state.activeLayoutBadge)" : ""
     }
 
-    /// Vector Retina template icon (`isTemplate = true`, full-opacity black strokes, zero translucent fills)
-    /// so macOS renders 100% crisp dark ink on light menu bars and 100% crisp white ink on dark menu bars.
+    /// Loads `StatusBarTranslateTemplate` (`18×18 pt` `@1x`/`@2x`, `isTemplate = true`) from Assets.xcassets
+    /// (with an identical vector two-bubbles + `⇄` fallback for headless test targets) so macOS renders
+    /// crisp dark ink on light menu bars and crisp white ink on dark menu bars without washout or blur.
     private static func makeCrispStatusBarTemplateIcon(showAttentionDot: Bool) -> NSImage {
         let size = NSSize(width: 18, height: 18)
-        let img = NSImage(size: size, flipped: false) { _ in
-            NSColor.black.setStroke()
-            NSColor.black.setFill()
+        let baseAsset = NSImage(named: "StatusBarTranslateTemplate")
+        if let baseAsset, !showAttentionDot {
+            let copy = (baseAsset.copy() as? NSImage) ?? baseAsset
+            copy.size = size
+            copy.isTemplate = true
+            return copy
+        }
 
-            // Outer pixel-aligned rounded keycap / translation badge frame
-            let frameRect = NSRect(x: 1.25, y: 2.25, width: 15.5, height: 13.5)
-            let border = NSBezierPath(roundedRect: frameRect, xRadius: 3.6, yRadius: 3.6)
-            border.lineWidth = 1.65
-            border.stroke()
+        let img = NSImage(size: size, flipped: true) { rect in
+            if let baseAsset {
+                baseAsset.draw(in: rect)
+            } else {
+                NSColor.black.setStroke()
+                let stroke: CGFloat = 1.3
+                let backRect = NSRect(x: 1.5, y: 1.8, width: 9.7, height: 7.9)
+                let backBody = NSBezierPath(roundedRect: backRect, xRadius: 2.3, yRadius: 2.3)
+                backBody.lineWidth = stroke
+                backBody.stroke()
 
-            // Crisp geometric KMLD "K-Ray" mark on the left + translation ray lines on the right
-            let kStem = NSBezierPath()
-            kStem.lineWidth = 1.75
-            kStem.lineCapStyle = .round
-            kStem.lineJoinStyle = .round
-            kStem.move(to: NSPoint(x: 5.0, y: 5.4))
-            kStem.line(to: NSPoint(x: 5.0, y: 12.6))
-            kStem.stroke()
+                let frontRect = NSRect(x: 5.8, y: 6.1, width: 10.8, height: 8.6)
+                let frontBody = NSBezierPath(roundedRect: frontRect, xRadius: 2.4, yRadius: 2.4)
+                NSGraphicsContext.current?.cgContext.saveGState()
+                NSGraphicsContext.current?.cgContext.setBlendMode(.clear)
+                frontBody.fill()
+                frontBody.lineWidth = stroke * 1.5
+                frontBody.stroke()
+                NSGraphicsContext.current?.cgContext.restoreGState()
 
-            let kArms = NSBezierPath()
-            kArms.lineWidth = 1.65
-            kArms.lineCapStyle = .round
-            kArms.lineJoinStyle = .round
-            kArms.move(to: NSPoint(x: 9.6, y: 12.5))
-            kArms.line(to: NSPoint(x: 5.3, y: 8.9))
-            kArms.line(to: NSPoint(x: 9.6, y: 5.5))
-            kArms.stroke()
+                NSColor.black.setStroke()
+                frontBody.lineWidth = stroke
+                frontBody.stroke()
 
-            // Bidirectional translation indicator bars on the right half
-            let rayTop = NSBezierPath()
-            rayTop.lineWidth = 1.55
-            rayTop.lineCapStyle = .round
-            rayTop.move(to: NSPoint(x: 11.4, y: 11.0))
-            rayTop.line(to: NSPoint(x: 14.0, y: 11.0))
-            rayTop.stroke()
+                let cx = frontRect.midX
+                let cy = frontRect.midY
+                let half: CGFloat = 2.8
+                let dy: CGFloat = 1.55
+                let arrows = NSBezierPath()
+                arrows.lineWidth = 1.15
+                arrows.lineCapStyle = .round
+                arrows.lineJoinStyle = .round
+                arrows.move(to: NSPoint(x: cx - half, y: cy - dy))
+                arrows.line(to: NSPoint(x: cx + half, y: cy - dy))
+                arrows.move(to: NSPoint(x: cx + half - 1.3, y: cy - dy - 1.1))
+                arrows.line(to: NSPoint(x: cx + half, y: cy - dy))
+                arrows.line(to: NSPoint(x: cx + half - 1.3, y: cy - dy + 1.1))
 
-            let rayMid = NSBezierPath()
-            rayMid.lineWidth = 1.55
-            rayMid.lineCapStyle = .round
-            rayMid.move(to: NSPoint(x: 10.6, y: 9.0))
-            rayMid.line(to: NSPoint(x: 14.0, y: 9.0))
-            rayMid.stroke()
-
-            let rayBot = NSBezierPath()
-            rayBot.lineWidth = 1.55
-            rayBot.lineCapStyle = .round
-            rayBot.move(to: NSPoint(x: 11.4, y: 7.0))
-            rayBot.line(to: NSPoint(x: 14.0, y: 7.0))
-            rayBot.stroke()
+                arrows.move(to: NSPoint(x: cx + half, y: cy + dy))
+                arrows.line(to: NSPoint(x: cx - half, y: cy + dy))
+                arrows.move(to: NSPoint(x: cx - half + 1.3, y: cy + dy - 1.1))
+                arrows.line(to: NSPoint(x: cx - half, y: cy + dy))
+                arrows.line(to: NSPoint(x: cx - half + 1.3, y: cy + dy + 1.1))
+                arrows.stroke()
+            }
 
             if showAttentionDot {
-                let dotRect = NSRect(x: 13.2, y: 12.6, width: 3.8, height: 3.8)
-                // Clear halo around attention dot for instant legibility
+                let dotRect = NSRect(x: 13.4, y: 1.2, width: 3.6, height: 3.6)
                 NSGraphicsContext.current?.cgContext.setBlendMode(.clear)
                 NSBezierPath(ovalIn: dotRect.insetBy(dx: -0.9, dy: -0.9)).fill()
                 NSGraphicsContext.current?.cgContext.setBlendMode(.normal)
@@ -751,7 +766,8 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         sourceText: String,
         outputText: String,
         isSettingsOrOnboarding: Bool,
-        isExpandedReadingMode: Bool
+        isExpandedReadingMode: Bool,
+        allowShrink: Bool = true
     ) {
         guard !isUserActivelyResizing, !isSettingsOrOnboarding, !isExpandedReadingMode else { return }
         let activeScreen = (floatingPanel?.isVisible == true ? floatingPanel?.screen : statusItem?.button?.window?.screen)
@@ -762,10 +778,14 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             baselineSize: CGSize(width: userPreferredBaselineSize.width, height: userPreferredBaselineSize.height),
             visibleScreenSize: visibleSize
         )
-        let target = NSSize(width: recommended.width, height: recommended.height)
         let previousSize = currentSize
-        if abs(previousSize.width - target.width) > 8 || abs(previousSize.height - target.height) > 10 {
-            updatePopoverSize(target, animated: true)
+        let target = NSSize(
+            width: allowShrink ? recommended.width : max(previousSize.width, recommended.width),
+            height: allowShrink ? recommended.height : max(previousSize.height, recommended.height)
+        )
+        if abs(previousSize.width - target.width) > 14 || abs(previousSize.height - target.height) > 16 {
+            let shouldAnimate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            updatePopoverSize(target, animated: shouldAnimate)
             logWindowEvent("autoSize srcChars=\(sourceText.count) outChars=\(outputText.count) from=\(formatSize(previousSize)) to=\(formatSize(target))")
         }
     }

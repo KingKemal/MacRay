@@ -2,6 +2,13 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.23] (48) - 2026-12-15
+
+### Added & Changed
+
+- Единый визуал переводчика с двумя перекрывающимися пузырями и знаком обмена (⇄) для macOS и iOS (1024×1024 Light/Dark), чёткий шаблонный значок статус-бара StatusBarTranslateTemplate@2x (18×18 pt), мягкая светлая (#F2F4F9 / #FBFAFE) и тёмная (#161822 / #1E1C26) темы без белых вспышек, защита от коллизий RU→RU / EN→EN и авто-миграция моделей Gemini без HTTP 404
+
+
 ## [2.3.22] (47) - 2026-12-15
 
 ### Added & Changed

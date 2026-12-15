@@ -199,18 +199,38 @@ public struct MenuBarPopoverView: View {
         }
         .onChange(of: state.translatorOutputText) { _, newOutput in
             StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
+            let isActivelyGenerating = state.isTranslatingInPopover || state.isStreamingAI
             StatusBarPopoverController.shared.adjustAutoSizeIfNeeded(
                 sourceText: state.translatorSourceText,
                 outputText: newOutput,
                 isSettingsOrOnboarding: state.isShowingSettingsInWindow || state.showOnboarding,
-                isExpandedReadingMode: state.isExpandedReadingMode
+                isExpandedReadingMode: state.isExpandedReadingMode,
+                allowShrink: !isActivelyGenerating
             )
         }
-        .onChange(of: state.isTranslatingInPopover) { _, _ in
+        .onChange(of: state.isTranslatingInPopover) { _, isBusy in
             StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
+            if !isBusy && !state.isStreamingAI {
+                StatusBarPopoverController.shared.adjustAutoSizeIfNeeded(
+                    sourceText: state.translatorSourceText,
+                    outputText: state.translatorOutputText,
+                    isSettingsOrOnboarding: state.isShowingSettingsInWindow || state.showOnboarding,
+                    isExpandedReadingMode: state.isExpandedReadingMode,
+                    allowShrink: true
+                )
+            }
         }
-        .onChange(of: state.isStreamingAI) { _, _ in
+        .onChange(of: state.isStreamingAI) { _, streaming in
             StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
+            if !streaming && !state.isTranslatingInPopover {
+                StatusBarPopoverController.shared.adjustAutoSizeIfNeeded(
+                    sourceText: state.translatorSourceText,
+                    outputText: state.translatorOutputText,
+                    isSettingsOrOnboarding: state.isShowingSettingsInWindow || state.showOnboarding,
+                    isExpandedReadingMode: state.isExpandedReadingMode,
+                    allowShrink: true
+                )
+            }
         }
         .onChange(of: state.isTranslatorPinned) { _, _ in
             StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
@@ -543,12 +563,7 @@ public struct MenuBarPopoverView: View {
                                     matchedID: "sourceActivePill",
                                     namespace: sourceTabNamespace
                                 ) {
-                                    HapticFeedback.light()
-                                    withAnimation(MacRayMotion.selectionSpring) {
-                                        state.settings.translationSourceLanguage = tab.code
-                                    }
-                                    state.persistSettings()
-                                    state.triggerPopoverTranslation(clearStaleOutput: true)
+                                    state.selectTranslatorSourceLanguage(tab.code)
                                 }
                             }
 
@@ -572,12 +587,7 @@ public struct MenuBarPopoverView: View {
                                     matchedID: "targetActivePill",
                                     namespace: targetTabNamespace
                                 ) {
-                                    HapticFeedback.light()
-                                    withAnimation(MacRayMotion.selectionSpring) {
-                                        state.settings.translationTargetLanguage = tab.code
-                                    }
-                                    state.persistSettings()
-                                    state.triggerPopoverTranslation(clearStaleOutput: true)
+                                    state.selectTranslatorTargetLanguage(tab.code)
                                 }
                             }
 
@@ -608,22 +618,12 @@ public struct MenuBarPopoverView: View {
         let isOther = !visibleSourceTabs.contains(where: { $0.code == state.settings.translationSourceLanguage })
         return Menu {
             Button("✨ Auto") {
-                HapticFeedback.light()
-                withAnimation(MacRayMotion.selectionSpring) {
-                    state.settings.translationSourceLanguage = "auto"
-                }
-                state.persistSettings()
-                state.triggerPopoverTranslation(clearStaleOutput: true)
+                state.selectTranslatorSourceLanguage("auto")
             }
             Divider()
             ForEach(TranslatorLanguageOption.allSupported) { lang in
                 Button(lang.menuDisplayTitle) {
-                    HapticFeedback.light()
-                    withAnimation(MacRayMotion.selectionSpring) {
-                        state.settings.translationSourceLanguage = lang.code
-                    }
-                    state.persistSettings()
-                    state.triggerPopoverTranslation(clearStaleOutput: true)
+                    state.selectTranslatorSourceLanguage(lang.code)
                 }
             }
         } label: {
@@ -643,12 +643,7 @@ public struct MenuBarPopoverView: View {
         return Menu {
             ForEach(TranslatorLanguageOption.allSupported) { lang in
                 Button(lang.menuDisplayTitle) {
-                    HapticFeedback.light()
-                    withAnimation(MacRayMotion.selectionSpring) {
-                        state.settings.translationTargetLanguage = lang.code
-                    }
-                    state.persistSettings()
-                    state.triggerPopoverTranslation(clearStaleOutput: true)
+                    state.selectTranslatorTargetLanguage(lang.code)
                 }
             }
         } label: {
@@ -935,8 +930,8 @@ public struct MenuBarPopoverView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             colorScheme == .dark
-                ? Color(red: 0.08, green: 0.12, blue: 0.21).opacity(0.56)
-                : Color.white.opacity(0.86)
+                ? AppleLiquidGlassTokens.darkCardSurface.opacity(0.76)
+                : AppleLiquidGlassTokens.softLightCardSurface.opacity(0.90)
         )
     }
 
@@ -991,8 +986,8 @@ public struct MenuBarPopoverView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             colorScheme == .dark
-                ? Color(red: 0.05, green: 0.08, blue: 0.15).opacity(0.68)
-                : Color(red: 0.96, green: 0.98, blue: 1.00).opacity(0.76)
+                ? AppleLiquidGlassTokens.darkCanvasBase.opacity(0.82)
+                : AppleLiquidGlassTokens.softLightCanvasBase.opacity(0.86)
         )
     }
 

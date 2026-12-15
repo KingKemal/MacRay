@@ -184,7 +184,7 @@ public final class InlineSelectionBarController: NSObject, NSWindowDelegate {
 
     public func applyAppearance(_ appearance: NSAppearance?, animated: Bool) {
         guard let panel else { return }
-        if animated && panel.isVisible, let layer = panel.contentView?.layer {
+        if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && panel.isVisible, let layer = panel.contentView?.layer {
             let fade = CATransition()
             fade.type = .fade
             fade.duration = 0.18
@@ -405,11 +405,7 @@ struct InlineSelectionBarView: View {
             Menu {
                 ForEach(TranslatorLanguageOption.allSupported) { option in
                     Button {
-                        HapticFeedback.light()
-                        state.settings.translationTargetLanguage = option.code
-                        state.inlineBackTranslationText = nil
-                        state.persistSettings()
-                        state.triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
+                        state.selectTranslatorTargetLanguage(option.code)
                     } label: {
                         if state.settings.translationTargetLanguage == option.code {
                             Label(option.menuDisplayTitle, systemImage: "checkmark")
@@ -683,7 +679,11 @@ struct InlineSelectionBarView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.72))
+                .fill(
+                    colorScheme == .dark
+                        ? AppleLiquidGlassTokens.darkCardSurface.opacity(0.76)
+                        : AppleLiquidGlassTokens.softLightCardSurface.opacity(0.88)
+                )
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -821,7 +821,11 @@ struct InlineSelectionBarView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.76))
+                    .fill(
+                        colorScheme == .dark
+                            ? AppleLiquidGlassTokens.darkCardSurface.opacity(0.76)
+                            : AppleLiquidGlassTokens.softLightCardSurface.opacity(0.90)
+                    )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)

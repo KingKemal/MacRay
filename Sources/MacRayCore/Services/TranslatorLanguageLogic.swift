@@ -162,6 +162,49 @@ public enum TranslatorLanguageLogic {
         return currentTarget == "ru" ? "en" : "ru"
     }
 
+    /// Resolves manual source/target tab selection so picking the same language on both sides (e.g. `RU -> RU` or `EN -> EN`)
+    /// automatically swaps the opposite side to the previous language (or complementary `primary`/`secondary` language).
+    public static func resolveLanguageTabSelection(
+        newSource: String? = nil,
+        newTarget: String? = nil,
+        currentSource: String,
+        currentTarget: String,
+        primaryLanguageCode: String = "en",
+        secondaryLanguageCode: String = "ru"
+    ) -> (source: String, target: String) {
+        if let src = newSource {
+            guard src != "auto", src == currentTarget else {
+                return (src, currentTarget)
+            }
+            if currentSource != "auto" && currentSource != src {
+                return (src, currentSource)
+            }
+            let fallbackTarget: String = {
+                if src == secondaryLanguageCode && primaryLanguageCode != src { return primaryLanguageCode }
+                if src == primaryLanguageCode && secondaryLanguageCode != src { return secondaryLanguageCode }
+                return src == "ru" ? "en" : "ru"
+            }()
+            return (src, fallbackTarget)
+        }
+
+        if let dst = newTarget {
+            guard currentSource != "auto", currentSource == dst else {
+                return (currentSource, dst)
+            }
+            if currentTarget != dst {
+                return (currentTarget, dst)
+            }
+            let fallbackSource: String = {
+                if dst == secondaryLanguageCode && primaryLanguageCode != dst { return primaryLanguageCode }
+                if dst == primaryLanguageCode && secondaryLanguageCode != dst { return secondaryLanguageCode }
+                return dst == "ru" ? "en" : "ru"
+            }()
+            return (fallbackSource, dst)
+        }
+
+        return (currentSource, currentTarget)
+    }
+
     /// Combines unambiguous script-ratio detection (for short Thai/Cyrillic/CJK/Arabic phrases)
     /// with Apple's `NLLanguageRecognizer` hypothesis probability.
     public static func detectLanguageWithConfidence(for text: String) -> (code: String?, confidence: Double) {

@@ -331,7 +331,7 @@ public enum MacRayAIProvider: String, Codable, CaseIterable, Identifiable, Hasha
     public var presetModels: [String] {
         switch self {
         case .groq: return ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]
-        case .gemini: return ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-3.5-flash-lite"]
+        case .gemini: return ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-flash-lite-latest"]
         case .openRouter: return ["openrouter/free", "google/gemma-3-27b-it:free"]
         case .mistral: return ["mistral-small-latest", "mistral-large-latest"]
         case .openAI: return ["gpt-4o-mini", "gpt-4.1-mini"]
@@ -831,10 +831,26 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.aiCascadeOrder = Self.normalizedCascadeOrder(rawOrder)
         var loadedModels = try c.decodeIfPresent([String: String].self, forKey: .aiProviderModels) ?? [:]
         var loadedStates = try c.decodeIfPresent([String: APIKeyVerificationState].self, forKey: .aiProviderVerificationStates) ?? [:]
-        // Migrate deprecated OpenRouter free slug cleanly
+        // Migrate deprecated OpenRouter & non-existent/retired Gemini model slugs cleanly (prevents HTTP 404)
         if loadedModels[MacRayAIProvider.openRouter.rawValue] == "meta-llama/llama-3.3-70b-instruct:free" {
             loadedModels[MacRayAIProvider.openRouter.rawValue] = MacRayAIProvider.openRouter.defaultModel
             loadedStates[MacRayAIProvider.openRouter.rawValue] = .untested
+        }
+        let retiredGeminiSlugs: Set<String> = [
+            "gemini-3.5-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-1.5-flash",
+            "gemini-1.5-flash-8b",
+            "gemini-1.5-pro",
+            "gemini-1.0-pro",
+            "gemini-2.0-flash-exp",
+        ]
+        if let savedGem = loadedModels[MacRayAIProvider.gemini.rawValue]?.trimmingCharacters(in: .whitespacesAndNewlines),
+           retiredGeminiSlugs.contains(savedGem.lowercased()) {
+            loadedModels[MacRayAIProvider.gemini.rawValue] = MacRayAIProvider.gemini.defaultModel
+            if loadedStates[MacRayAIProvider.gemini.rawValue] == .failed {
+                loadedStates[MacRayAIProvider.gemini.rawValue] = .untested
+            }
         }
         self.aiProviderModels = loadedModels
         self.aiProviderBaseURLs = try c.decodeIfPresent([String: String].self, forKey: .aiProviderBaseURLs) ?? [:]

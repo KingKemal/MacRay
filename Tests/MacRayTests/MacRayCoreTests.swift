@@ -1670,6 +1670,32 @@ struct UpdateDonationLocalizationTests {
         let afterClearAll = await logger.recentLines(limit: 20, errorsAndWarningsOnly: false)
         #expect(afterClearAll.count == 1)
         #expect(afterClearAll.first?.contains("Log cleared by user") == true)
+
+        // 4. Manual language tab selection prevents accidental RU->RU / EN->EN collisions by auto-flipping opposite side
+        let pickedTargetRU = TranslatorLanguageLogic.resolveLanguageTabSelection(
+            newTarget: "ru",
+            currentSource: "ru",
+            currentTarget: "en"
+        )
+        #expect(pickedTargetRU.source == "en")
+        #expect(pickedTargetRU.target == "ru")
+
+        let pickedSourceEN = TranslatorLanguageLogic.resolveLanguageTabSelection(
+            newSource: "en",
+            currentSource: "ru",
+            currentTarget: "en"
+        )
+        #expect(pickedSourceEN.source == "en")
+        #expect(pickedSourceEN.target == "ru")
+
+        // 5. Gemini model slug auto-migration eliminates HTTP 404 from retired/non-existent model slugs
+        #expect(MacRayAIProvider.gemini.defaultModel == "gemini-2.5-flash-lite")
+        #expect(!MacRayAIProvider.gemini.presetModels.contains("gemini-3.5-flash-lite"))
+        let staleGeminiJSON = #"{"aiProviderModels":{"gemini":"gemini-3.5-flash-lite"},"aiProviderVerificationStates":{"gemini":"failed"}}"#
+        if let migrated = try? JSONDecoder().decode(MacRaySettings.self, from: Data(staleGeminiJSON.utf8)) {
+            #expect(migrated.modelName(for: .gemini) == "gemini-2.5-flash-lite")
+            #expect(migrated.verificationState(for: .gemini) == .untested)
+        }
     }
 
     @Test("Every v1.3 localization key has non-empty EN, RU, and TH translations")

@@ -122,19 +122,19 @@ public struct LiquidGlassPopoverCanvas: View {
                 colorScheme: colorScheme
             )
 
-            // Dark Liquid Glass atmosphere layer
+            // Dark Liquid Glass atmosphere layer (#161822 -> #1E1C26)
             ZStack {
                 LinearGradient(
                     colors: [
-                        Color(red: 0.04, green: 0.06, blue: 0.11).opacity(0.66),
-                        Color(red: 0.06, green: 0.10, blue: 0.18).opacity(0.58),
+                        AppleLiquidGlassTokens.darkCanvasBase.opacity(0.86),
+                        AppleLiquidGlassTokens.darkCardSurface.opacity(0.80),
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
                 RadialGradient(
                     colors: [
-                        Color.cyan.opacity(0.11),
+                        Color(red: 116 / 255, green: 143 / 255, blue: 252 / 255).opacity(0.10),
                         Color.clear,
                     ],
                     center: .topLeading,
@@ -143,7 +143,7 @@ public struct LiquidGlassPopoverCanvas: View {
                 )
                 RadialGradient(
                     colors: [
-                        Color.blue.opacity(0.09),
+                        Color(red: 177 / 255, green: 151 / 255, blue: 252 / 255).opacity(0.08),
                         Color.clear,
                     ],
                     center: .bottomTrailing,
@@ -154,19 +154,19 @@ public struct LiquidGlassPopoverCanvas: View {
             .opacity(isDark ? 1.0 : 0.0)
             .allowsHitTesting(false)
 
-            // Light Liquid Glass frosted veil layer
+            // Soft Light Liquid Glass frosted veil layer (#FBFAFE -> #F2F4F9, zero pure white flashes)
             ZStack {
                 LinearGradient(
                     colors: [
-                        Color(red: 0.95, green: 0.97, blue: 1.00).opacity(0.91),
-                        Color(red: 0.89, green: 0.93, blue: 0.98).opacity(0.85),
+                        AppleLiquidGlassTokens.softLightCardSurface.opacity(0.94),
+                        AppleLiquidGlassTokens.softLightCanvasBase.opacity(0.92),
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
                 RadialGradient(
                     colors: [
-                        Color.blue.opacity(0.05),
+                        Color(red: 59 / 255, green: 91 / 255, blue: 219 / 255).opacity(0.045),
                         Color.clear,
                     ],
                     center: .topLeading,
@@ -179,7 +179,7 @@ public struct LiquidGlassPopoverCanvas: View {
         }
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(isDark ? Color.white.opacity(0.18) : Color.white.opacity(0.96))
+                .fill(isDark ? Color.white.opacity(0.14) : AppleLiquidGlassTokens.softLightCardSurface.opacity(0.82))
                 .frame(height: 1.0)
         }
         .animation(MacRayMotion.themeFade, value: isDark)
@@ -208,8 +208,8 @@ public struct LiquidGlassPopoverBorderOverlay: View {
                     .strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: Color.white.opacity(0.96), location: 0.0),
-                                .init(color: Color.white.opacity(0.35), location: 0.35),
+                                .init(color: AppleLiquidGlassTokens.softLightCardSurface.opacity(0.86), location: 0.0),
+                                .init(color: AppleLiquidGlassTokens.softLightCardSurface.opacity(0.32), location: 0.35),
                                 .init(color: Color.clear, location: 1.0),
                             ],
                             startPoint: .top,
@@ -261,6 +261,14 @@ private struct AppleGlassEffectModifier<S: InsettableShape>: ViewModifier {
 }
 
 enum AppleLiquidGlassTokens {
+    /// Unified Soft Light palette (#F2F4F9 canvas / #FBFAFE elevated card — zero harsh pure white)
+    static let softLightCanvasBase = Color(red: 242 / 255, green: 244 / 255, blue: 249 / 255)   // #F2F4F9
+    static let softLightCardSurface = Color(red: 251 / 255, green: 250 / 255, blue: 254 / 255)  // #FBFAFE
+
+    /// Unified Dark palette (#161822 canvas / #1E1C26 elevated card)
+    static let darkCanvasBase = Color(red: 22 / 255, green: 24 / 255, blue: 34 / 255)           // #161822
+    static let darkCardSurface = Color(red: 30 / 255, green: 28 / 255, blue: 38 / 255)          // #1E1C26
+
     /// Pure vibrant Apple System Blue (`#007AFF` Light / `#0A84FF` Dark).
     static func systemBlue(colorScheme: ColorScheme) -> Color {
         colorScheme == .dark
@@ -316,9 +324,9 @@ enum AppleLiquidGlassTokens {
             if isHovered { return Color.white.opacity(0.12) }
             return Color.white.opacity(0.08)
         } else {
-            if isPressed { return Color.white.opacity(0.74) }
-            if isHovered { return Color.white.opacity(0.95) }
-            return Color.white.opacity(0.86)
+            if isPressed { return softLightCanvasBase.opacity(0.84) }
+            if isHovered { return softLightCardSurface.opacity(0.95) }
+            return softLightCardSurface.opacity(0.88)
         }
     }
 
