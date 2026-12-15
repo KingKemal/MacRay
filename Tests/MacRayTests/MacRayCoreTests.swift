@@ -378,7 +378,7 @@ struct TranslatorRoutingTests {
         // 2. Classic AIza vs Vertex AI Express AQ. endpoint routing
         #expect(GeminiTranslationService.isVertexExpressKey("AQ.Ab8RN6DemoKey") == true)
         #expect(GeminiTranslationService.isVertexExpressKey("AIzaSyDemoKey") == false)
-        #expect(GeminiTranslationService.fallbackModels == ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"])
+        #expect(GeminiTranslationService.fallbackModels == ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.0-flash"])
 
         let aqEndpoints = GeminiTranslationService.buildCandidateEndpoints(forKey: "AQ.Ab8RN6DemoKey", model: "gemini-2.5-flash")
         #expect(aqEndpoints.count == 2)
