@@ -650,7 +650,6 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         panel.appearance = concreteNSAppearance(for: currentThemeMode, systemIsDark: currentSystemIsDark)
         positionPanel(panel, size: clamped, forceCenter: forceCenter, animated: panel.isVisible)
         panel.invalidateShadow()
-        NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
     }
 
