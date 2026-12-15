@@ -453,19 +453,19 @@ public struct MenuBarPopoverView: View {
 
                 Button {
                     withAnimation(MacRayMotion.selectionSpring) {
-                        if state.isFloatingPanelDetached {
-                            state.toggleFloatingDetached()
-                        } else {
-                            state.toggleTranslatorPin()
-                        }
+                        state.toggleTranslatorPin()
                     }
                 } label: {
-                    Image(systemName: (state.isTranslatorPinned || state.isFloatingPanelDetached) ? "pin.fill" : "pin")
+                    Image(systemName: state.isTranslatorPinned ? "pin.fill" : "pin")
                 }
-                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.isTranslatorPinned || state.isFloatingPanelDetached))
-                .help(state.t("translator.pin"))
+                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.isTranslatorPinned))
+                .help(
+                    isRU
+                        ? "\(state.t("translator.pin")) (правый клик — \(state.isFloatingPanelDetached ? "вернуть в поповер" : "открепить как окно"))"
+                        : "\(state.t("translator.pin")) (right-click to \(state.isFloatingPanelDetached ? "dock to Menu Bar" : "detach as window"))"
+                )
                 .contextMenu {
-                    Button(state.isFloatingPanelDetached ? (isRU ? "Вернуть в поповер" : "Dock to Menu Bar") : (isRU ? "Открепить как окно" : "Detach as Floating Panel")) {
+                    Button(state.isFloatingPanelDetached ? (isRU ? "Вернуть в поповер" : "Dock to Menu Bar") : (isRU ? "Открепить как окно" : "Detach as Window")) {
                         state.toggleFloatingDetached()
                     }
                 }

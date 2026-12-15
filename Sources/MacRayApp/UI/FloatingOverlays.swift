@@ -42,8 +42,10 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     private var isClosingWithAnimation: Bool = false
     private var isTransitioningPresentationMode: Bool = false
     private var isExplicitClose: Bool = false
+    private var wasDetachedBeforeExpand: Bool = false
     nonisolated(unsafe) private var themeObserver: NSObjectProtocol?
     nonisolated(unsafe) private var resignActiveObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var outsideClickMonitor: Any?
 
     private override init() {
         self.popover = NSPopover()
@@ -53,6 +55,16 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         popover.behavior = .transient
         popover.contentSize = Self.defaultTranslatorSize
         popover.delegate = self
+
+        resignActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleAppDidResignActive()
+            }
+        }
 
         themeObserver = DistributedNotificationCenter.default().addObserver(
             forName: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
@@ -65,23 +77,6 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
                 self.refreshPopoverAppearanceImmediately(animated: true)
             }
         }
-
-        resignActiveObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didResignActiveNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, let state = self.appState else { return }
-                if !state.isTranslatorPinned && state.isShowingSettingsInWindow {
-                    state.isShowingSettingsInWindow = false
-                }
-                self.syncPopoverBehavior(for: state)
-                if !state.isTranslatorPinned && self.popover.isShown && !self.shouldHoldPopoverOpen(for: state) {
-                    self.popover.close()
-                }
-            }
-        }
     }
 
     deinit {
@@ -90,6 +85,9 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         }
         if let themeObserver {
             DistributedNotificationCenter.default().removeObserver(themeObserver)
+        }
+        if let outsideClickMonitor {
+            NSEvent.removeMonitor(outsideClickMonitor)
         }
     }
 
@@ -493,25 +491,86 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         }
     }
 
-    /// Keeps the anchored popover open while the user is pinned, typing/viewing translation,
-    /// recording voice input, or browsing Settings/Onboarding so focus switches do not discard work.
+    /// Closes an unpinned anchored popover (and exits Settings) when MacRay loses focus to another app,
+    /// while allowing an unpinned detached/expanded window (`floatingPanel`) to drop naturally behind active apps.
+    public func handleAppDidResignActive() {
+        guard !isTransitioningPresentationMode, NSApp.modalWindow == nil, let state = appState else { return }
+        if !state.isTranslatorPinned {
+            if state.isShowingSettingsInWindow {
+                state.isShowingSettingsInWindow = false
+            }
+            syncPopoverBehavior(for: state)
+            if popover.isShown {
+                removeOutsideClickMonitor()
+                popover.close()
+                state.isPopoverContentExpanded = false
+            }
+            if let panel = floatingPanel, panel.isVisible {
+                applyFloatingPanelLevel(panel, pinned: false)
+            }
+        }
+    }
+
+    /// Holds the anchored popover open ONLY when explicitly pinned (`📌`), when an in-app modal file panel
+    /// (`NSOpenPanel` / `NSSavePanel`) is active, or while streaming while MacRay is focused.
+    /// Unpinned popovers close cleanly on focus loss (their text remains preserved in `MacRayAppState`).
     public func shouldHoldPopoverOpen(for state: MacRayAppState) -> Bool {
-        if state.isTranslatorPinned || state.showOnboarding {
+        if state.isTranslatorPinned {
             return true
         }
-        if state.isShowingSettingsInWindow && NSApp.isActive {
+        if NSApp.modalWindow != nil {
             return true
         }
-        if state.isTranslatingInPopover || state.isStreamingAI {
+        if (state.isTranslatingInPopover || state.isStreamingAI) && NSApp.isActive {
             return true
         }
-        let hasInput = !state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let hasOutput = !state.translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return hasInput || hasOutput
+        return false
     }
 
     public func syncPopoverBehavior(for state: MacRayAppState) {
         popover.behavior = shouldHoldPopoverOpen(for: state) ? .applicationDefined : .transient
+        if let panel = floatingPanel {
+            applyFloatingPanelLevel(panel, pinned: state.isTranslatorPinned)
+        }
+    }
+
+    private func applyFloatingPanelLevel(_ panel: FloatingTranslatorPanel, pinned: Bool) {
+        panel.isFloatingPanel = pinned
+        panel.level = pinned ? .floating : .normal
+    }
+
+    private func installOutsideClickMonitor() {
+        removeOutsideClickMonitor()
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self,
+                      self.popover.isShown,
+                      !self.isTransitioningPresentationMode,
+                      NSApp.modalWindow == nil,
+                      let state = self.appState,
+                      !state.isTranslatorPinned else { return }
+                let mouse = NSEvent.mouseLocation
+                if let popWin = self.popover.contentViewController?.view.window, popWin.frame.contains(mouse) {
+                    return
+                }
+                if let btnWin = self.statusItem?.button?.window, btnWin.frame.contains(mouse) {
+                    return
+                }
+                if state.isShowingSettingsInWindow {
+                    state.isShowingSettingsInWindow = false
+                }
+                self.removeOutsideClickMonitor()
+                self.popover.close()
+                state.isPopoverContentExpanded = false
+            }
+        }
+    }
+
+    private func removeOutsideClickMonitor() {
+        if let outsideClickMonitor {
+            NSEvent.removeMonitor(outsideClickMonitor)
+            self.outsideClickMonitor = nil
+        }
     }
 
     public func showPopover(state: MacRayAppState) {
@@ -537,7 +596,9 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             state.isShowingSettingsInWindow = false
             state.isPopoverContentExpanded = false
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            NSApp.activate(ignoringOtherApps: true)
             popover.contentViewController?.view.window?.makeKey()
+            installOutsideClickMonitor()
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 12_000_000)
                 withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
@@ -545,11 +606,14 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
                 }
             }
         } else {
+            NSApp.activate(ignoringOtherApps: true)
             popover.contentViewController?.view.window?.makeKey()
+            installOutsideClickMonitor()
         }
     }
 
     public func closePopover() {
+        removeOutsideClickMonitor()
         if let panel = floatingPanel, panel.isVisible {
             savedFloatingPanelOrigin = panel.frame.origin
             panel.orderOut(nil)
@@ -574,6 +638,9 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     }
 
     public func setPinned(_ pinned: Bool) {
+        if let panel = floatingPanel {
+            applyFloatingPanelLevel(panel, pinned: pinned)
+        }
         if let state = appState {
             syncPopoverBehavior(for: state)
         } else {
@@ -608,6 +675,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         let targetExpanded = !state.isExpandedReadingMode
         state.isExpandedReadingMode = targetExpanded
         if targetExpanded {
+            wasDetachedBeforeExpand = state.isFloatingPanelDetached
             preExpandSize = currentContentSize
             let visible = activeScreenVisibleFrame(for: floatingPanel?.screen)
             let expandedSize = NSSize(
@@ -617,6 +685,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             state.isFloatingPanelDetached = true
             isTransitioningPresentationMode = true
             if popover.isShown {
+                removeOutsideClickMonitor()
                 popover.close()
             }
             showFloatingPanel(state: state, targetSize: expandedSize, forceCenter: true)
@@ -624,9 +693,14 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             logWindowEvent("expandToggle expanded=true from=\(formatSize(previousSize)) to=\(formatSize(expandedSize))")
         } else {
             let compactSize = preExpandSize.width >= Self.minSize.width ? preExpandSize : Self.defaultTranslatorSize
-            updatePopoverSize(compactSize, animated: true)
-            if let panel = floatingPanel, panel.isVisible {
-                positionPanel(panel, size: compactSize, forceCenter: true, animated: true)
+            if !wasDetachedBeforeExpand {
+                currentContentSize = clampSize(compactSize)
+                setFloatingDetached(false, state: state)
+            } else {
+                updatePopoverSize(compactSize, animated: true)
+                if let panel = floatingPanel, panel.isVisible {
+                    positionPanel(panel, size: compactSize, forceCenter: true, animated: true)
+                }
             }
             logWindowEvent("expandToggle expanded=false from=\(formatSize(previousSize)) to=\(formatSize(compactSize))")
         }
@@ -654,10 +728,9 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             p.standardWindowButton(.miniaturizeButton)?.isHidden = true
             p.standardWindowButton(.zoomButton)?.isHidden = true
             p.isMovableByWindowBackground = true
-            p.isFloatingPanel = true
             p.hidesOnDeactivate = false
             p.isReleasedWhenClosed = false
-            p.level = .floating
+            applyFloatingPanelLevel(p, pinned: state.isTranslatorPinned)
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             p.isOpaque = false
             p.backgroundColor = .clear
@@ -676,8 +749,10 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         }
 
         panel.appearance = concreteNSAppearance(for: currentThemeMode, systemIsDark: currentSystemIsDark)
+        applyFloatingPanelLevel(panel, pinned: state.isTranslatorPinned)
         positionPanel(panel, size: clamped, forceCenter: forceCenter, animated: panel.isVisible)
         panel.invalidateShadow()
+        NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
     }
 
@@ -883,11 +958,15 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     }
 
     public func popoverDidClose(_ notification: Notification) {
+        removeOutsideClickMonitor()
         isClosingWithAnimation = false
         isExplicitClose = false
         guard !isTransitioningPresentationMode else { return }
         if !(floatingPanel?.isVisible ?? false) {
             appState?.isPopoverContentExpanded = false
+            if appState?.isTranslatorPinned == false {
+                appState?.isShowingSettingsInWindow = false
+            }
         }
         if let state = appState {
             syncPopoverBehavior(for: state)
