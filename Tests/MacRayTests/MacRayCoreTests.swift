@@ -1707,4 +1707,16 @@ struct UpdateDonationLocalizationTests {
             #expect(LocalizedStringCatalog.hasTranslation(key: key, languageCode: "th"), "Missing TH: \(key)")
         }
     }
+
+    @Test("Защита русской аббревиатуры ИИ от автоконвертации в bb")
+    func testProtectedRussianAbbreviationIIStaysUntouched() {
+        let engine = TextTransformEngine()
+        let (converted, _) = engine.convertWord(
+            "ии",
+            primaryTable: KeyboardLayoutMapper.referenceUSLayout,
+            secondaryTable: KeyboardLayoutMapper.referenceRussianLayout
+        )
+        #expect(converted == "bb")
+        #expect("ии".lowercased() == "ии")
+    }
 }

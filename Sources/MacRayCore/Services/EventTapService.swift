@@ -685,7 +685,9 @@ public actor EventTapService {
             let inDictionary = await dictionaryStore.contains(word)
             let isProtected = config.protectCodeIdentifiers && transformEngine.isProtectedToken(word)
 
-            if !inDictionary && !isProtected && word.count >= 2 {
+            let normalizedLower = word.lowercased()
+            let isProtectedAbbr = normalizedLower == "ии"
+            if !inDictionary && !isProtected && !isProtectedAbbr && word.count >= 2 {
                 let (candidateConverted, _) = transformEngine.convertWord(
                     word,
                     primaryTable: primaryTable,
