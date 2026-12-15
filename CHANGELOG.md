@@ -2,6 +2,13 @@
 
 All notable changes to **MacRay** are documented in this file.
 
+## [2.3.22] (47) - 2026-12-15
+
+### Added & Changed
+
+- Обновление иконок переводчика (светлая/тёмная тема) и значка статус-бара MacRay
+
+
 ## [2.3.21] (46) - 2026-12-14
 
 ### Added & Changed

@@ -1,24 +1,28 @@
 {
-  "images" : [
+  "images": [
     {
-      "filename" : "MacRayBrandIconLight.png",
-      "idiom" : "universal",
-      "scale" : "2x"
+      "filename": "MacRayBrandIconLight.png",
+      "idiom": "universal",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "light"
+        }
+      ]
     },
     {
-      "appearances" : [
+      "filename": "MacRayBrandIconDark.png",
+      "idiom": "universal",
+      "appearances": [
         {
-          "appearance" : "luminosity",
-          "value" : "dark"
+          "appearance": "luminosity",
+          "value": "dark"
         }
-      ],
-      "filename" : "MacRayBrandIconDark.png",
-      "idiom" : "universal",
-      "scale" : "2x"
+      ]
     }
   ],
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
+  "info": {
+    "author": "xcode",
+    "version": 1
   }
 }
