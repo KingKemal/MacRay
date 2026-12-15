@@ -717,31 +717,45 @@ public actor EventTapService {
                 let origLang = hasCyrillic ? "ru" : "en"
                 let targetLang = hasCyrillic ? "en" : "ru"
 
-                if candidateConverted != word {
-                    validOrigFull = await MainActor.run { Self.isKnownSystemWord(word, language: origLang) }
-                    if validOrigFull == false {
-                        validConvFull = await MainActor.run { Self.isKnownSystemWord(candidateConverted, language: targetLang) }
-                    } else {
-                        validConvFull = false
-                    }
+                let hasStemCheck: Bool
+                let stem: String
+                let stemConverted: String
+                if candidateConverted != word || (word.last.map { $0 == "," || $0 == "." } ?? false && word.count >= 3) {
+                    let checkStem = (word.last.map { $0 == "," || $0 == "." } ?? false && word.count >= 3)
+                    stem = checkStem ? String(word.dropLast()) : ""
+                    stemConverted = checkStem
+                        ? transformEngine.convertWord(stem, primaryTable: primaryTable, secondaryTable: secondaryTable).0
+                        : ""
+                    hasStemCheck = checkStem && stemConverted != stem
+                } else {
+                    stem = ""
+                    stemConverted = ""
+                    hasStemCheck = false
                 }
 
-                // If trailing `,` or `.` prevented full word match (e.g. `ghbdtn,` -> `приветб`), also validate stem (`ghbdtn` -> `привет`)
-                if validConvFull != true, let last = word.last, (last == "," || last == "."), word.count >= 3 {
-                    let stem = String(word.dropLast())
-                    let (stemConverted, _) = transformEngine.convertWord(
-                        stem,
-                        primaryTable: primaryTable,
-                        secondaryTable: secondaryTable
-                    )
-                    if stemConverted != stem {
-                        validOrigStem = await MainActor.run { Self.isKnownSystemWord(stem, language: origLang) }
-                        if validOrigStem == false {
-                            validConvStem = await MainActor.run { Self.isKnownSystemWord(stemConverted, language: targetLang) }
-                        } else {
-                            validConvStem = false
+                if candidateConverted != word || hasStemCheck {
+                    let checks = await MainActor.run { () -> (Bool?, Bool?, Bool?, Bool?) in
+                        var origFull: Bool? = nil
+                        var convFull: Bool? = nil
+                        if candidateConverted != word {
+                            let knownOrig = Self.isKnownSystemWord(word, language: origLang)
+                            origFull = knownOrig
+                            convFull = knownOrig ? false : Self.isKnownSystemWord(candidateConverted, language: targetLang)
                         }
+
+                        var origStem: Bool? = nil
+                        var convStem: Bool? = nil
+                        if convFull != true && hasStemCheck {
+                            let knownStem = Self.isKnownSystemWord(stem, language: origLang)
+                            origStem = knownStem
+                            convStem = knownStem ? false : Self.isKnownSystemWord(stemConverted, language: targetLang)
+                        }
+                        return (origFull, convFull, origStem, convStem)
                     }
+                    validOrigFull = checks.0
+                    validConvFull = checks.1
+                    validOrigStem = checks.2
+                    validConvStem = checks.3
                 }
 
                 let decision = transformEngine.evaluateLiveAutoSwitchSmart(
