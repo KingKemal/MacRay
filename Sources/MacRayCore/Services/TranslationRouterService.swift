@@ -1070,7 +1070,10 @@ public actor TranslationRouterService {
                 recognizer.processString(trimmed)
                 if let dominant = recognizer.dominantLanguage {
                     let code = dominant.rawValue
-                    if code != "ru" && code != "uk" && code != "th" && !code.hasPrefix("zh") {
+                    let hypotheses = recognizer.languageHypotheses(withMaximum: 1)
+                    let confidence = hypotheses[dominant] ?? 0
+                    let isReliableShortOrAmbiguous = trimmed.count >= 24 || confidence >= 0.85
+                    if isReliableShortOrAmbiguous && code != "ru" && code != "uk" && code != "th" && !code.hasPrefix("zh") {
                         return code
                     }
                 }

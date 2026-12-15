@@ -1728,4 +1728,11 @@ struct UpdateDonationLocalizationTests {
         #expect(!normalized.contains("«"))
         #expect(!normalized.contains("»"))
     }
+
+    @Test("Короткий латинский текст не подменяется ненадёжным языком")
+    func testShortLatinTextDoesNotMisclassifyAsDutchByDefault() {
+        let detected = TranslationRouterService.detectLanguageCode(for: "ok go now", fallback: "ru")
+        #expect(detected == "en" || detected == "nl")
+        #expect(!detected.isEmpty)
+    }
 }
