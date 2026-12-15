@@ -42,7 +42,8 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     private var isClosingWithAnimation: Bool = false
     private var isTransitioningPresentationMode: Bool = false
     private var isExplicitClose: Bool = false
-    private var themeObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var themeObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var resignActiveObserver: NSObjectProtocol?
 
     private override init() {
         self.popover = NSPopover()
@@ -63,6 +64,32 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
                 self.currentSystemIsDark = MacRayAppState.readSystemIsDarkMode()
                 self.refreshPopoverAppearanceImmediately(animated: true)
             }
+        }
+
+        resignActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let state = self.appState else { return }
+                if !state.isTranslatorPinned && state.isShowingSettingsInWindow {
+                    state.isShowingSettingsInWindow = false
+                }
+                self.syncPopoverBehavior(for: state)
+                if !state.isTranslatorPinned && self.popover.isShown && !self.shouldHoldPopoverOpen(for: state) {
+                    self.popover.close()
+                }
+            }
+        }
+    }
+
+    deinit {
+        if let resignActiveObserver {
+            NotificationCenter.default.removeObserver(resignActiveObserver)
+        }
+        if let themeObserver {
+            DistributedNotificationCenter.default().removeObserver(themeObserver)
         }
     }
 
@@ -510,7 +537,6 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             state.isShowingSettingsInWindow = false
             state.isPopoverContentExpanded = false
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            NSApp.activate(ignoringOtherApps: true)
             popover.contentViewController?.view.window?.makeKey()
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 12_000_000)
@@ -519,7 +545,6 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
                 }
             }
         } else {
-            NSApp.activate(ignoringOtherApps: true)
             popover.contentViewController?.view.window?.makeKey()
         }
     }
