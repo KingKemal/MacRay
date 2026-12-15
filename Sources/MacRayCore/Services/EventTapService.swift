@@ -952,9 +952,9 @@ public actor EventTapService {
         }
 
         if deleteUTF16Count > 0 {
-            await sendPacedBackspaces(count: deleteUTF16Count, spacingNanoseconds: isMacRayFrontmost ? 3_500_000 : 2_600_000)
+            await sendPacedBackspaces(count: deleteUTF16Count, spacingNanoseconds: isMacRayFrontmost ? 3_500_000 : 3_200_000)
             // Brief settle pause so Electron/Chromium/Telegram/NSTextView finish applying deletes before Cmd+V arrives.
-            try? await Task.sleep(nanoseconds: isMacRayFrontmost ? 35_000_000 : 26_000_000)
+            try? await Task.sleep(nanoseconds: isMacRayFrontmost ? 35_000_000 : 40_000_000)
         }
 
         // Clipboard paste with 400 ms preservation is universally reliable across Safari, Chrome, Telegram, WhatsApp, Notes, and Xcode.
