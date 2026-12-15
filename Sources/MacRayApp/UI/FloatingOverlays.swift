@@ -469,7 +469,10 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     /// Keeps the anchored popover open while the user is pinned, typing/viewing translation,
     /// recording voice input, or browsing Settings/Onboarding so focus switches do not discard work.
     public func shouldHoldPopoverOpen(for state: MacRayAppState) -> Bool {
-        if state.isTranslatorPinned || state.isShowingSettingsInWindow || state.showOnboarding {
+        if state.isTranslatorPinned || state.showOnboarding {
+            return true
+        }
+        if state.isShowingSettingsInWindow && NSApp.isActive {
             return true
         }
         if state.isTranslatingInPopover || state.isStreamingAI {
