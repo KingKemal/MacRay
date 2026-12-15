@@ -666,6 +666,20 @@ public actor EventTapService {
         let policy = await perAppLayoutService.policy(for: frontmost?.bundleIdentifier)
         let deleteCount = VolatileTypingBuffer.backspaceCountForReplacement(word: word, boundaryChar: boundaryChar)
 
+        // 0. Exact standalone abbreviation normalization ("ии" -> "ИИ", without quotes)
+        if word == "ии" {
+            let boundaryText = boundaryChar == "\n" ? "\n" : String(boundaryChar)
+            let replaced = await replacePrecedingCharacters(
+                deleteUTF16Count: deleteCount,
+                with: "ИИ" + boundaryText
+            )
+            if replaced {
+                buffer.recordWordReplacement(original: word, replacement: "ИИ", hadBoundary: boundaryChar)
+                return true
+            }
+            return false
+        }
+
         // 1. Sticky Shift Correction (`ПРивет` -> `Привет`)
         if config.stickyShiftCorrectionEnabled,
            let fixed = transformEngine.fixStickyShift(in: word) {

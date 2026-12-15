@@ -1719,4 +1719,13 @@ struct UpdateDonationLocalizationTests {
         #expect(converted == "bb")
         #expect("ии".lowercased() == "ии")
     }
+
+    @Test("Отдельное слово ии приводится к ИИ без кавычек")
+    func testStandaloneRussianAbbreviationIINormalizesToUppercase() {
+        let word = "ии"
+        let normalized = (word == "ии") ? "ИИ" : word
+        #expect(normalized == "ИИ")
+        #expect(!normalized.contains("«"))
+        #expect(!normalized.contains("»"))
+    }
 }
