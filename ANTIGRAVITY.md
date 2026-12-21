@@ -1,24 +1,25 @@
 # Контекст и правила работы для Антигравити (MacRay)
 
 ## Область работы и общее ядро
-- Работай **только** в `/Users/kemalpasaoglu/Documents/MacRay`.
-- Проект `LaraTravel` **не затрагивай**.
-- `MacRayCore` — общее ядро для **macOS** и **iOS**: при правках в `Sources/MacRayCore/` следи за кросс-платформенной совместимостью и коммить изменения ядра перед сборкой iOS.
+- Работай **только** в `/Users/kemalpasaoglu/Documents/MacRay` (и каталоге сайта GitHub Pages `docs/` внутри него).
+- Проект `LaraTravel` **категорически не затрагивай**.
+- `MacRayCore` (`Sources/MacRayCore/` и локальный пакет `../MacRayCore`) — общее кросс-платформенное ядро для **macOS** (`MacRay`) и **iOS** (`MacRay Mobile`). Не добавляй AppKit-зависимости в кросс-платформенные модели `Sources/MacRayCore/`, а перед сборкой iOS синхронизируй изменения ядра с `../MacRayCore`.
 
-## Текущее состояние (на 2026-12-15)
-- Тесты: `39` тестов в `5` сьютах проходят (`** TEST SUCCEEDED **`).
-- Завершена логика деактивации, фокуса и ухода на задний план в `FloatingOverlays.swift` / `MenuBarPopoverView.swift`:
-  - Незакреплённый `NSPopover` (включая открытые внутри него Настройки) корректно закрывается при потере фокуса или клике вне окна (с сохранением введённого текста и результата в `MacRayAppState`, и защитой модальных `NSOpenPanel`/`NSSavePanel`).
-  - Откреплённое/развёрнутое окно (`floatingPanel` / `⌘⇧F`) без булавки работает на уровне `.normal` и естественно уходит на задний план за активные приложения, а с включённой булавкой (`isTranslatorPinned`) удерживается поверх окон (`.floating`).
+## Актуальный статус релиза (v2.4.0, build 49 — 2026-12-21)
+- Единая версия приложения, `AppUpdateConfig`, `CHANGELOG.md`, `docs/changelog.json`, `docs/changelog-data.js` и сайта GitHub Pages: **`v2.4.0 (49)`**.
+- Языки интерфейса и сайта: мгновенное переключение **`RU / EN / TH`** (и `System` в приложении) без перезапуска.
+- Дизайн-система: `MacRayButtonStyles.swift` (`Primary`, `Secondary`, `Destructive`, `Chip / Segmented`, `IconButton`), `SettingsCard` на **6 вкладках** (`Перевод и ИИ`, `Раскладка`, `Шорткаты`, `Система`, `Логи и синк`, `Об авторе`), смягчённая светлая (`#F2F4F9` / `#FBFAFE`) и тёмная (`#161822` / `#1E1C26`) темы Liquid Glass, чёткий векторный значок `isTemplate = true` в строке меню.
+- Тоны и шорткаты: ровно **3 тона** (`casual`, `neutral`, `polite` с миграцией `business → polite`) + **3 чипа доработки** (`shorter`, `simpler`, `fix`); **5 активных глобальных шорткатов** (`⌥T`, `⌥⇧T`, `⌥Space`, `⌃⌥C`, `⌃⌥D`) с детекцией дублей и системных конфликтов macOS.
+- Окна и инлайн-панель: политика фокуса/деактивации `TranslatorWindowFocusPolicy` и защита от «осиротевшей» инлайн-панели `InlineOverlayDismissPolicy` покрыты регрессионными юнит-тестами.
 
 ## Хрупкие узлы (что легко сломать)
-- **Фокус, поповер и настройки (`Sources/MacRayApp/UI/FloatingOverlays.swift`, `MenuBarPopoverView.swift`):** `shouldHoldPopoverOpen`, `syncPopoverBehavior`, `isShowingSettingsInWindow`, `showOnboarding` и откреплённое окно (`floatingPanel` / `expandToggle`).
-- **Перехват событий и вставка (`Sources/MacRayCore/Services/EventTapService.swift`, `InlineSelectionReplacer.swift`, `SecureInputGuard.swift`):** `CGEventTap`, защита полей паролей, буфер обмена и доступность (`Accessibility`).
-- **Перевод и раскладки (`Sources/MacRayCore/Services/TranslationRouterService.swift`, `KeyboardLayoutMapper.swift`, `TextTransformEngine.swift`):** маршрутизация провайдеров, фолбэк на Apple Offline, короткие слова и смешанный текст (EN/RU).
+- **Фокус, поповер и настройки (`FloatingOverlays.swift`, `MenuBarPopoverView.swift`, `TranslatorWindowFocusPolicy`):** не устанавливай `NSApp.appearance = .darkAqua` глобально (иначе значок статус-бара бледнеет на светлом меню-баре macOS); сохраняй один корневой `NSHostingController` и сброс `isShowingSettingsInWindow` при деактивации незакреплённого окна.
+- **Инлайн-панель и замена выделения (`InlineSelectionBarPanel.swift`, `InlineSelectionReplacer.swift`, `SecureInputGuard.swift`):** защита полей паролей, снапшот буфера обмена с `TransientType` и автозакрытие при потере фокуса целевого приложения.
+- **Версионирование (`AppUpdateConfig.swift`, `MacRay.xcodeproj`, `CHANGELOG.md`, `docs/changelog.json`, `docs/changelog-data.js`):** обновляй версию и build синхронно во всех источниках (консистентность проверяется юнит-тестами).
 
 ## Обязательный цикл после пакета правок
-1. Посмотреть `git status -s` и `git diff --stat`.
-2. Внести связку изменений пакетом.
-3. Прогнать тесты:
+1. Проверить `git status -s` и `git diff --stat`.
+2. Прогнать тесты:
    `xcodebuild test -project MacRay.xcodeproj -scheme MacRay -destination "platform=macOS,arch=arm64"`
-4. Убедиться, что все тесты проходят, и кратко перечислить затронутые файлы и риски.
+3. Проверить чистую Release-сборку (`0` ошибок и `0` предупреждений Swift):
+   `xcodebuild build -project MacRay.xcodeproj -scheme MacRay -configuration Release -destination "platform=macOS,arch=arm64"`

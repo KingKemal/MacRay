@@ -1393,8 +1393,11 @@ struct UpdateDonationLocalizationTests {
         #expect(okVerify.verificationState == .verified)
         #expect(await router.isOnCooldown(.groq) == false)
 
-        // 5. Tone styles & refinements (shorter / simpler / fix) integrity
-        #expect(MacRayTranslationStyle.allCases == [.casual, .neutral, .polite, .business])
+        // 5. Tone styles (strictly 3 core tones matching MacRayCore) & refinements (shorter / simpler / fix) integrity
+        #expect(MacRayTranslationStyle.allCases == [.casual, .neutral, .polite])
+        #expect(MacRayTranslationStyle.allCases.count == 3)
+        #expect(MacRayTranslationStyle(migratingRawValue: "business") == .polite)
+        #expect(MacRayTranslationStyle(migratingRawValue: "formal") == .polite)
         #expect(MacRayTranslationRefinement.allCases == [.shorter, .simpler, .fix])
         for style in MacRayTranslationStyle.allCases {
             #expect(!style.promptInstruction.isEmpty)
@@ -1539,30 +1542,29 @@ struct UpdateDonationLocalizationTests {
 
     @Test("Quick commands, duplicate shortcut conflict detection, keyLabel mapping, and InlineBarPositioner geometry")
     func quickCommandsConflictDetectionAndPositioner() throws {
-        // 1. Default settings have zero duplicate hotkey conflicts and valid new inline command defaults
+        // 1. Default settings have zero duplicate hotkey conflicts and a clean 5-shortcut active set
         var settings = MacRaySettings()
         #expect(settings.duplicateHotkeyConflicts().isEmpty)
-        #expect(settings.inlineReadHotkey == .defaultInlineRead)
-        #expect(settings.inlineFixHotkey == .defaultInlineFix)
-        #expect(settings.inlineShorterHotkey == .defaultInlineShorter)
-        #expect(settings.inlineReadHotkey.displayString == "⌥⇧R")
-        #expect(settings.inlineFixHotkey.displayString == "⌥⇧F")
-        #expect(settings.inlineShorterHotkey.displayString == "⌥⇧S")
+        let activeIDs = settings.activeHotkeyEntries.map(\.id)
+        #expect(activeIDs == ["translate", "inlineBar", "convertWord", "caseCycle", "quickAddDictionary"])
+        #expect(!activeIDs.contains("inlineShorter"))
+        #expect(!activeIDs.contains("inlineFix"))
+        #expect(!activeIDs.contains("inlineRead"))
+        #expect(!activeIDs.contains("symbolFix"))
 
         // 2. Assigning a duplicate combination triggers conflict detection accurately
-        settings.inlineFixHotkey = settings.inlineBarHotkey
+        settings.convertWordHotkey = settings.inlineBarHotkey
         let conflicts = settings.duplicateHotkeyConflicts()
         #expect(conflicts.count == 1)
         #expect(conflicts.first?.actionIDs.contains("inlineBar") == true)
-        #expect(conflicts.first?.actionIDs.contains("inlineFix") == true)
-        #expect(settings.conflictingActionIDs(for: "inlineFix") == ["inlineBar"])
+        #expect(conflicts.first?.actionIDs.contains("convertWord") == true)
+        #expect(settings.conflictingActionIDs(for: "convertWord") == ["inlineBar"])
         #expect(settings.conflictingActionIDs(for: "translate").isEmpty)
 
-        // 3. Disabled optional features (e.g. symbolFix disabled) do not trigger false conflict warnings
-        var noSymbolConflict = MacRaySettings()
-        noSymbolConflict.postFactumSymbolFixEnabled = false
-        noSymbolConflict.symbolFixHotkey = noSymbolConflict.translateHotkey
-        #expect(noSymbolConflict.duplicateHotkeyConflicts().isEmpty)
+        // 3. System macOS shortcut collision warnings (Spotlight ⌘Space, Input Source ⌃Space)
+        let spotlightCombo = HotkeyBinding(keyCode: 49, modifiers: [.command], keyLabel: "Space")
+        #expect(spotlightCombo.systemConflictWarning(languageCode: "ru") != nil)
+        #expect(HotkeyBinding.defaultInlineBar.systemConflictWarning(languageCode: "en") == nil)
 
         // 4. Legacy JSON backward-compatibility & keyLabel mapping
         let legacy = try JSONDecoder().decode(MacRaySettings.self, from: Data("{}".utf8))
@@ -1734,5 +1736,483 @@ struct UpdateDonationLocalizationTests {
         let detected = TranslationRouterService.detectLanguageCode(for: "ok go now", fallback: "ru")
         #expect(detected == "en" || detected == "nl")
         #expect(!detected.isEmpty)
+    }
+
+    @Test("Popover hold policy and unpinned/pinned deactivation reset Settings and hide unpinned overlays cleanly")
+    func windowFocusAndDeactivationPolicyRegression() {
+        // 1. Popover hold rules
+        #expect(TranslatorWindowFocusPolicy.shouldHoldPopoverOpen(isPinned: false, hasModalWindow: false) == false)
+        #expect(TranslatorWindowFocusPolicy.shouldHoldPopoverOpen(isPinned: true, hasModalWindow: false) == true)
+        #expect(TranslatorWindowFocusPolicy.shouldHoldPopoverOpen(isPinned: false, hasModalWindow: true) == true)
+
+        // 2. Unpinned popover with Settings open -> resets Settings, restores .transient, and closes popover
+        let unpinnedPopover = TranslatorWindowFocusPolicy.evaluateDeactivation(
+            isPinned: false,
+            hasModalWindow: false,
+            isTransitioningPresentation: false,
+            isShowingSettingsInWindow: true,
+            isPopoverShown: true,
+            isFloatingPanelVisible: false
+        )
+        #expect(unpinnedPopover.shouldResetSettings == true)
+        #expect(unpinnedPopover.useTransientPopoverBehavior == true)
+        #expect(unpinnedPopover.shouldClosePopover == true)
+        #expect(unpinnedPopover.shouldHideFloatingPanel == false)
+        #expect(unpinnedPopover.shouldResignKeyWithoutClosing == false)
+
+        // 3. Unpinned detached/expanded floatingPanel -> resets Settings and hides panel without re-opening
+        let unpinnedPanel = TranslatorWindowFocusPolicy.evaluateDeactivation(
+            isPinned: false,
+            hasModalWindow: false,
+            isTransitioningPresentation: false,
+            isShowingSettingsInWindow: true,
+            isPopoverShown: false,
+            isFloatingPanelVisible: true
+        )
+        #expect(unpinnedPanel.shouldResetSettings == true)
+        #expect(unpinnedPanel.shouldClosePopover == false)
+        #expect(unpinnedPanel.shouldHideFloatingPanel == true)
+        #expect(unpinnedPanel.shouldResignKeyWithoutClosing == false)
+
+        // 4. Pinned window -> stays visible, preserves Settings state, and resigns key focus passively
+        let pinnedPanel = TranslatorWindowFocusPolicy.evaluateDeactivation(
+            isPinned: true,
+            hasModalWindow: false,
+            isTransitioningPresentation: false,
+            isShowingSettingsInWindow: true,
+            isPopoverShown: false,
+            isFloatingPanelVisible: true
+        )
+        #expect(pinnedPanel.shouldResetSettings == false)
+        #expect(pinnedPanel.useTransientPopoverBehavior == false)
+        #expect(pinnedPanel.shouldClosePopover == false)
+        #expect(pinnedPanel.shouldHideFloatingPanel == false)
+        #expect(pinnedPanel.shouldResignKeyWithoutClosing == true)
+
+        // 5. Modal dialog (NSOpenPanel/NSSavePanel) or mode transition never dismisses or wipes Settings
+        let duringModal = TranslatorWindowFocusPolicy.evaluateDeactivation(
+            isPinned: false,
+            hasModalWindow: true,
+            isTransitioningPresentation: false,
+            isShowingSettingsInWindow: true,
+            isPopoverShown: true,
+            isFloatingPanelVisible: false
+        )
+        #expect(duringModal.shouldResetSettings == false)
+        #expect(duringModal.shouldClosePopover == false)
+
+        let duringTransition = TranslatorWindowFocusPolicy.evaluateDeactivation(
+            isPinned: false,
+            hasModalWindow: false,
+            isTransitioningPresentation: true,
+            isShowingSettingsInWindow: true,
+            isPopoverShown: true,
+            isFloatingPanelVisible: true
+        )
+        #expect(duringTransition.shouldResetSettings == false)
+        #expect(duringTransition.shouldClosePopover == false)
+        #expect(duringTransition.shouldHideFloatingPanel == false)
+
+        // 6. Opening from closed state clears sticky Settings unless explicitly requested ("Settings…")
+        #expect(
+            TranslatorWindowFocusPolicy.resolvedSettingsVisibilityOnOpen(
+                currentlyShown: false,
+                preserveSettingsView: false,
+                currentSettingsFlag: true
+            ) == false
+        )
+        #expect(
+            TranslatorWindowFocusPolicy.resolvedSettingsVisibilityOnOpen(
+                currentlyShown: false,
+                preserveSettingsView: true,
+                currentSettingsFlag: true
+            ) == true
+        )
+
+        // 7. Compact <-> Settings <-> Expanded (⌘⇧F) size transitions never clobber compact baseline
+        let compact = TranslatorWindowSizer.compactSize
+        let enterSettings = TranslatorWindowFocusPolicy.resolveContentModeSize(
+            isSettingsOrOnboarding: true,
+            isExpandedReadingMode: false,
+            currentSize: compact,
+            baselineSize: compact,
+            preSettingsSize: nil
+        )
+        #expect(enterSettings.targetSize.width >= 760)
+        #expect(enterSettings.targetSize.height >= 520)
+        #expect(enterSettings.updatedPreSettingsSize == compact)
+
+        let exitSettings = TranslatorWindowFocusPolicy.resolveContentModeSize(
+            isSettingsOrOnboarding: false,
+            isExpandedReadingMode: false,
+            currentSize: enterSettings.targetSize,
+            baselineSize: compact,
+            preSettingsSize: enterSettings.updatedPreSettingsSize
+        )
+        #expect(exitSettings.targetSize == compact)
+        #expect(exitSettings.updatedPreSettingsSize == nil)
+
+        let expanded = CGSize(width: 1180, height: 760)
+        let settingsWhileExpanded = TranslatorWindowFocusPolicy.resolveContentModeSize(
+            isSettingsOrOnboarding: true,
+            isExpandedReadingMode: true,
+            currentSize: expanded,
+            baselineSize: compact,
+            preSettingsSize: nil
+        )
+        #expect(settingsWhileExpanded.targetSize == expanded)
+        #expect(settingsWhileExpanded.updatedPreSettingsSize == nil)
+    }
+
+    @Test("Inline selection bar dismiss policy prevents orphaned overlays across app switches, password fields, and deselection")
+    func inlineOverlayDismissPolicyRegression() {
+        let ownPID: Int32 = 100
+        let targetPID: Int32 = 200
+        let otherPID: Int32 = 300
+
+        // Switching to a third-party app dismisses the inline bar
+        #expect(
+            InlineOverlayDismissPolicy.shouldDismissOnApplicationActivated(
+                activatedPID: otherPID,
+                ownPID: ownPID,
+                targetPID: targetPID,
+                isMainTranslatorVisible: false
+            ) == true
+        )
+
+        // Staying in target app or interacting with inline prompt (ownPID while main window hidden) keeps it open
+        #expect(
+            InlineOverlayDismissPolicy.shouldDismissOnApplicationActivated(
+                activatedPID: targetPID,
+                ownPID: ownPID,
+                targetPID: targetPID,
+                isMainTranslatorVisible: false
+            ) == false
+        )
+        #expect(
+            InlineOverlayDismissPolicy.shouldDismissOnApplicationActivated(
+                activatedPID: ownPID,
+                ownPID: ownPID,
+                targetPID: targetPID,
+                isMainTranslatorVisible: false
+            ) == false
+        )
+
+        // Opening the main translator window dismisses the inline bar so they never overlap
+        #expect(
+            InlineOverlayDismissPolicy.shouldDismissOnApplicationActivated(
+                activatedPID: ownPID,
+                ownPID: ownPID,
+                targetPID: targetPID,
+                isMainTranslatorVisible: true
+            ) == true
+        )
+
+        // Target app termination dismisses immediately
+        #expect(InlineOverlayDismissPolicy.shouldDismissOnApplicationTerminated(terminatedPID: targetPID, targetPID: targetPID) == true)
+        #expect(InlineOverlayDismissPolicy.shouldDismissOnApplicationTerminated(terminatedPID: otherPID, targetPID: targetPID) == false)
+
+        // Password context always dismisses, even if prompt had key focus
+        #expect(
+            InlineOverlayDismissPolicy.shouldDismissOnWatchdogTick(
+                isPasswordContext: true,
+                isPromptKeyFocused: true,
+                frontmostPID: ownPID,
+                ownPID: ownPID,
+                targetPID: targetPID,
+                hasCapturedTarget: true,
+                isTargetSelectionStillActive: true
+            ) == true
+        )
+
+        // Cleared selection in target app dismisses when prompt is not focused, but stays open while editing prompt
+        #expect(
+            InlineOverlayDismissPolicy.shouldDismissOnWatchdogTick(
+                isPasswordContext: false,
+                isPromptKeyFocused: false,
+                frontmostPID: targetPID,
+                ownPID: ownPID,
+                targetPID: targetPID,
+                hasCapturedTarget: true,
+                isTargetSelectionStillActive: false
+            ) == true
+        )
+        #expect(
+            InlineOverlayDismissPolicy.shouldDismissOnWatchdogTick(
+                isPasswordContext: false,
+                isPromptKeyFocused: true,
+                frontmostPID: targetPID,
+                ownPID: ownPID,
+                targetPID: targetPID,
+                hasCapturedTarget: true,
+                isTargetSelectionStillActive: false
+            ) == false
+        )
+    }
+
+    @Test("Tone and refinement pills localize cleanly across EN, RU, and TH and fit without truncation in compact and expanded widths")
+    func toneAndRefinementLayoutAndLocalizationRegression() throws {
+        #expect(MacRayTranslationStyle.allCases.count == 3)
+        #expect(MacRayTranslationRefinement.allCases.count == 3)
+        #expect(ToneStripLayoutPolicy.segmentHeight == 28)
+        #expect(ToneStripLayoutPolicy.trackHeight == 34)
+
+        // Legacy 4th-tone ("business") migration in MacRaySettings and perAppTonePreferences
+        let legacyBusinessJSON = """
+        {
+          "selectedTranslationStyle": "business",
+          "perAppTonePreferences": {
+            "com.apple.mail": "business",
+            "net.whatsapp.WhatsApp": "casual"
+          }
+        }
+        """
+        let migratedSettings = try JSONDecoder().decode(MacRaySettings.self, from: Data(legacyBusinessJSON.utf8))
+        #expect(migratedSettings.selectedTranslationStyle == .polite)
+        #expect(migratedSettings.preferredTone(for: "com.apple.mail") == .polite)
+        #expect(migratedSettings.preferredTone(for: "net.whatsapp.WhatsApp") == .casual)
+
+        for locale in ["en", "ru", "th"] {
+            let toneTitles = MacRayTranslationStyle.allCases.map { $0.localizedTitle(languageCode: locale) }
+            let refinementTitles = MacRayTranslationRefinement.allCases.map { $0.localizedTitle(languageCode: locale) }
+            #expect(Set(toneTitles).count == MacRayTranslationStyle.allCases.count)
+            #expect(Set(refinementTitles).count == MacRayTranslationRefinement.allCases.count)
+            #expect(toneTitles.allSatisfy { !$0.isEmpty })
+            #expect(refinementTitles.allSatisfy { !$0.isEmpty })
+
+            for width in [TranslatorWindowSizer.minSize.width, TranslatorWindowSizer.compactSize.width, 1180.0] {
+                let availToneW = ToneStripLayoutPolicy.segmentWidth(
+                    forWindowWidth: width,
+                    segmentCount: MacRayTranslationStyle.allCases.count
+                )
+                let availRefW = ToneStripLayoutPolicy.segmentWidth(
+                    forWindowWidth: width,
+                    segmentCount: MacRayTranslationRefinement.allCases.count
+                )
+                for title in toneTitles {
+                    #expect(
+                        ToneStripLayoutPolicy.estimatedRequiredLabelWidth(for: title) <= availToneW,
+                        "Tone '\(title)' (\(locale)) exceeds segment width \(availToneW) at window width \(width)"
+                    )
+                }
+                for title in refinementTitles {
+                    #expect(
+                        ToneStripLayoutPolicy.estimatedRequiredLabelWidth(for: title) <= availRefW,
+                        "Refinement '\(title)' (\(locale)) exceeds segment width \(availRefW) at window width \(width)"
+                    )
+                }
+            }
+        }
+
+        // Thai labels must be genuine Thai translations, not English fallbacks
+        #expect(MacRayTranslationStyle.casual.localizedTitle(languageCode: "th") != MacRayTranslationStyle.casual.localizedTitle(languageCode: "en"))
+        #expect(MacRayTranslationRefinement.fix.localizedTitle(languageCode: "th") != MacRayTranslationRefinement.fix.localizedTitle(languageCode: "en"))
+    }
+
+    @Test("EN, RU, and TH localization catalog is complete with zero empty keys, zero duplicates, and dynamic 6-tab Settings width")
+    func localizationCatalogCompletenessAndDynamicSettingsTabWidths() throws {
+        let keys = LocalizedStringCatalog.allKeys
+        #expect(keys.count >= 60)
+
+        for key in keys {
+            for lang in ["en", "ru", "th"] {
+                #expect(
+                    LocalizedStringCatalog.hasTranslation(key: key, languageCode: lang),
+                    "Missing or empty '\(lang)' translation for catalog key '\(key)'"
+                )
+            }
+        }
+
+        // Verify all 6 Settings tabs exist and localize distinctly across EN, RU, and TH
+        let sixNavKeys = ["nav.translator", "nav.switcher", "nav.shortcuts", "nav.general", "nav.syncAndLogs", "nav.support"]
+        for lang in ["en", "ru", "th"] {
+            let titles = sixNavKeys.compactMap { LocalizedStringCatalog.lookup(key: $0, languageCode: lang) }
+            #expect(titles.count == 6)
+            #expect(Set(titles).count == 6)
+            let minSettings = TranslatorWindowFocusPolicy.minimumSettingsSize(forLanguageCode: lang)
+            let estimatedHeader = TranslatorWindowFocusPolicy.estimatedSettingsHeaderMinWidth(forLanguageCode: lang)
+            #expect(minSettings.width >= estimatedHeader)
+            #expect(minSettings.width >= 820)
+            #expect(minSettings.height >= 540)
+        }
+
+        // Ensure source catalog file has zero duplicate dictionary keys
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let catalogSource = try String(
+            contentsOf: repoRoot.appendingPathComponent("Sources/MacRayCore/Localization/LocalizedStringCatalog.swift"),
+            encoding: .utf8
+        )
+        let regex = try NSRegularExpression(pattern: #"^\s*"([^"]+)"\s*:\s*\["#, options: [.anchorsMatchLines])
+        let matches = regex.matches(in: catalogSource, range: NSRange(catalogSource.startIndex..., in: catalogSource))
+        let declaredKeys = matches.compactMap { m -> String? in
+            guard let r = Range(m.range(at: 1), in: catalogSource) else { return nil }
+            return String(catalogSource[r])
+        }
+        #expect(declaredKeys.count == Set(declaredKeys).count, "Duplicate localization keys found in LocalizedStringCatalog.swift")
+    }
+
+    @Test("Live UI language resolution (System / EN / RU / TH) and translator language pair swap & bidirectional Auto")
+    func liveUILanguageAndTranslatorPairSwitchingRegression() {
+        // 1. Supported UI options & System language resolution
+        #expect(SupportedLanguage.uiOptions.map(\.code) == ["system", "en", "ru", "th"])
+        #expect(MacRayLocalizer.resolveSystemUILanguageCode(preferredLanguages: ["ru-RU", "en-US"]) == "ru")
+        #expect(MacRayLocalizer.resolveSystemUILanguageCode(preferredLanguages: ["th-TH"]) == "th")
+        #expect(MacRayLocalizer.resolveSystemUILanguageCode(preferredLanguages: ["fr-FR", "ru-RU"]) == "ru")
+        #expect(MacRayLocalizer.resolveSystemUILanguageCode(preferredLanguages: ["de-DE", "ja-JP"]) == "en")
+
+        let enLoc = MacRayLocalizer(selectedLanguageCode: "en")
+        let ruLoc = MacRayLocalizer(selectedLanguageCode: "ru")
+        let thLoc = MacRayLocalizer(selectedLanguageCode: "th")
+        #expect(enLoc.string("menubar.action.quit") == "Quit MacRay")
+        #expect(ruLoc.string("menubar.action.quit") == "Завершить MacRay")
+        #expect(thLoc.string("menubar.action.quit") == "ออกจาก MacRay")
+        #expect(thLoc.tr(en: "Replace", ru: "Заменить", th: "แทนที่") == "แทนที่")
+
+        // 2. Translator language swap & bidirectional Auto target resolution
+        let swappedFromAuto = TranslatorLanguageLogic.computeSwap(
+            sourceLanguage: "auto",
+            targetLanguage: "th",
+            detectedSourceCode: "ru",
+            sourceText: "Привет, мир!",
+            outputText: "สวัสดีชาวโลก!"
+        )
+        #expect(swappedFromAuto.newSourceLanguage == "th")
+        #expect(swappedFromAuto.newTargetLanguage == "ru")
+        #expect(swappedFromAuto.newSourceText == "สวัสดีชาวโลก!")
+
+        let swappedExplicit = TranslatorLanguageLogic.computeSwap(
+            sourceLanguage: "en",
+            targetLanguage: "ru",
+            detectedSourceCode: nil,
+            sourceText: "Hello",
+            outputText: "Привет"
+        )
+        #expect(swappedExplicit.newSourceLanguage == "ru")
+        #expect(swappedExplicit.newTargetLanguage == "en")
+
+        // Bidirectional Auto: typing Russian while target is "ru" flips target to previous counterpart ("th")
+        let autoFlip = TranslatorLanguageLogic.resolveBidirectionalTargetWhenAutoMatchesTarget(
+            text: "Привет, как дела?",
+            detectedSource: "ru",
+            currentTarget: "ru",
+            primaryLanguageCode: "en",
+            secondaryLanguageCode: "ru",
+            previousCounterpartCode: "th"
+        )
+        #expect(autoFlip == "th")
+    }
+
+    @Test("Cleaned 5-shortcut active set has zero default conflicts and detects macOS system shortcut collisions across EN/RU/TH")
+    func cleanedFiveShortcutsAndSystemConflictDetection() {
+        let defaults = MacRaySettings()
+        let activeIDs = defaults.activeHotkeyEntries.map(\.id)
+        #expect(activeIDs == ["translate", "inlineBar", "convertWord", "caseCycle", "quickAddDictionary"])
+        #expect(defaults.duplicateHotkeyConflicts().isEmpty)
+        for entry in defaults.activeHotkeyEntries {
+            #expect(entry.binding.systemConflictWarning(languageCode: "en") == nil)
+            #expect(entry.binding.systemConflictWarning(languageCode: "ru") == nil)
+            #expect(entry.binding.systemConflictWarning(languageCode: "th") == nil)
+        }
+
+        let cmdSpace = HotkeyBinding(keyCode: 49, modifiers: [.command], keyLabel: "Space")
+        #expect(cmdSpace.systemConflictWarning(languageCode: "en")?.contains("Spotlight") == true)
+        #expect(cmdSpace.systemConflictWarning(languageCode: "ru")?.contains("Spotlight") == true)
+        #expect(cmdSpace.systemConflictWarning(languageCode: "th")?.contains("Spotlight") == true)
+
+        let cmdC = HotkeyBinding(keyCode: 8, modifiers: [.command], keyLabel: "C")
+        #expect(cmdC.systemConflictWarning(languageCode: "ru")?.contains("⌘C") == true)
+    }
+
+    @Test("Single-character AI cascade bypass, autoSize log deduplication, and localized API diagnostic hints")
+    func singleCharacterBypassAutoSizeLogDedupAndLocalizedAPIHints() {
+        // 1. Single-character bypass
+        #expect(TranslatorWindowSizer.shouldBypassAICascade(for: "") == true)
+        #expect(TranslatorWindowSizer.shouldBypassAICascade(for: " ") == true)
+        #expect(TranslatorWindowSizer.shouldBypassAICascade(for: "a") == true)
+        #expect(TranslatorWindowSizer.shouldBypassAICascade(for: " ф ") == true)
+        #expect(TranslatorWindowSizer.shouldBypassAICascade(for: "hi") == false)
+        #expect(TranslatorWindowSizer.shouldBypassAICascade(for: "да") == false)
+
+        // 2. Settled autoSize log deduplication (< 2pt tolerance suppressed, >= 2pt change emitted)
+        let first = CGSize(width: 760, height: 430)
+        #expect(TranslatorWindowSizer.shouldEmitSettledAutoSizeLog(lastLogged: nil, candidate: first) == true)
+        #expect(TranslatorWindowSizer.shouldEmitSettledAutoSizeLog(lastLogged: first, candidate: CGSize(width: 760, height: 430)) == false)
+        #expect(TranslatorWindowSizer.shouldEmitSettledAutoSizeLog(lastLogged: first, candidate: CGSize(width: 760.5, height: 431.2)) == false)
+        #expect(TranslatorWindowSizer.shouldEmitSettledAutoSizeLog(lastLogged: first, candidate: CGSize(width: 760, height: 462)) == true)
+
+        // 3. Localized API HTTP 404 / 429 diagnostic hints across EN, RU, and TH
+        let gemini404 = TranslationProviderError(providerName: "Gemini", statusCode: 404, serverMessage: "Not found")
+        #expect(gemini404.localizedDiagnosticHint(languageCode: "en").contains("model not found"))
+        #expect(gemini404.localizedDiagnosticHint(languageCode: "ru").contains("модель не найдена"))
+        #expect(gemini404.localizedDiagnosticHint(languageCode: "th").contains("ไม่พบโมเดล"))
+    }
+
+    @Test("Unified v2.4.0 (49) version, build, embedded What's New, rate-limit fallback, and docs/changelog.json consistency")
+    func unifiedVersionBuildAndChangelogConsistency() async throws {
+        let expectedVersion = AppUpdateConfig.currentVersion
+        let expectedBuild = AppUpdateConfig.currentBuild
+        #expect(expectedVersion == "2.4.0")
+        #expect(expectedBuild == "49")
+
+        // Embedded What's New notes exist and are localized for EN, RU, and TH
+        let enNotes = AppUpdateConfig.localizedCurrentReleaseNotes(languageCode: "en")
+        let ruNotes = AppUpdateConfig.localizedCurrentReleaseNotes(languageCode: "ru")
+        let thNotes = AppUpdateConfig.localizedCurrentReleaseNotes(languageCode: "th")
+        #expect(!enNotes.isEmpty && !ruNotes.isEmpty && !thNotes.isEmpty)
+        #expect(enNotes != ruNotes && ruNotes != thNotes)
+
+        // GitHub 403 rate-limit fallback returns current v2.4.0 release info, never stale v2.3.1
+        struct RateLimitedClient: UpdateHTTPClient {
+            func fetch(url: URL, etag: String?, userAgent: String) async throws -> UpdateHTTPResponse {
+                UpdateHTTPResponse(statusCode: 403, data: Data(), headers: [:])
+            }
+        }
+        let tempCache = FileManager.default.temporaryDirectory.appendingPathComponent("macray-ver-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: tempCache) }
+        let service = UpdateService(
+            currentVersionString: expectedVersion,
+            cacheFileURL: tempCache,
+            httpClient: RateLimitedClient()
+        )
+        let (result, fallbackRelease) = await service.checkForUpdatesDetailed(force: true, lastCheckDate: nil)
+        if case .rateLimited = result {
+            #expect(fallbackRelease?.versionString == expectedVersion)
+            #expect(fallbackRelease?.releaseNotes.isEmpty == false)
+        } else {
+            Issue.record("Expected .rateLimited update check result")
+        }
+
+        // Cross-check docs/changelog.json, CHANGELOG.md, and MacRay.xcodeproj/project.pbxproj
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+
+        struct SiteChangelogJSON: Decodable {
+            struct ReleaseEntry: Decodable {
+                let version: String
+                let build: String
+            }
+            let latestVersion: String
+            let latestBuild: String
+            let releases: [ReleaseEntry]
+        }
+
+        let jsonData = try Data(contentsOf: repoRoot.appendingPathComponent("docs/changelog.json"))
+        let siteChangelog = try JSONDecoder().decode(SiteChangelogJSON.self, from: jsonData)
+        #expect(siteChangelog.latestVersion == expectedVersion)
+        #expect(siteChangelog.latestBuild == expectedBuild)
+        #expect(siteChangelog.releases.first?.version == expectedVersion)
+        #expect(siteChangelog.releases.first?.build == expectedBuild)
+
+        let changelogMD = try String(contentsOf: repoRoot.appendingPathComponent("CHANGELOG.md"), encoding: .utf8)
+        #expect(changelogMD.contains("## [\(expectedVersion)] (\(expectedBuild))"))
+
+        let pbxproj = try String(contentsOf: repoRoot.appendingPathComponent("MacRay.xcodeproj/project.pbxproj"), encoding: .utf8)
+        #expect(pbxproj.contains("MARKETING_VERSION = \(expectedVersion);"))
+        #expect(pbxproj.contains("CURRENT_PROJECT_VERSION = \(expectedBuild);"))
     }
 }

@@ -1,111 +1,88 @@
-# MacRay v2.3.1 (26)
+# MacRay v2.4.0 (49)
 
-![Version: v2.3.1 (26)](https://img.shields.io/badge/Version-2.3.1%20(26)-007AFF)
+![Version: v2.4.0 (49)](https://img.shields.io/badge/Version-2.4.0%20(49)-007AFF)
 ![Platform: macOS Apple Silicon (arm64)](https://img.shields.io/badge/macOS-Apple%20Silicon%20(arm64)-000000?logo=apple)
 ![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)
 ![Core: MacRayCore](https://img.shields.io/badge/Core-MacRayCore-5E5CE6)
+![Languages: RU · EN · TH](https://img.shields.io/badge/UI-RU%20%C2%B7%20EN%20%C2%B7%20TH-0d9488)
 ![Telemetry: Zero](https://img.shields.io/badge/Telemetry-Zero-2ea44f)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue)
 
-**MacRay** — быстрое нативное open-source приложение для **macOS (Apple Silicon `arm64`)** от **KMLD MUSIC LAB** с нулевой телеметрией и **0% наценки на BYOK-токены**: умное управление раскладкой клавиатуры (`RU ↔ EN` и системные раскладки), динамический двухколоночный Liquid Glass переводчик в строке меню (`⌥T`) с плавностью **120 Гц** и каскадом ИИ-провайдеров, объединённый с **MacRay Mobile (iOS)** через общее кроссплатформенное ядро **`MacRayCore`**.
+**MacRay** — быстрое нативное open-source приложение для **macOS (Apple Silicon `arm64`)** от **KMLD MUSIC LAB** с нулевой телеметрией и **0% наценки на BYOK-токены**: локальное автопереключение раскладки клавиатуры (`RU ↔ EN` и системные раскладки), динамический двухколоночный Liquid Glass переводчик в строке меню (`⌥T`), всплывающая инлайн-панель у выделения (`⌥⇧T`) и каскад ИИ-провайдеров с поддержкой **Apple Intelligence** и **Apple Offline**, объединённые с **MacRay Mobile (iOS)** через общее ядро **`MacRayCore`**.
 
-🌐 **Официальный сайт / Website:** [https://kingkemal.github.io/MacRay/](https://kingkemal.github.io/MacRay/) · 📋 **История изменений:** [CHANGELOG.md](CHANGELOG.md)
+🌐 **Официальный сайт / Website (RU · EN · TH):** [https://kingkemal.github.io/MacRay/](https://kingkemal.github.io/MacRay/) · 📦 **Скачать / Download:** [MacRay-v2.4.0.dmg](https://github.com/KingKemal/MacRay/releases/latest) · 📋 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
-> **English Summary:** **MacRay v2.3.1 (26)** is a fast, zero-telemetry open-source macOS utility for **Apple Silicon (`arm64`)** by **KMLD MUSIC LAB**. It combines reliable automatic keyboard layout switching (`CGEventTap` + Carbon `UCKeyTranslate`) with a 120Hz Apple Liquid Glass Menu Bar translator (`⌥T`) featuring native zero-jitter corner/edge resizing, a clean top window header with Close (`✕`), live Light / Dark / Auto themes, tones & AI refinements, a 3-provider free/BYOK AI cascade (`Groq → Gemini → OpenRouter` + backups + Apple Offline fallback), and shared cross-platform `MacRayCore` sync with **MacRay Mobile (iOS)**.
+> **English Summary:** **MacRay v2.4.0 (49)** is a fast, zero-telemetry open-source macOS utility for **Apple Silicon (`arm64`)** by **KMLD MUSIC LAB**. It combines on-device keyboard layout auto-switching (`CGEventTap` + Carbon `UCKeyTranslate`) with a 120Hz Liquid Glass Menu Bar translator (`⌥T`), a non-activating floating inline selection bar (`⌥⇧T`), instant live `EN / RU / TH` localization, softened Light (`#F2F4F9`) & Dark (`#161822`) themes, 3 calibrated tones & 3 AI refinements, an automatic AI cascade (`Groq → Gemini → OpenRouter` + on-device **Apple Intelligence** + backups + **Apple Offline**), and shared `MacRayCore` sync with **MacRay Mobile (iOS)**.
 
 ---
 
 ## Возможности (RU)
 
-### 1. Умное управление раскладкой (`RU ↔ EN` и любые системные раскладки)
-- **Движок `CGEventTap` + Carbon `UCKeyTranslate`**: строгий FIFO `AsyncStream`, защита от рекурсии (`0x4D435259`), точные UTF-16 Backspace и безопасное сохранение/восстановление буфера обмена, устойчивое восстановление после таймаутов macOS.
-- **Точное автопереключение**: исправляет слова после пробела/Enter (`ghbdtn` → `привет`), русские буквы на клавишах пунктуации (`,eltn` → `будет`, `[jhjij` → `хорошо`), 2-буквенные слова с сохранением пунктуации и регистра (`Ye` → `Ну`, `ye,` → `ну,`, `lf,` → `да,`, `YE` → `НУ`).
-- **Защита кода и паролей**: не трогает `camelCase`, `snake_case`, URL, пути к файлам, короткие английские слова (`ok`, `in`, `on`, `git`, `api`) и автоматически отключается в полях паролей (`SecureEventInput` + `AXSecureTextField`).
-- **Быстрые инструменты**: ручное исправление последнего слова или выделения (`⌥Space`, повторное нажатие откатывает замену и раскладку), смена регистра (`⌃⌥C`), исправление «залипшего Shift» (`ПРивет` → `Привет`), автопродолжение списков (`1. `, `- `, `* `), память раскладки по приложениям и личный словарь исключений.
+### 1. Переводчик Liquid Glass (`⌥T`) и инлайн-панель у выделения (`⌥⇧T`)
+- **Двухколоночное окно 120 Гц (`⌥T`)**: чистая верхняя шапка с кнопками `30×30` (команды `⌘K`, карточка чтения, история, тема, разворот `⌘⇧F`, закрепление `📌`, настройки `⚙`, закрытие `✕`), зеркальный ряд языков с кнопкой `⇄` по центру и нативный 120 Гц ресайз за угол/край без рывков.
+- **Всплывающая инлайн-панель (`⌥⇧T`)**: открывается прямо у выделенного текста (включая Apple Mail и WebKit через `AXSelectedTextMarkerRange`) без потери фокуса, поддерживает выбор языка, тона, доработки, свободную ИИ-инструкцию, карточку чтения с обратным переводом и мгновенную подстановку (`⌘↩`) с сохранением буфера обмена.
+- **3 тона и 3 ИИ-доработки**: тоны **Живой / Обычный / Вежливый** (с памятью тона по `bundleIdentifier` активного приложения) и чистые чипы доработки **Короче / Проще / Грамотнее**.
+- **Живые языки и темы**: мгновенное переключение интерфейса **Русский / English / ไทย / Системный** без перезапуска, смягчённая светлая (`#F2F4F9` / `#FBFAFE`) и тёмная (`#161822` / `#1E1C26`) темы, чёткий векторный шаблонный значок в строке меню macOS.
 
-### 2. Динамический Liquid Glass переводчик в строке меню (`⌥T`) — 120 Гц
-- **Чистая верхняя шапка и симметричная сетка**: служебные кнопки `30×30` с шагом `6 pt` вынесены в отдельную `46 pt` шапку окна (переключатель темы, развернуть, закрепление `Pin`, настройки `⚙`, **кнопка закрытия `✕`**, опциональная история). Языковые капсулы выровнены строго по осям карточек с круглой кнопкой `⇄` по центру, а внизу расположены 4 симметричные кнопки (`Из буфера` / `Перевести` || `Копировать` / `Вставить ⌘↩`).
-- **Плавный ресайз за угол и автоувеличение (120 Гц)**: нативный AppKit-ресайз за правый нижний угол и нижнюю кромку (`NativeWindowResizeGrip`) с `CATransaction.setDisableActions(true)` отслеживает курсор 1:1 без рывков (двойной клик сбрасывает к компактному размеру). `TranslatorWindowSizer` плавно расширяет окно под длинный многострочный текст (`720…1440 × 360…1000` в пределах экрана) и возвращает компактный вид при очистке.
-- **Живые Светлая, Тёмная и Авто темы + 120 Гц ProMotion**: мгновенное переключение **Авто / Светлая / Тёмная** без залипания на старой теме сразу во всех окнах, Настройках, Мастере настройки и поле ввода `NSTextView`. Все переходы и нажатия построены на единой пружинной системе ProMotion 120 Гц.
-- **Тоны, ИИ-доработки и орфография**:
-  - Симметричные полосы тонов (**Живой / Обычный / Вежливый**) и доработок (**Короче / Проще / Грамотнее**) с безопасным откатом при сбое.
-  - Встроенная офлайн-проверка орфографии (`NSSpellChecker`) со всплывающими подсказками над подчёркнутым словом по левому клику.
-  - Голосовой ввод опирается на системную диктовку macOS — приложение **не запрашивает** доступ к микрофону и камере.
+### 2. Каскад ИИ-провайдеров, Apple Intelligence и Apple Offline (0% наценки BYOK)
+- **Облачный каскад**: **`Groq → Google Gemini → OpenRouter`** + резервные **Mistral AI**, **ChatGPT (OpenAI)**, **DeepSeek** и локальная **Ollama** (`http://localhost:11434/v1`) с проверкой ключей, кулдаунами (`60 → 120 → 300 с`) и хранением ключей строго в **macOS Keychain**.
+- **Локальный ИИ и офлайн-резерв**: поддержка **Apple Intelligence** (`FoundationModels`) на устройстве до или после облачного каскада и 100% локальный системный перевод **Apple Offline Translation**.
 
-### 3. Каскад ИИ-провайдеров и офлайн-резерв (0% наценки BYOK)
-- **Каскад 3 базовых провайдеров**: **`Groq → Google Gemini → OpenRouter`** с живой проверкой ключей, индивидуальными кулдаунами при ошибках/лимитах (`60 с → 120 с → 300 с`), защитой от превышения размера запроса (`HTTP 413`) и автоматическим переключением на следующий доступный движок.
-- **Резервные и локальные движки**: **Mistral AI**, **OpenAI**, **DeepSeek**, **Local Ollama** (`http://localhost:11434/v1`, без API-ключа) или любой совместимый Custom endpoint. Все ключи хранятся исключительно в защищённом **Apple Keychain**.
-- **Apple Offline Translation (автоматический резерв и режим по умолчанию)**: 100% локальный и бесплатный перевод на устройстве с поддержкой многострочного пакетного перевода длинных текстов и пропорциональным автоопределением смешанных языков (`EN + RU` переводятся на русский корректно). Под каждым переводом отображается прозрачный индикатор источника.
+### 3. Умное автопереключение раскладки и чистые шорткаты
+- **Локальный движок `CGEventTap` + `UCKeyTranslate`**: исправляет `ghbdtn → привет`, `,eltn → будет`, 2-буквенные слова с пунктуацией (`Ye → Ну`, `ye, → ну,`), защищает код, URL, активный ввод IME и поля паролей (`SecureEventInput` + `AXSecureTextField`).
+- **5 чистых глобальных шорткатов** (вкладка *Настройки → Шорткаты* с проверкой дублей и конфликтов macOS):
+  - `⌥T` — открыть/закрыть окно переводчика;
+  - `⌥⇧T` — инлайн-панель перевода, доработок, чтения и замены у выделения;
+  - `⌥Space` — исправить/откатить раскладку последнего слова или выделения;
+  - `⌃⌥C` — переключить регистр выделенного текста;
+  - `⌃⌥D` — быстро добавить слово в словарь исключений.
 
-### 4. Общее ядро `MacRayCore`, экосистема macOS + iOS и подписка
-- **Единый Swift-пакет `MacRayCore`** связывает **MacRay (macOS)** и **MacRay Mobile (iOS)**:
-  - `CloudSyncEngine` (iCloud Private DB / `CKSyncEngine`) — бессерверная LWW-синхронизация личного словаря, истории переводов и пресетов тонов.
-  - `SynchronizableKeychainStore` — безопасная синхронизация облачных BYOK-ключей через iCloud Keychain (локальная Ollama остаётся только на Mac).
-  - `AppleAuthManager` и `EntitlementSyncBridge` — вход через **Sign in with Apple** и передача единого статуса подписки **MacRay Pro** между iOS (App Store / StoreKit 2) и macOS.
-- **Прозрачная модель**: настольная версия **MacRay для macOS** распространяется бесплатно с открытым исходным кодом через GitHub Releases (`.dmg`) — офлайн-перевод и ваши BYOK-ключи работают свободно с **0% наценки**. В **MacRay Mobile (iOS)** базовый офлайн-перевод бесплатен, а подписка **MacRay Pro** в App Store открывает расширенные возможности iOS и синхронизирует статус Pro на Mac.
-
-### 5. Раздел разработчика KMLD MUSIC LAB, обновления и диагностика
-- В настройках (*Настройки → Поддержка / О разработчике*) доступна карточка студии **KMLD MUSIC LAB**, статус экосистемы и подписки, ссылки на проект и публичный трекер.
-- **1-кликовый автообновлятель** через GitHub Releases с ETag/304 кэшированием, проверкой Bundle ID и сохранением прав Универсального доступа.
-- **Приватный технический лог** (`~/Library/Logs/MacRay/macray.log`, ротация до 1 МБ): фиксирует только технические события и никогда не записывает пользовательский текст, переводы, буфер обмена, пароли или API-ключи.
+### 4. Общее ядро `MacRayCore` (macOS + iOS) и 6 разделов настроек
+- **6 чистых вкладок на `SettingsCard`**: *Перевод и ИИ*, *Раскладка*, *Шорткаты*, *Система*, *Логи и синк*, *Об авторе* (**KMLD MUSIC LAB**).
+- **Синхронизация `MacRayCore`**: словарь (LWW), история, пресеты тонов (`CKSyncEngine`), облачные ключи (`SynchronizableKeychainStore`) и единый статус подписки **MacRay Pro** между **MacRay (macOS)** и **MacRay Mobile (iOS)**.
 
 ---
 
-## English Overview
+## English Overview (`v2.4.0`, Build `49`)
 
-### Key Highlights (`v2.3.1`, Build `26`)
-- **Smart Keyboard Layout Switcher (`RU ↔ EN` & system layouts)**: Carbon `UCKeyTranslate` + `CGEventTap` with strict FIFO processing, punctuation-key Russian mapping (`,eltn` → `будет`), 2-letter punctuation preservation (`ye,` → `ну,`, `Ye` → `Ну`), manual fix (`⌥Space`), case toggle (`⌃⌥C`), per-app layout memory, code/URL exclusions, and automatic password-field bypass (`SecureEventInput` + `AXSecureTextField`).
-- **120Hz Liquid Glass Menu Bar Translator (`⌥T`)**:
-  - Dedicated `46pt` top utility header (`30×30` buttons, `6pt` spacing) with live **Theme**, **Expand**, **Pin**, **Settings (`⚙`)**, and **Close (`✕`)** buttons.
-  - Native AppKit **120Hz zero-jitter corner & bottom-edge resizing** (`NativeWindowResizeGrip`, double-click to reset) plus automatic screen-bounded growth (`TranslatorWindowSizer`) for long multi-line texts.
-  - Instant live **Auto / Light / Dark** appearance switching across all panels, Settings, Onboarding, and `NSTextView`.
-  - Equal-width **Tone** (`Живой / Обычный / Вежливый`) and **Refinement** (`Короче / Проще / Грамотнее`) bars, native `NSSpellChecker` popovers, and macOS system dictation (zero microphone/camera permissions requested).
-- **Multi-Provider AI Cascade & Offline Fallback (0% BYOK Markup)**:
-  - Automatic cascade **`Groq → Google Gemini → OpenRouter`** with escalating cooldowns (`60s → 120s → 300s`), HTTP 413 payload guards, live key verification, backup providers (**Mistral**, **OpenAI**, **DeepSeek**, **Local Ollama**, Custom OpenAI-compatible), and automatic **Apple Offline Translation** fallback (including multi-line batch translation and mixed-script `EN + RU` language detection).
-- **Shared `MacRayCore` Ecosystem (macOS + iOS)**:
-  - Cross-platform Swift package syncing personal dictionary (LWW), history, tones (`CKSyncEngine`), cloud BYOK API keys (`SynchronizableKeychainStore`), Sign in with Apple (`AppleAuthManager`), and **MacRay Pro** subscription status (`EntitlementSyncBridge`) between macOS and **MacRay Mobile (iOS)**.
-- **KMLD MUSIC LAB Developer Section & Privacy**:
-  - Built-in **KMLD MUSIC LAB** developer card, 1-click GitHub Releases updater (ETag/304 cached), and zero-PII diagnostic logging (`~/Library/Logs/MacRay/macray.log`).
+- **120Hz Liquid Glass Translator (`⌥T`) & Floating Inline Bar (`⌥⇧T`)**: non-activating inline selection popup with WebKit/Apple Mail Accessibility text-marker support, safe transient clipboard replacement (`⌘↩`), Reading & Back-Translation mode, custom AI instructions, and smooth 120Hz corner/edge window resizing.
+- **Unified Design System & Instant `EN / RU / TH` UI**: 5 unified button styles (`Primary`, `Secondary`, `Destructive`, `Chip / Segmented`, `IconButton`), crisp vector template status bar icon, softened Light & Dark themes, and 6 non-duplicated `SettingsCard` tabs with dynamic locale-aware width.
+- **3 Tones, 3 Refinements & Multi-Tier AI Cascade**: *Casual / Neutral / Polite* tones (with per-app tone memory) and *Shorter / Simpler / Smarter* refinements powered by `Groq → Gemini → OpenRouter`, on-device **Apple Intelligence**, local **Ollama**, and automatic **Apple Offline Translation** fallback — with **0% BYOK token markup**.
+- **Privacy-First Layout Auto-Switcher**: on-device `CGEventTap` + `UCKeyTranslate` engine with IME & password-field protection and 5 streamlined global shortcuts (`⌥T`, `⌥⇧T`, `⌥Space`, `⌃⌥C`, `⌃⌥D`).
 
 ---
 
-## Установка и настройка / Installation & AI Setup
+## Установка / Installation
 
-1. Скачайте **`MacRay.dmg`** из раздела [GitHub Releases](https://github.com/KingKemal/MacRay/releases/latest) (или соберите из исходников ниже).
+1. Скачайте **`MacRay-v2.4.0.dmg`** из раздела [GitHub Releases](https://github.com/KingKemal/MacRay/releases/latest).
 2. Перетащите **`MacRay.app`** в папку **`Applications`** (Программы) и запустите.
-3. Выдайте единственное разрешение — **Универсальный доступ (Accessibility)**:
-   - *Системные настройки → Конфиденциальность и безопасность → Универсальный доступ → включите `MacRay`.*
-   - MacRay для macOS **не запрашивает** доступ к микрофону, камере или распознаванию речи.
-4. **Офлайн или BYOK-каскад**:
-   - По умолчанию перевод работает бесплатно и офлайн через **Apple Translation** (загрузите нужные языковые пакеты в *Системные настройки → Основные → Язык и регион → Языки перевода*).
-   - Для ИИ-каскада, тонов и доработок нажмите **`⚙`** в верхней шапке окна → вкладка **«Переводчик»** → добавьте ключи **Groq**, **Google Gemini**, **OpenRouter** или резервных провайдеров (Mistral / OpenAI / DeepSeek / Local Ollama) и нажмите **«Проверить»**. Ключи сохраняются только в **Apple Keychain**.
+3. Выдайте разрешение **Универсальный доступ (Accessibility)** в *Системные настройки → Конфиденциальность и безопасность → Универсальный доступ* (микрофон и камера на macOS **не запрашиваются**).
+4. Начните работать сразу с **Apple Offline / Apple Intelligence** или подключите бесплатные BYOK-ключи (**Groq**, **Google Gemini**, **OpenRouter**) в *Настройки → Перевод и ИИ*.
 
 ---
 
 ## Сборка из исходников / Build from Source
 
-Требуется **Apple Silicon Mac (`arm64`)** и Xcode с актуальным macOS SDK:
+Требуется **Apple Silicon Mac (`arm64`)** и Xcode:
 
 ```bash
 # Run unit tests (arm64)
-xcodebuild -project MacRay.xcodeproj -scheme MacRay -destination 'platform=macOS,arch=arm64' test
+xcodebuild test -project MacRay.xcodeproj -scheme MacRay -destination "platform=macOS,arch=arm64"
 
 # Build Release (arm64)
-xcodebuild -project MacRay.xcodeproj -scheme MacRay -configuration Release -destination 'platform=macOS,arch=arm64' clean build
+xcodebuild build -project MacRay.xcodeproj -scheme MacRay -configuration Release -destination "platform=macOS,arch=arm64"
 
-# Package signed MacRay.app + MacRay.dmg into MacRay-Installer/
+# Package signed MacRay-v2.4.0.dmg into MacRay-Installer/ (does not overwrite /Applications/MacRay.app)
 bash Scripts/package_installer.sh
 ```
 
-> **Совет для локальной разработки / Local signing tip:** если в *Связка ключей (Keychain Access)* присутствует сертификат **`Apple Development`** или локальный сертификат **`MacRay Local Sign`**, скрипт `Scripts/package_installer.sh` автоматически подпишет сборку с постоянным Designated Requirement — macOS сохранит выданное разрешение «Универсальный доступ» между пересборками и обновлениями.
-
 ---
 
-## Обратная связь и ссылки / Links & Support
+## Ссылки / Links & Support
 
-- 🌐 **Официальный сайт / Website:** [https://kingkemal.github.io/MacRay/](https://kingkemal.github.io/MacRay/)
-- 🔒 **Политика конфиденциальности / Privacy Policy:** [privacy.html](https://kingkemal.github.io/MacRay/privacy.html)
-- 📄 **Условия использования / Terms of Use:** [terms.html](https://kingkemal.github.io/MacRay/terms.html)
-- 🐛 **Поддержка и баг-репорты / Issues:** [GitHub Issues](https://github.com/KingKemal/MacRay/issues) (приложите отчёт из *Настройки → Основные → Скопировать отчёт об ошибке*)
-- 🎬 **Разработчик / Developer:** **KMLD MUSIC LAB** · [YouTube (@KMLDMusicLab)](https://www.youtube.com/@KMLDMusicLab)
-- 📜 **Участие и лицензия / Contributing & License:** [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · **MIT** ([LICENSE](LICENSE))
+- 🌐 **Официальный сайт / Website (RU · EN · TH):** [https://kingkemal.github.io/MacRay/](https://kingkemal.github.io/MacRay/)
+- 🔒 **Privacy Policy (RU · EN · TH):** [https://kingkemal.github.io/MacRay/privacy.html](https://kingkemal.github.io/MacRay/privacy.html)
+- 📄 **Terms of Use (RU · EN · TH):** [https://kingkemal.github.io/MacRay/terms.html](https://kingkemal.github.io/MacRay/terms.html)
+- 🐛 **Поддержка / Issues:** [GitHub Issues](https://github.com/KingKemal/MacRay/issues)
+- 🎬 **Студия / Studio:** **KMLD MUSIC LAB** · [YouTube (@KMLDMusicLab)](https://www.youtube.com/@KMLDMusicLab)
+- 📜 **Лицензия / License:** [CHANGELOG.md](CHANGELOG.md) · **MIT** ([LICENSE](LICENSE))
