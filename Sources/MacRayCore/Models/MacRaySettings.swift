@@ -65,6 +65,18 @@ public enum TranslatorWindowSizer {
     public static let maxAutoGrowSize = CGSize(width: 960, height: 680)
     public static let maxManualSize = CGSize(width: 1440, height: 1000)
 
+    /// Bypasses cloud/on-device AI cascade for empty or single-character inputs (`trimmed.count <= 1`)
+    /// so single keystrokes never trigger multi-second provider fallbacks.
+    public static func shouldBypassAICascade(for text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).count <= 1
+    }
+
+    /// Deduplicates `Window/Resize autoSize` log emissions so identical settled sizes (< 2pt delta) never spam `macray.log`.
+    public static func shouldEmitSettledAutoSizeLog(lastLogged: CGSize?, candidate: CGSize, tolerance: CGFloat = 2.0) -> Bool {
+        guard let last = lastLogged else { return true }
+        return abs(last.width - candidate.width) >= tolerance || abs(last.height - candidate.height) >= tolerance
+    }
+
     public static func estimatedVisualLines(for text: String, charsPerLine: Int = 34) -> Int {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return 0 }
@@ -136,6 +148,245 @@ public enum TranslatorWindowSizer {
         let clampedWidth = round(min(max(desiredWidth, minSize.width), maxSafeWidth))
         let clampedHeight = round(min(max(desiredHeight, minSize.height), maxSafeHeight))
         return CGSize(width: clampedWidth, height: clampedHeight)
+    }
+}
+
+/// Pure, cross-platform window/popover focus, hold, deactivation, and Settings/Expand size policy.
+/// Keeps `Sources/MacRayCore` free of AppKit while enabling deterministic unit-test verification of
+/// popover hold rules, Settings auto-reset on deactivation, and mode-transition sizing invariants.
+public enum TranslatorWindowFocusPolicy {
+    public static let settingsMinSize = CGSize(width: 820, height: 540)
+
+    /// Returns the 6 top Settings tab titles for `en`, `ru`, or `th` so dynamic header width can be calculated deterministically.
+    public static func settingsTopTabTitles(forLanguageCode languageCode: String) -> [String] {
+        let code = MacRayLocalizer.normalizeUILanguageCode(languageCode)
+        switch code {
+        case "ru":
+            return ["Перевод и ИИ", "Раскладка", "Шорткаты", "Система", "Логи и синк", "Об авторе"]
+        case "th":
+            return ["แปลและ AI", "แป้นพิมพ์", "คีย์ลัด", "ระบบ", "ล็อกและซิงค์", "เกี่ยวกับ"]
+        default:
+            return ["Translate & AI", "Layout", "Shortcuts", "System", "Logs & Sync", "About"]
+        }
+    }
+
+    /// Estimates the exact horizontal width needed by the 6-tab Settings header bar (left `<` + 6 icon/title pills + `theme` + `×`)
+    /// so no tab ever clips or truncates in EN, RU, or TH.
+    public static func estimatedSettingsHeaderMinWidth(forLanguageCode languageCode: String) -> CGFloat {
+        let titles = settingsTopTabTitles(forLanguageCode: languageCode)
+        let pillsWidth = titles.reduce(CGFloat(0)) { acc, title in
+            // 12pt icon + 5pt gap + ~7.6pt per glyph at 12.5pt semibold + 20pt horizontal pill padding
+            acc + 37.0 + CGFloat(title.count) * 7.6
+        }
+        let interPillGaps = CGFloat(max(0, titles.count - 1)) * 3.0 + 6.0 // track padding
+        let headerControls: CGFloat = 30.0 + 66.0 + 24.0 + 20.0 // back (30) + theme+close (66) + margins (24) + spacers (20)
+        return ceil(pillsWidth + interPillGaps + headerControls)
+    }
+
+    public static func minimumSettingsSize(forLanguageCode languageCode: String) -> CGSize {
+        let requiredWidth = max(settingsMinSize.width, estimatedSettingsHeaderMinWidth(forLanguageCode: languageCode))
+        return CGSize(width: requiredWidth, height: settingsMinSize.height)
+    }
+
+    public struct DeactivationDecision: Equatable, Sendable {
+        public let shouldResetSettings: Bool
+        public let useTransientPopoverBehavior: Bool
+        public let shouldClosePopover: Bool
+        public let shouldHideFloatingPanel: Bool
+        public let shouldResignKeyWithoutClosing: Bool
+
+        public init(
+            shouldResetSettings: Bool,
+            useTransientPopoverBehavior: Bool,
+            shouldClosePopover: Bool,
+            shouldHideFloatingPanel: Bool,
+            shouldResignKeyWithoutClosing: Bool
+        ) {
+            self.shouldResetSettings = shouldResetSettings
+            self.useTransientPopoverBehavior = useTransientPopoverBehavior
+            self.shouldClosePopover = shouldClosePopover
+            self.shouldHideFloatingPanel = shouldHideFloatingPanel
+            self.shouldResignKeyWithoutClosing = shouldResignKeyWithoutClosing
+        }
+    }
+
+    /// Holds the anchored popover open ONLY when explicitly pinned (`📌`) or while an in-app modal file dialog
+    /// (`NSOpenPanel` / `NSSavePanel`) is presented. Never holds an unpinned popover open for Settings,
+    /// Onboarding, or streaming so clicking into another app always dismisses cleanly.
+    public static func shouldHoldPopoverOpen(isPinned: Bool, hasModalWindow: Bool) -> Bool {
+        isPinned || hasModalWindow
+    }
+
+    /// Evaluates exact state mutations when MacRay loses active status to another application or outside click.
+    public static func evaluateDeactivation(
+        isPinned: Bool,
+        hasModalWindow: Bool,
+        isTransitioningPresentation: Bool,
+        isShowingSettingsInWindow: Bool,
+        isPopoverShown: Bool,
+        isFloatingPanelVisible: Bool
+    ) -> DeactivationDecision {
+        let hold = shouldHoldPopoverOpen(isPinned: isPinned, hasModalWindow: hasModalWindow)
+        guard !isTransitioningPresentation, !hasModalWindow else {
+            return DeactivationDecision(
+                shouldResetSettings: false,
+                useTransientPopoverBehavior: !hold,
+                shouldClosePopover: false,
+                shouldHideFloatingPanel: false,
+                shouldResignKeyWithoutClosing: false
+            )
+        }
+
+        if isPinned {
+            return DeactivationDecision(
+                shouldResetSettings: false,
+                useTransientPopoverBehavior: false,
+                shouldClosePopover: false,
+                shouldHideFloatingPanel: false,
+                shouldResignKeyWithoutClosing: isPopoverShown || isFloatingPanelVisible
+            )
+        }
+
+        return DeactivationDecision(
+            shouldResetSettings: isShowingSettingsInWindow,
+            useTransientPopoverBehavior: true,
+            shouldClosePopover: isPopoverShown,
+            shouldHideFloatingPanel: isFloatingPanelVisible,
+            shouldResignKeyWithoutClosing: false
+        )
+    }
+
+    /// Resolves whether `isShowingSettingsInWindow` should remain active when opening the translator window.
+    public static func resolvedSettingsVisibilityOnOpen(
+        currentlyShown: Bool,
+        preserveSettingsView: Bool,
+        currentSettingsFlag: Bool
+    ) -> Bool {
+        if preserveSettingsView {
+            return currentSettingsFlag
+        }
+        if !currentlyShown {
+            return false
+        }
+        return currentSettingsFlag
+    }
+
+    /// Computes non-conflicting size and saved compact baseline across Translator <-> Settings/Onboarding
+    /// and Compact <-> Expanded (`⌘⇧F`) transitions.
+    public static func resolveContentModeSize(
+        isSettingsOrOnboarding: Bool,
+        isExpandedReadingMode: Bool,
+        currentSize: CGSize,
+        baselineSize: CGSize,
+        preSettingsSize: CGSize?,
+        languageCode: String = "en"
+    ) -> (targetSize: CGSize, updatedPreSettingsSize: CGSize?) {
+        let minSettings = minimumSettingsSize(forLanguageCode: languageCode)
+        if isSettingsOrOnboarding {
+            if isExpandedReadingMode {
+                let target = CGSize(
+                    width: max(currentSize.width, minSettings.width),
+                    height: max(currentSize.height, minSettings.height)
+                )
+                return (target, preSettingsSize)
+            }
+            let saved = preSettingsSize ?? baselineSize
+            let target = CGSize(
+                width: max(currentSize.width, minSettings.width),
+                height: max(currentSize.height, minSettings.height)
+            )
+            return (target, saved)
+        } else {
+            if isExpandedReadingMode {
+                return (currentSize, nil)
+            }
+            let restored = preSettingsSize ?? baselineSize
+            return (restored, nil)
+        }
+    }
+}
+
+/// Pure, cross-platform dismissal rules for the non-activating inline selection popup (`⌥⇧T`)
+/// so it never remains orphaned over unrelated applications, password fields, or cleared selections.
+public enum InlineOverlayDismissPolicy {
+    public static func shouldDismissOnApplicationActivated(
+        activatedPID: Int32,
+        ownPID: Int32,
+        targetPID: Int32?,
+        isMainTranslatorVisible: Bool
+    ) -> Bool {
+        if activatedPID == ownPID {
+            return isMainTranslatorVisible
+        }
+        guard let targetPID else {
+            return true
+        }
+        return activatedPID != targetPID
+    }
+
+    public static func shouldDismissOnApplicationTerminated(
+        terminatedPID: Int32,
+        targetPID: Int32?
+    ) -> Bool {
+        guard let targetPID else { return false }
+        return terminatedPID == targetPID
+    }
+
+    public static func shouldDismissOnWatchdogTick(
+        isPasswordContext: Bool,
+        isPromptKeyFocused: Bool,
+        frontmostPID: Int32?,
+        ownPID: Int32,
+        targetPID: Int32?,
+        hasCapturedTarget: Bool,
+        isTargetSelectionStillActive: Bool
+    ) -> Bool {
+        if isPasswordContext {
+            return true
+        }
+        if isPromptKeyFocused {
+            return false
+        }
+        if let frontmostPID, frontmostPID != ownPID {
+            if let targetPID, frontmostPID != targetPID {
+                return true
+            }
+        }
+        if hasCapturedTarget && !isTargetSelectionStillActive {
+            return true
+        }
+        return false
+    }
+}
+
+/// Pure geometry & anti-truncation metrics for the 50% / 50% Tone and Refinement Liquid Glass pill strips
+/// across compact popover (`720–760 pt`) and expanded window (`⌘⇧F`) widths on EN, RU, and TH locales.
+public enum ToneStripLayoutPolicy {
+    public static let segmentHeight: CGFloat = 28
+    public static let trackHorizontalPadding: CGFloat = 4
+    public static let trackVerticalPadding: CGFloat = 3
+    public static let trackHeight: CGFloat = segmentHeight + trackVerticalPadding * 2 // 34 pt
+    public static let segmentSpacing: CGFloat = 4
+    public static let segmentHorizontalPadding: CGFloat = 7
+    public static let horizontalMargin: CGFloat = 12
+    public static let columnGutter: CGFloat = 12
+
+    public static func columnWidth(forWindowWidth windowWidth: CGFloat) -> CGFloat {
+        max(0, (windowWidth - horizontalMargin * 2 - columnGutter) * 0.5)
+    }
+
+    public static func segmentWidth(forWindowWidth windowWidth: CGFloat, segmentCount: Int) -> CGFloat {
+        guard segmentCount > 0 else { return 0 }
+        let col = columnWidth(forWindowWidth: windowWidth)
+        let inner = col - trackHorizontalPadding * 2 - CGFloat(max(0, segmentCount - 1)) * segmentSpacing
+        return max(0, floor(inner / CGFloat(segmentCount)))
+    }
+
+    /// Conservatively estimates required single-line label width (at 12pt medium/semibold) including horizontal padding
+    /// to verify zero `...` truncation across EN, RU, and TH in compact and expanded layouts.
+    public static func estimatedRequiredLabelWidth(for title: String) -> CGFloat {
+        let count = CGFloat(title.count)
+        return ceil(count * 7.4) + segmentHorizontalPadding * 2
     }
 }
 
@@ -221,14 +472,13 @@ public enum AIProviderTier: String, Codable, Equatable, Sendable {
     case custom
 
     public func localizedTitle(languageCode: String) -> String {
-        let isRU = languageCode.hasPrefix("ru")
         switch self {
-        case .free: return isRU ? "Бесплатно" : "Free"
+        case .free: return MacRayLocalizer.tr(languageCode: languageCode, en: "Free", ru: "Бесплатно", th: "ฟรี")
         case .freemium: return "Freemium"
-        case .apiPlan: return isRU ? "API-тариф" : "API Plan"
-        case .paid: return isRU ? "Платный" : "Paid"
-        case .local: return isRU ? "Локально" : "Local"
-        case .custom: return "Custom"
+        case .apiPlan: return MacRayLocalizer.tr(languageCode: languageCode, en: "API Plan", ru: "API-тариф", th: "แผน API")
+        case .paid: return MacRayLocalizer.tr(languageCode: languageCode, en: "Paid", ru: "Платный", th: "แบบชำระเงิน")
+        case .local: return MacRayLocalizer.tr(languageCode: languageCode, en: "Local", ru: "Локально", th: "ในเครื่อง")
+        case .custom: return MacRayLocalizer.tr(languageCode: languageCode, en: "Custom", ru: "Свой", th: "กำหนดเอง")
         }
     }
 }
@@ -394,14 +644,13 @@ public enum AppleIntelligenceCascadePosition: String, Codable, CaseIterable, Ide
     public var id: String { rawValue }
 
     public func localizedTitle(languageCode: String) -> String {
-        let isRU = languageCode.lowercased().hasPrefix("ru")
         switch self {
         case .afterCloud:
-            return isRU ? "После облачных ИИ" : "After cloud AI"
+            return MacRayLocalizer.tr(languageCode: languageCode, en: "After cloud AI", ru: "После облачных ИИ", th: "หลัง AI บนคลาวด์")
         case .beforeCloud:
-            return isRU ? "Сначала локально" : "Before cloud AI"
+            return MacRayLocalizer.tr(languageCode: languageCode, en: "Before cloud AI", ru: "Сначала локально", th: "เริ่มในเครื่องก่อน")
         case .disabled:
-            return isRU ? "Выкл." : "Off"
+            return MacRayLocalizer.tr(languageCode: languageCode, en: "Off", ru: "Выкл.", th: "ปิด")
         }
     }
 }
@@ -410,17 +659,54 @@ public enum MacRayTranslationStyle: String, Codable, CaseIterable, Identifiable,
     case casual = "casual"
     case neutral = "neutral"
     case polite = "polite"
-    case business = "business"
 
     public var id: String { rawValue }
 
+    /// Backward-compatible migration initializer mapping retired 4th-tone `"business"` / `"formal"` values cleanly to `.polite`.
+    public init?(migratingRawValue raw: String) {
+        let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch normalized {
+        case "casual", "lively":
+            self = .casual
+        case "neutral", "normal", "standard":
+            self = .neutral
+        case "polite", "business", "formal":
+            self = .polite
+        default:
+            return nil
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = (try? container.decode(String.self)) ?? "neutral"
+        self = Self(migratingRawValue: raw) ?? .neutral
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+
     public func localizedTitle(languageCode: String) -> String {
-        let isRU = languageCode.hasPrefix("ru")
+        if languageCode.hasPrefix("ru") {
+            switch self {
+            case .casual: return "Живой"
+            case .neutral: return "Обычный"
+            case .polite: return "Вежливый"
+            }
+        }
+        if languageCode.hasPrefix("th") {
+            switch self {
+            case .casual: return "กันเอง"
+            case .neutral: return "ทั่วไป"
+            case .polite: return "สุภาพ"
+            }
+        }
         switch self {
-        case .casual: return isRU ? "Живой" : "Casual"
-        case .neutral: return isRU ? "Обычный" : "Neutral"
-        case .polite: return isRU ? "Вежливый" : "Polite"
-        case .business: return isRU ? "Деловой" : "Business"
+        case .casual: return "Casual"
+        case .neutral: return "Neutral"
+        case .polite: return "Polite"
         }
     }
 
@@ -428,8 +714,7 @@ public enum MacRayTranslationStyle: String, Codable, CaseIterable, Identifiable,
         switch self {
         case .casual: return 0.45
         case .neutral: return 0.22
-        case .polite: return 0.35
-        case .business: return 0.30
+        case .polite: return 0.32
         }
     }
 
@@ -440,9 +725,7 @@ public enum MacRayTranslationStyle: String, Codable, CaseIterable, Identifiable,
         case .neutral:
             return "Translate with crisp, natural, faithful everyday accuracy — preserve the exact meaning, register, and emotional weight of the original without making it overly slangy or overly bureaucratic."
         case .polite:
-            return "Write in warm, tactful, courteous phrasing — use respectful forms of address (polite 'Вы' in Russian, courteous phrasing in English, natural polite particles 'ครับ/ค่ะ' in Thai) while sounding sincere and human."
-        case .business:
-            return "Write in clear, structured, executive business style suitable for professional emails, client communication, and work documents — confident, concise, and impeccably polished."
+            return "Write in courteous, tactful, and polished phrasing suitable for respectful everyday or professional/business communication — use polite forms of address ('Вы' in Russian, courteous phrasing in English, natural polite particles 'ครับ/ค่ะ' in Thai) while sounding sincere and natural."
         }
     }
 }
@@ -462,11 +745,24 @@ public enum MacRayTranslationRefinement: String, Codable, CaseIterable, Identifi
     public var id: String { rawValue }
 
     public func localizedTitle(languageCode: String) -> String {
-        let isRU = languageCode.hasPrefix("ru")
+        if languageCode.hasPrefix("ru") {
+            switch self {
+            case .shorter: return "Короче"
+            case .simpler: return "Проще"
+            case .fix: return "Грамотнее"
+            }
+        }
+        if languageCode.hasPrefix("th") {
+            switch self {
+            case .shorter: return "สั้นลง"
+            case .simpler: return "ง่ายขึ้น"
+            case .fix: return "สละสลวย"
+            }
+        }
         switch self {
-        case .shorter: return isRU ? "Короче" : "Shorter"
-        case .simpler: return isRU ? "Проще" : "Simpler"
-        case .fix: return isRU ? "Грамотнее" : "Fix"
+        case .shorter: return "Shorter"
+        case .simpler: return "Simpler"
+        case .fix: return "Fix"
         }
     }
 
@@ -603,6 +899,28 @@ public struct HotkeyBinding: Codable, Hashable, Sendable {
         default: return nil
         }
     }
+
+    /// Detects collisions with reserved macOS system shortcuts (Spotlight, Input Source switch, App Switcher, Quit, Hide, Close).
+    public func systemConflictWarning(languageCode: String) -> String? {
+        if keyCode == 49 && modifiers == [.command] {
+            return MacRayLocalizer.tr(languageCode: languageCode, en: "Conflicts with macOS Spotlight (⌘Space)", ru: "Конфликтует с macOS Spotlight (⌘Space)", th: "ซ้ำกับ macOS Spotlight (⌘Space)")
+        }
+        if keyCode == 49 && modifiers == [.control] {
+            return MacRayLocalizer.tr(languageCode: languageCode, en: "Conflicts with macOS Input Source switch (⌃Space)", ru: "Конфликтует со сменой раскладки macOS (⌃Space)", th: "ซ้ำกับการเปลี่ยนภาษาของ macOS (⌃Space)")
+        }
+        if keyCode == 2 && modifiers == [.command, .control] {
+            return MacRayLocalizer.tr(languageCode: languageCode, en: "Conflicts with macOS Look Up Dictionary (⌃⌘D)", ru: "Конфликтует с системным словарём macOS (⌃⌘D)", th: "ซ้ำกับพจนานุกรมระบบ macOS (⌃⌘D)")
+        }
+        if modifiers == [.command] && [0, 1, 4, 6, 7, 8, 9, 12, 13, 46, 48].contains(keyCode) {
+            return MacRayLocalizer.tr(
+                languageCode: languageCode,
+                en: "Conflicts with standard macOS shortcut (\(displayString))",
+                ru: "Конфликтует со стандартной командой macOS (\(displayString))",
+                th: "ซ้ำกับปุ่มลัดมาตรฐานของ macOS (\(displayString))"
+            )
+        }
+        return nil
+    }
 }
 
 public struct HotkeyConflict: Equatable, Sendable, Identifiable {
@@ -727,7 +1045,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.isMasterEnabled = true
         self.switcherMode = .liveAutoSwitch
         self.stickyShiftCorrectionEnabled = true
-        self.postFactumSymbolFixEnabled = true
+        self.postFactumSymbolFixEnabled = false
         self.caseCyclerEnabled = true
         self.listAutoContinuationEnabled = true
         self.perAppLayoutMemoryEnabled = true
@@ -862,7 +1180,14 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         self.selectedTranslationStyle = try c.decodeIfPresent(MacRayTranslationStyle.self, forKey: .selectedTranslationStyle) ?? .neutral
         self.appleIntelligenceCascadePosition = try c.decodeIfPresent(AppleIntelligenceCascadePosition.self, forKey: .appleIntelligenceCascadePosition) ?? .afterCloud
         self.rememberTonePerApp = try c.decodeIfPresent(Bool.self, forKey: .rememberTonePerApp) ?? true
-        self.perAppTonePreferences = try c.decodeIfPresent([String: String].self, forKey: .perAppTonePreferences) ?? [:]
+        let rawTonePrefs = try c.decodeIfPresent([String: String].self, forKey: .perAppTonePreferences) ?? [:]
+        var migratedTonePrefs: [String: String] = [:]
+        for (bundleID, rawStyle) in rawTonePrefs {
+            if let migrated = MacRayTranslationStyle(migratingRawValue: rawStyle) {
+                migratedTonePrefs[bundleID.lowercased()] = migrated.rawValue
+            }
+        }
+        self.perAppTonePreferences = migratedTonePrefs
     }
 
     public func preferredTone(for bundleIdentifier: String?) -> MacRayTranslationStyle? {
@@ -872,7 +1197,7 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
               let raw = perAppTonePreferences[normalized] else {
             return nil
         }
-        return MacRayTranslationStyle(rawValue: raw)
+        return MacRayTranslationStyle(migratingRawValue: raw)
     }
 
     public mutating func setPreferredTone(_ style: MacRayTranslationStyle, for bundleIdentifier: String?) {
@@ -926,23 +1251,19 @@ public struct MacRaySettings: Codable, Equatable, Sendable {
         aiProviderVerificationStates[provider.rawValue] ?? .untested
     }
 
-    /// Ordered map of all active hotkey slots (`actionID`, `binding`) used for conflict detection.
+    /// Ordered map of the 5 clean, non-overlapping active global hotkey slots used for conflict detection.
+    /// Retired narrow/redundant global bindings (`inlineRead`, `inlineFix`, `inlineShorter`, `symbolFix`)
+    /// are excluded from global hotkey interception to prevent shortcut clutter and OS collisions.
     public var activeHotkeyEntries: [(id: String, binding: HotkeyBinding)] {
         var list: [(id: String, binding: HotkeyBinding)] = [
             ("translate", translateHotkey),
             ("inlineBar", inlineBarHotkey),
-            ("inlineRead", inlineReadHotkey),
-            ("inlineFix", inlineFixHotkey),
-            ("inlineShorter", inlineShorterHotkey),
-            ("convertWord", convertWordHotkey),
-            ("quickAddDictionary", quickAddDictionaryHotkey)
+            ("convertWord", convertWordHotkey)
         ]
-        if postFactumSymbolFixEnabled {
-            list.append(("symbolFix", symbolFixHotkey))
-        }
         if caseCyclerEnabled {
             list.append(("caseCycle", caseCycleHotkey))
         }
+        list.append(("quickAddDictionary", quickAddDictionaryHotkey))
         return list
     }
 

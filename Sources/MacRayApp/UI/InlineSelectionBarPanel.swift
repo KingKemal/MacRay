@@ -22,10 +22,25 @@ public final class InlineSelectionBarController: NSObject, NSWindowDelegate {
 
     private var panel: InlineSelectionFloatingPanel?
     private weak var appState: MacRayAppState?
+    private var activeTarget: InlineSelectionReplacer.SelectionTarget?
+    private var targetAppPID: pid_t?
     private var lastAnchorBounds: NSRect?
     private var lastFallbackPoint: CGPoint = .zero
-    private var globalClickMonitor: Any?
-    private var localKeyMonitor: Any?
+    nonisolated(unsafe) private var globalClickMonitor: Any?
+    nonisolated(unsafe) private var localKeyMonitor: Any?
+    nonisolated(unsafe) private var workspaceActivateObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var workspaceTerminateObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var workspaceSpaceObserver: NSObjectProtocol?
+    private var selectionWatchdogTask: Task<Void, Never>?
+
+    deinit {
+        if let globalClickMonitor { NSEvent.removeMonitor(globalClickMonitor) }
+        if let localKeyMonitor { NSEvent.removeMonitor(localKeyMonitor) }
+        if let workspaceActivateObserver { NSWorkspace.shared.notificationCenter.removeObserver(workspaceActivateObserver) }
+        if let workspaceTerminateObserver { NSWorkspace.shared.notificationCenter.removeObserver(workspaceTerminateObserver) }
+        if let workspaceSpaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(workspaceSpaceObserver) }
+        selectionWatchdogTask?.cancel()
+    }
 
     public var isVisible: Bool {
         panel?.isVisible == true
@@ -37,6 +52,15 @@ public final class InlineSelectionBarController: NSObject, NSWindowDelegate {
 
     public func show(target: InlineSelectionReplacer.SelectionTarget?, state: MacRayAppState) {
         self.appState = state
+        self.activeTarget = target
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        if let explicitPID = target?.pid {
+            self.targetAppPID = explicitPID
+        } else if let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier, frontPID != ownPID {
+            self.targetAppPID = frontPID
+        } else {
+            self.targetAppPID = state.lastExternalApplication?.processIdentifier
+        }
         self.lastAnchorBounds = target?.bounds
         self.lastFallbackPoint = NSEvent.mouseLocation
 
@@ -63,7 +87,7 @@ public final class InlineSelectionBarController: NSObject, NSWindowDelegate {
             )
             created.isFloatingPanel = true
             created.level = .floating
-            created.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            created.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             created.isOpaque = false
             created.backgroundColor = .clear
             created.hasShadow = true
@@ -198,12 +222,23 @@ public final class InlineSelectionBarController: NSObject, NSWindowDelegate {
 
     public func dismiss() {
         removeEventMonitors()
+        activeTarget = nil
+        targetAppPID = nil
         appState?.setInlineOverlayKeyIntercept(false)
+        if let state = appState,
+           state.isAnyTranslationRequestActive,
+           !StatusBarPopoverController.shared.isShown {
+            state.cancelActiveTranslationRequest(reason: "inlineBarDismissed", showNotice: false)
+        }
         guard let panel else { return }
         panel.allowsKeyFocus = false
+        if panel.isKeyWindow {
+            panel.resignKey()
+        }
         if panel.isVisible {
             panel.orderOut(nil)
         }
+        panel.contentViewController = nil
     }
 
     private func screenContaining(bounds: NSRect?, fallback: CGPoint) -> NSScreen? {
@@ -218,7 +253,11 @@ public final class InlineSelectionBarController: NSObject, NSWindowDelegate {
 
     private func installEventMonitors() {
         removeEventMonitors()
-        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, let panel = self.panel, panel.isVisible else { return }
                 if !panel.frame.contains(NSEvent.mouseLocation) {
@@ -226,6 +265,7 @@ public final class InlineSelectionBarController: NSObject, NSWindowDelegate {
                 }
             }
         }
+
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, let panel = self.panel, panel.isVisible else { return event }
             let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -243,9 +283,89 @@ public final class InlineSelectionBarController: NSObject, NSWindowDelegate {
             }
             return event
         }
+
+        workspaceActivateObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard let activatedPID = app?.processIdentifier else { return }
+            MainActor.assumeIsolated {
+                guard let self, self.isVisible else { return }
+                if InlineOverlayDismissPolicy.shouldDismissOnApplicationActivated(
+                    activatedPID: activatedPID,
+                    ownPID: ownPID,
+                    targetPID: self.targetAppPID,
+                    isMainTranslatorVisible: StatusBarPopoverController.shared.isShown
+                ) {
+                    self.dismiss()
+                }
+            }
+        }
+
+        workspaceTerminateObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard let terminatedPID = app?.processIdentifier else { return }
+            MainActor.assumeIsolated {
+                guard let self, self.isVisible else { return }
+                if InlineOverlayDismissPolicy.shouldDismissOnApplicationTerminated(
+                    terminatedPID: terminatedPID,
+                    targetPID: self.targetAppPID
+                ) {
+                    self.dismiss()
+                }
+            }
+        }
+
+        workspaceSpaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isVisible else { return }
+                self.dismiss()
+            }
+        }
+
+        selectionWatchdogTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 320_000_000)
+                guard !Task.isCancelled, let self, let panel = self.panel, panel.isVisible else { break }
+                let isPassword = SystemSecureInputGuard().currentSnapshot().isProtectedPasswordContext
+                let isPromptFocused = panel.allowsKeyFocus || panel.isKeyWindow
+                let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
+                let hasTarget = (self.activeTarget != nil)
+                let selectionActive: Bool
+                if let target = self.activeTarget, !isPromptFocused {
+                    selectionActive = InlineSelectionReplacer.shared.isTargetSelectionStillActive(target)
+                } else {
+                    selectionActive = true
+                }
+                if InlineOverlayDismissPolicy.shouldDismissOnWatchdogTick(
+                    isPasswordContext: isPassword,
+                    isPromptKeyFocused: isPromptFocused,
+                    frontmostPID: frontmostPID,
+                    ownPID: ownPID,
+                    targetPID: self.targetAppPID,
+                    hasCapturedTarget: hasTarget,
+                    isTargetSelectionStillActive: selectionActive
+                ) {
+                    self.dismiss()
+                    break
+                }
+            }
+        }
     }
 
     private func removeEventMonitors() {
+        selectionWatchdogTask?.cancel()
+        selectionWatchdogTask = nil
         if let globalClickMonitor {
             NSEvent.removeMonitor(globalClickMonitor)
             self.globalClickMonitor = nil
@@ -253,6 +373,18 @@ public final class InlineSelectionBarController: NSObject, NSWindowDelegate {
         if let localKeyMonitor {
             NSEvent.removeMonitor(localKeyMonitor)
             self.localKeyMonitor = nil
+        }
+        if let workspaceActivateObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceActivateObserver)
+            self.workspaceActivateObserver = nil
+        }
+        if let workspaceTerminateObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceTerminateObserver)
+            self.workspaceTerminateObserver = nil
+        }
+        if let workspaceSpaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceSpaceObserver)
+            self.workspaceSpaceObserver = nil
         }
     }
 }
@@ -278,7 +410,6 @@ struct InlineSelectionBarView: View {
     @FocusState private var isPromptFocused: Bool
 
     private var colorScheme: ColorScheme { state.resolvedSwiftUIColorScheme }
-    private var isRU: Bool { state.localizer.languageCode == "ru" }
     private var isEditableTarget: Bool { target?.isEditable == true }
     private var isReadingMode: Bool { state.inlinePopupMode == .reading }
     private var isGenerating: Bool {
@@ -307,6 +438,7 @@ struct InlineSelectionBarView: View {
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .environment(\.colorScheme, colorScheme)
         .preferredColorScheme(colorScheme)
+        .environment(\.locale, Locale(identifier: state.localizer.languageCode))
         .translationTask(state.translationConfiguration) { session in
             let (rawText, capturedGen) = await MainActor.run {
                 (state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines), state.translationGeneration)
@@ -343,7 +475,7 @@ struct InlineSelectionBarView: View {
                 .lineLimit(1)
 
             if !isEditableTarget {
-                Text(isRU ? "Чтение" : "Read-only")
+                Text(state.tr(en: "Read-only", ru: "Чтение", th: "อ่านอย่างเดียว"))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.orange)
                     .padding(.horizontal, 6)
@@ -365,9 +497,11 @@ struct InlineSelectionBarView: View {
             }
             .buttonStyle(CleanIconButtonStyle(diameter: 24))
             .help(
-                isRU
-                    ? "Открыть полное окно (\(state.settings.translateHotkey.displayString))"
-                    : "Open full window (\(state.settings.translateHotkey.displayString))"
+                state.tr(
+                    en: "Open full window (\(state.settings.translateHotkey.displayString))",
+                    ru: "Открыть полное окно (\(state.settings.translateHotkey.displayString))",
+                    th: "เปิดหน้าต่างเต็ม (\(state.settings.translateHotkey.displayString))"
+                )
             )
 
             Button {
@@ -377,7 +511,7 @@ struct InlineSelectionBarView: View {
                     .font(.system(size: 10.5, weight: .bold))
             }
             .buttonStyle(CleanIconButtonStyle(diameter: 24))
-            .help(isRU ? "Закрыть (Esc)" : "Close (Esc)")
+            .help(state.tr(en: "Close (Esc)", ru: "Закрыть (Esc)", th: "ปิด (Esc)"))
         }
     }
 
@@ -400,7 +534,7 @@ struct InlineSelectionBarView: View {
                     .padding(.horizontal, 2)
             }
             .buttonStyle(.plain)
-            .help(isRU ? "Поменять языки местами" : "Swap languages")
+            .help(state.t("translator.swap"))
 
             Menu {
                 ForEach(TranslatorLanguageOption.allSupported) { option in
@@ -435,8 +569,7 @@ struct InlineSelectionBarView: View {
     }
 
     private var modeTogglePill: some View {
-        let readShortcut = state.settings.inlineReadHotkey.displayString
-        return Button {
+        Button {
             HapticFeedback.light()
             let nextMode: InlinePopupMode = isReadingMode ? .translateAndAct : .reading
             withAnimation(MacRayMotion.selectionSpring) {
@@ -447,8 +580,12 @@ struct InlineSelectionBarView: View {
             HStack(spacing: 4) {
                 Image(systemName: isReadingMode ? "text.bubble" : "book.pages")
                     .font(.system(size: 10, weight: .semibold))
-                Text(isReadingMode ? (isRU ? "Действия" : "Actions") : (isRU ? "Чтение" : "Read"))
-                    .font(.system(size: 10.5, weight: .semibold))
+                Text(
+                    isReadingMode
+                        ? state.tr(en: "Actions", ru: "Действия", th: "คำสั่ง")
+                        : state.tr(en: "Read", ru: "Чтение", th: "อ่าน")
+                )
+                .font(.system(size: 10.5, weight: .semibold))
             }
             .foregroundStyle(
                 isReadingMode
@@ -467,9 +604,11 @@ struct InlineSelectionBarView: View {
         }
         .buttonStyle(.plain)
         .help(
-            isRU
-                ? "Режим чтения и проверки смысла (\(readShortcut))"
-                : "Reading & back-translation mode (\(readShortcut))"
+            state.tr(
+                en: "Reading & back-translation mode",
+                ru: "Режим чтения и проверки обратного смысла",
+                th: "โหมดอ่านและแปลย้อนกลับ"
+            )
         )
     }
 
@@ -481,7 +620,11 @@ struct InlineSelectionBarView: View {
                 .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
 
             TextField(
-                isRU ? "Своя инструкция (Enter)…" : "Custom instruction (Enter)…",
+                state.tr(
+                    en: "Custom instruction (Enter)…",
+                    ru: "Своя инструкция (Enter)…",
+                    th: "คำสั่งกำหนดเอง (Enter)…"
+                ),
                 text: $customInstructionText
             )
             .textFieldStyle(.plain)
@@ -507,7 +650,7 @@ struct InlineSelectionBarView: View {
                         .foregroundStyle(.orange)
                 }
                 .buttonStyle(.plain)
-                .help(isRU ? "Остановить запрос (Esc)" : "Stop request (Esc)")
+                .help(state.tr(en: "Stop request (Esc)", ru: "Остановить запрос (Esc)", th: "หยุดคำขอ (Esc)"))
             } else if !trimmed.isEmpty {
                 Button {
                     state.inlineBackTranslationText = nil
@@ -520,7 +663,7 @@ struct InlineSelectionBarView: View {
                         .foregroundStyle(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
                 }
                 .buttonStyle(.plain)
-                .help(isRU ? "Выполнить (Enter)" : "Run (Enter)")
+                .help(state.tr(en: "Run (Enter)", ru: "Выполнить (Enter)", th: "รัน (Enter)"))
             }
         }
         .padding(.horizontal, 9)
@@ -547,17 +690,6 @@ struct InlineSelectionBarView: View {
         )
     }
 
-    private func shortcutBadge(for refinement: MacRayTranslationRefinement) -> String? {
-        switch refinement {
-        case .shorter:
-            return state.settings.inlineShorterHotkey.displayString
-        case .fix:
-            return state.settings.inlineFixHotkey.displayString
-        case .simpler:
-            return nil
-        }
-    }
-
     private var quickChipsRow: some View {
         let availability = state.aiControlsAvailability()
         let lang = state.localizer.languageCode
@@ -565,7 +697,7 @@ struct InlineSelectionBarView: View {
         let refinements = Array(MacRayTranslationRefinement.allCases.enumerated())
 
         return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 5) {
+            HStack(alignment: .center, spacing: 5) {
                 ForEach(styles, id: \.element.id) { _, style in
                     let isSelected = (state.settings.selectedTranslationStyle == style)
                     Button {
@@ -575,14 +707,16 @@ struct InlineSelectionBarView: View {
                         }
                     } label: {
                         Text(style.localizedTitle(languageCode: lang))
-                            .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                            .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .foregroundStyle(
                                 isSelected
                                     ? Color.white
                                     : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme).opacity(availability.canUseStyles ? 0.86 : 0.5)
                             )
-                            .padding(.horizontal, 8.5)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, 10)
+                            .frame(height: MacRayLayoutMetrics.inlineChipHeight)
                             .background(
                                 Capsule().fill(
                                     isSelected
@@ -590,6 +724,7 @@ struct InlineSelectionBarView: View {
                                         : (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.055))
                                 )
                             )
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .help(style.localizedTitle(languageCode: lang))
@@ -598,39 +733,35 @@ struct InlineSelectionBarView: View {
 
                 Rectangle()
                     .fill(AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme))
-                    .frame(width: 1, height: 14)
+                    .frame(width: 1, height: 15)
                     .padding(.horizontal, 2)
 
                 ForEach(refinements, id: \.element.id) { _, ref in
                     let isSelected = (state.selectedRefinement == ref)
                     let isLoading = (state.loadingRefinement == ref)
-                    let assignedShortcut = shortcutBadge(for: ref)
                     Button {
                         state.inlineBackTranslationText = nil
                         withAnimation(MacRayMotion.selectionSpring) {
                             state.triggerRefinement(ref)
                         }
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(alignment: .center, spacing: 4) {
                             if isLoading {
                                 ProgressView().controlSize(.mini).scaleEffect(0.58)
                             }
                             Text(ref.localizedTitle(languageCode: lang))
-                                .font(.system(size: 11, weight: (isSelected || isLoading) ? .semibold : .medium))
+                                .font(.system(size: 11.5, weight: (isSelected || isLoading) ? .semibold : .medium))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .appleIntelligenceTextGlow(isLoading)
-                            if let assignedShortcut {
-                                Text(assignedShortcut)
-                                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                                    .opacity(isSelected ? 0.90 : 0.55)
-                            }
                         }
                         .foregroundStyle(
                             isSelected
                                 ? Color.white
                                 : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme).opacity(availability.canUseRefinements ? 0.86 : 0.45)
                         )
-                        .padding(.horizontal, 8.5)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, 10)
+                        .frame(height: MacRayLayoutMetrics.inlineChipHeight)
                         .background(
                             Capsule().fill(
                                 isSelected
@@ -638,13 +769,10 @@ struct InlineSelectionBarView: View {
                                     : (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.055))
                             )
                         )
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .help(
-                        assignedShortcut != nil
-                            ? "\(ref.localizedTitle(languageCode: lang)) (\(assignedShortcut!))"
-                            : ref.localizedTitle(languageCode: lang)
-                    )
+                    .help(ref.localizedTitle(languageCode: lang))
                     .disabled(!availability.canUseRefinements && !isSelected)
                 }
             }
@@ -701,7 +829,7 @@ struct InlineSelectionBarView: View {
             // 1. Original text block
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
-                    Text(isRU ? "Оригинал · \(srcLang)" : "Original · \(srcLang)")
+                    Text(state.tr(en: "Original · \(srcLang)", ru: "Оригинал · \(srcLang)", th: "ต้นฉบับ · \(srcLang)"))
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     Spacer()
@@ -716,8 +844,12 @@ struct InlineSelectionBarView: View {
                         HStack(spacing: 3) {
                             Image(systemName: copiedOriginalFeedback ? "checkmark" : "doc.on.doc")
                                 .font(.system(size: 9.5, weight: .semibold))
-                            Text(copiedOriginalFeedback ? (isRU ? "Ок" : "OK") : (isRU ? "Копия" : "Copy"))
-                                .font(.system(size: 10, weight: .medium))
+                            Text(
+                                copiedOriginalFeedback
+                                    ? state.tr(en: "OK", ru: "Ок", th: "คัดลอกแล้ว")
+                                    : state.tr(en: "Copy", ru: "Копия", th: "คัดลอก")
+                            )
+                            .font(.system(size: 10, weight: .medium))
                         }
                         .foregroundStyle(copiedOriginalFeedback ? .green : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     }
@@ -744,7 +876,7 @@ struct InlineSelectionBarView: View {
             // 2. Translation & optional back-translation verification
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text(isRU ? "Перевод · \(dstLang)" : "Translation · \(dstLang)")
+                    Text(state.tr(en: "Translation · \(dstLang)", ru: "Перевод · \(dstLang)", th: "คำแปล · \(dstLang)"))
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
 
@@ -760,7 +892,7 @@ struct InlineSelectionBarView: View {
                                 Image(systemName: "arrow.uturn.backward.circle")
                                     .font(.system(size: 10.5, weight: .semibold))
                             }
-                            Text(isRU ? "Обратный перевод" : "Back-translate")
+                            Text(state.tr(en: "Back-translate", ru: "Обратный перевод", th: "แปลย้อนกลับ"))
                                 .font(.system(size: 10.5, weight: .semibold))
                         }
                         .foregroundStyle(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
@@ -797,13 +929,23 @@ struct InlineSelectionBarView: View {
                                 .overlay(AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme))
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(isRU ? "Обратный смысл (\(srcLang)):" : "Back-translation (\(srcLang)):")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                                Text(
+                                    state.tr(
+                                        en: "Back-translation (\(srcLang)):",
+                                        ru: "Обратный смысл (\(srcLang)):",
+                                        th: "ความหมายย้อนกลับ (\(srcLang)):"
+                                    )
+                                )
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
 
                                 Text(
                                     state.inlineBackTranslationText
-                                        ?? (isRU ? "Проверяю обратный перевод…" : "Checking back-translation…")
+                                        ?? state.tr(
+                                            en: "Checking back-translation…",
+                                            ru: "Проверяю обратный перевод…",
+                                            th: "กำลังตรวจสอบคำแปลย้อนกลับ…"
+                                        )
                                 )
                                 .font(.system(size: 12, weight: .regular))
                                 .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
@@ -871,7 +1013,7 @@ struct InlineSelectionBarView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "text.insert")
                             .font(.system(size: 11.5, weight: .semibold))
-                        Text(isRU ? "Заменить ⌘↩" : "Replace ⌘↩")
+                        Text(state.tr(en: "Replace ⌘↩", ru: "Заменить ⌘↩", th: "แทนที่ ⌘↩"))
                             .font(.system(size: 12, weight: .semibold))
                             .lineLimit(1)
                     }
@@ -887,9 +1029,13 @@ struct InlineSelectionBarView: View {
                     HStack(spacing: 4) {
                         Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
                             .font(.system(size: 11, weight: .medium))
-                        Text(copiedFeedback ? (isRU ? "Скопировано" : "Copied") : (isRU ? "Копировать" : "Copy"))
-                            .font(.system(size: 12, weight: .medium))
-                            .lineLimit(1)
+                        Text(
+                            copiedFeedback
+                                ? state.t("donation.copiedShort")
+                                : state.t("donation.copy")
+                        )
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1)
                     }
                 }
                 .buttonStyle(CleanBorderedButtonStyle(tint: copiedFeedback ? .green : nil, fullWidth: false, height: 30))
@@ -903,9 +1049,13 @@ struct InlineSelectionBarView: View {
                     HStack(spacing: 4) {
                         Image(systemName: copiedFeedback ? "checkmark" : "doc.on.doc")
                             .font(.system(size: 11.5, weight: .semibold))
-                        Text(copiedFeedback ? (isRU ? "Скопировано ✓" : "Copied ✓") : (isRU ? "Копировать ⌘↩" : "Copy ⌘↩"))
-                            .font(.system(size: 12, weight: .semibold))
-                            .lineLimit(1)
+                        Text(
+                            copiedFeedback
+                                ? "\(state.t("donation.copiedShort")) ✓"
+                                : state.tr(en: "Copy ⌘↩", ru: "Копировать ⌘↩", th: "คัดลอก ⌘↩")
+                        )
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
                     }
                 }
                 .buttonStyle(PrimaryPillButtonStyle(fullWidth: true, height: 30))
@@ -919,13 +1069,13 @@ struct InlineSelectionBarView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "xmark.circle")
                             .font(.system(size: 11, weight: .semibold))
-                        Text(isRU ? "Стоп" : "Stop")
+                        Text(state.tr(en: "Stop", ru: "Стоп", th: "หยุด"))
                             .font(.system(size: 12, weight: .medium))
                             .lineLimit(1)
                     }
                 }
                 .buttonStyle(CleanBorderedButtonStyle(tint: .orange, fullWidth: false, height: 30))
-                .help(isRU ? "Отменить активный запрос (Esc)" : "Cancel active request (Esc)")
+                .help(state.tr(en: "Cancel active request (Esc)", ru: "Отменить активный запрос (Esc)", th: "ยกเลิกคำขอที่กำลังทำงาน (Esc)"))
             } else {
                 Button {
                     onTryAgain()
@@ -933,7 +1083,7 @@ struct InlineSelectionBarView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.clockwise")
                             .font(.system(size: 11, weight: .medium))
-                        Text(isRU ? "Ещё раз" : "Try again")
+                        Text(state.tr(en: "Try again", ru: "Ещё раз", th: "ลองใหม่"))
                             .font(.system(size: 12, weight: .medium))
                             .lineLimit(1)
                     }

@@ -108,7 +108,6 @@ public struct MenuBarPopoverView: View {
     @State private var isHistoryPopoverPresented: Bool = false
     @State private var isQuickCommandsPopoverPresented: Bool = false
     @State private var quickCommandCustomInstruction: String = ""
-    @State private var savedTranslatorSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
 
     @Namespace private var sourceTabNamespace
     @Namespace private var targetTabNamespace
@@ -176,25 +175,38 @@ public struct MenuBarPopoverView: View {
         .animation(MacRayMotion.panelSpring, value: state.isPopoverContentExpanded)
         .environment(\.colorScheme, state.resolvedSwiftUIColorScheme)
         .preferredColorScheme(state.resolvedSwiftUIColorScheme)
+        .environment(\.locale, Locale(identifier: state.localizer.languageCode))
         .environment(\.layoutDirection, state.localizer.isRightToLeft ? .rightToLeft : .leftToRight)
         .animation(MacRayMotion.textFade, value: state.toastMessage)
         .onExitCommand {
-            if isHistoryPopoverPresented {
+            if isQuickCommandsPopoverPresented {
+                isQuickCommandsPopoverPresented = false
+            } else if isHistoryPopoverPresented {
                 isHistoryPopoverPresented = false
             } else if state.isShowingSettingsInWindow {
                 withAnimation(MacRayMotion.panelSpring) {
                     state.isShowingSettingsInWindow = false
                 }
             } else {
-                StatusBarPopoverController.shared.closePopover()
+                StatusBarPopoverController.shared.handleEscapeKey()
             }
         }
-        .onChange(of: state.isShowingSettingsInWindow) { _, showingSettings in
-            syncPopoverHeightForMode(showingSettings: showingSettings || state.showOnboarding)
+        .onChange(of: state.isPopoverContentExpanded) { _, expanded in
+            if !expanded {
+                isHistoryPopoverPresented = false
+                isQuickCommandsPopoverPresented = false
+            }
+        }
+        .onChange(of: state.isShowingSettingsInWindow) { _, _ in
+            isHistoryPopoverPresented = false
+            isQuickCommandsPopoverPresented = false
+            StatusBarPopoverController.shared.syncSizeForContentMode(state: state, animated: true)
             StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
         }
-        .onChange(of: state.showOnboarding) { _, onboarding in
-            syncPopoverHeightForMode(showingSettings: onboarding || state.isShowingSettingsInWindow)
+        .onChange(of: state.showOnboarding) { _, _ in
+            isHistoryPopoverPresented = false
+            isQuickCommandsPopoverPresented = false
+            StatusBarPopoverController.shared.syncSizeForContentMode(state: state, animated: true)
             StatusBarPopoverController.shared.syncPopoverBehavior(for: state)
         }
         .onChange(of: state.translatorOutputText) { _, newOutput in
@@ -273,6 +285,10 @@ public struct MenuBarPopoverView: View {
                 isExpandedReadingMode: state.isExpandedReadingMode
             )
             debounceTask?.cancel()
+            if state.suppressNextSourceDebounce {
+                state.suppressNextSourceDebounce = false
+                return
+            }
             let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else {
                 state.clearTranslator()
@@ -284,24 +300,6 @@ public struct MenuBarPopoverView: View {
                 guard !Task.isCancelled else { return }
                 state.triggerPopoverTranslation()
             }
-        }
-    }
-
-    private func syncPopoverHeightForMode(showingSettings: Bool) {
-        let controller = StatusBarPopoverController.shared
-        let current = controller.currentSize
-        if showingSettings {
-            savedTranslatorSize = current
-            let target = NSSize(width: max(current.width, 720), height: max(current.height, 520))
-            controller.updatePopoverSize(target, animated: true)
-        } else {
-            controller.updatePopoverSize(savedTranslatorSize, animated: true)
-            controller.adjustAutoSizeIfNeeded(
-                sourceText: state.translatorSourceText,
-                outputText: state.translatorOutputText,
-                isSettingsOrOnboarding: false,
-                isExpandedReadingMode: state.isExpandedReadingMode
-            )
         }
     }
 
@@ -319,13 +317,14 @@ public struct MenuBarPopoverView: View {
     private var bottomEdgeResizeHandle: some View {
         NativeWindowResizeGrip(mode: .bottomEdge) {
             state.resetWindowSizeToCompact()
-            savedTranslatorSize = StatusBarPopoverController.defaultTranslatorSize
         }
         .frame(width: 140, height: 6)
         .help(
-            state.localizer.languageCode == "ru"
-                ? "Потяните за нижний край для изменения высоты · двойной клик — компактный размер"
-                : "Drag bottom edge to resize height · double-click to reset compact size"
+            state.tr(
+                en: "Drag bottom edge to resize height · double-click to reset compact size",
+                ru: "Потяните за нижний край для изменения высоты · двойной клик — компактный размер",
+                th: "ลากขอบล่างเพื่อปรับความสูง · ดับเบิลคลิกเพื่อคืนขนาดกะทัดรัด"
+            )
         )
     }
 
@@ -340,22 +339,23 @@ public struct MenuBarPopoverView: View {
 
             NativeWindowResizeGrip(mode: .bottomRightCorner) {
                 state.resetWindowSizeToCompact()
-                savedTranslatorSize = StatusBarPopoverController.defaultTranslatorSize
             }
         }
         .frame(width: 18, height: 18)
         .padding(2)
         .help(
-            state.localizer.languageCode == "ru"
-                ? "Потяните за угол для плавного изменения размера · двойной клик — компактный размер"
-                : "Drag corner to resize smoothly · double-click to reset compact size"
+            state.tr(
+                en: "Drag corner to resize smoothly · double-click to reset compact size",
+                ru: "Потяните за угол для плавного изменения размера · двойной клик — компактный размер",
+                th: "ลากมุมเพื่อปรับขนาดอย่างลื่นไหล · ดับเบิลคลิกเพื่อคืนขนาดกะทัดรัด"
+            )
         )
     }
 
     // MARK: - 1A. Clean Top Window Utility Header (30×30 uniform controls, 6pt spacing, separated from language chips)
 
     private var windowUtilityHeaderBar: some View {
-        let isRU = state.localizer.languageCode == "ru"
+        let langCode = state.localizer.languageCode
         let isHealthy = state.permissions.accessibilityGranted && state.isEventTapRunning
 
         return HStack(alignment: .center, spacing: 10) {
@@ -386,7 +386,13 @@ public struct MenuBarPopoverView: View {
                             .foregroundStyle(.orange)
                     }
                     .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: true))
-                    .help(isRU ? "Остановить активный запрос (Esc или повтор шортката)" : "Stop active request (Esc or repeat shortcut)")
+                    .help(
+                        state.tr(
+                            en: "Stop active request (Esc or repeat shortcut)",
+                            ru: "Остановить активный запрос (Esc или повтор шортката)",
+                            th: "หยุดคำขอที่กำลังทำงาน (Esc หรือกดคีย์ลัดซ้ำ)"
+                        )
+                    )
                 }
 
                 Button {
@@ -397,7 +403,13 @@ public struct MenuBarPopoverView: View {
                 }
                 .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: isQuickCommandsPopoverPresented))
                 .keyboardShortcut("k", modifiers: .command)
-                .help(isRU ? "Быстрые команды, раскладка и ИИ-инструкция (⌘K)" : "Quick commands, layout fix & custom AI prompt (⌘K)")
+                .help(
+                    state.tr(
+                        en: "Quick commands, layout fix & custom AI prompt (⌘K)",
+                        ru: "Быстрые команды, раскладка и ИИ-инструкция (⌘K)",
+                        th: "คำสั่งด่วน แก้แป้นพิมพ์ และคำสั่ง AI กำหนดเอง (⌘K)"
+                    )
+                )
                 .popover(isPresented: $isQuickCommandsPopoverPresented, arrowEdge: .bottom) {
                     quickCommandsPopoverContent
                 }
@@ -409,9 +421,11 @@ public struct MenuBarPopoverView: View {
                 }
                 .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
                 .help(
-                    isRU
-                        ? "Карточка чтения / обратного перевода (\(state.settings.inlineReadHotkey.displayString)) · Инлайн-бар (\(state.settings.inlineBarHotkey.displayString))"
-                        : "Reading / back-translation card (\(state.settings.inlineReadHotkey.displayString)) · Inline bar (\(state.settings.inlineBarHotkey.displayString))"
+                    state.tr(
+                        en: "Reading & back-translation card · Inline bar (\(state.settings.inlineBarHotkey.displayString))",
+                        ru: "Карточка чтения и обратного перевода · Инлайн-панель (\(state.settings.inlineBarHotkey.displayString))",
+                        th: "การ์ดอ่านและแปลย้อนกลับ · แถบอินไลน์ (\(state.settings.inlineBarHotkey.displayString))"
+                    )
                 )
 
                 if state.settings.translationHistoryEnabled {
@@ -437,9 +451,11 @@ public struct MenuBarPopoverView: View {
                 }
                 .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.settings.themeMode != .system))
                 .help(
-                    isRU
-                        ? "Тема: \(state.settings.themeMode.localizedTitle(languageCode: "ru")) (нажмите для смены)"
-                        : "Theme: \(state.settings.themeMode.localizedTitle(languageCode: "en")) (click to switch)"
+                    state.tr(
+                        en: "Theme: \(state.settings.themeMode.localizedTitle(languageCode: langCode)) (click to switch)",
+                        ru: "Тема: \(state.settings.themeMode.localizedTitle(languageCode: langCode)) (нажмите для смены)",
+                        th: "ธีม: \(state.settings.themeMode.localizedTitle(languageCode: langCode)) (คลิกเพื่อสลับ)"
+                    )
                 )
 
                 Button {
@@ -449,7 +465,13 @@ public struct MenuBarPopoverView: View {
                 }
                 .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.isExpandedReadingMode))
                 .keyboardShortcut("f", modifiers: [.command, .shift])
-                .help(isRU ? "Развернуть / свернуть окно (⌘⇧F)" : "Expand / restore window (⌘⇧F)")
+                .help(
+                    state.tr(
+                        en: "Expand / restore window (⌘⇧F)",
+                        ru: "Развернуть / свернуть окно (⌘⇧F)",
+                        th: "ขยาย / ย่อหน้าต่าง (⌘⇧F)"
+                    )
+                )
 
                 Button {
                     withAnimation(MacRayMotion.selectionSpring) {
@@ -460,12 +482,18 @@ public struct MenuBarPopoverView: View {
                 }
                 .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.isTranslatorPinned))
                 .help(
-                    isRU
-                        ? "\(state.t("translator.pin")) (правый клик — \(state.isFloatingPanelDetached ? "вернуть в поповер" : "открепить как окно"))"
-                        : "\(state.t("translator.pin")) (right-click to \(state.isFloatingPanelDetached ? "dock to Menu Bar" : "detach as window"))"
+                    state.tr(
+                        en: "\(state.t("translator.pin")) (right-click to \(state.isFloatingPanelDetached ? "dock to Menu Bar" : "detach as window"))",
+                        ru: "\(state.t("translator.pin")) (правый клик — \(state.isFloatingPanelDetached ? "вернуть в поповер" : "открепить как окно"))",
+                        th: "\(state.t("translator.pin")) (คลิกขวาเพื่อ\(state.isFloatingPanelDetached ? "เก็บเข้าแถบเมนู" : "แยกเป็นหน้าต่างลอย"))"
+                    )
                 )
                 .contextMenu {
-                    Button(state.isFloatingPanelDetached ? (isRU ? "Вернуть в поповер" : "Dock to Menu Bar") : (isRU ? "Открепить как окно" : "Detach as Window")) {
+                    Button(
+                        state.isFloatingPanelDetached
+                            ? state.tr(en: "Dock to Menu Bar", ru: "Вернуть в поповер", th: "เก็บเข้าแถบเมนู")
+                            : state.tr(en: "Detach as Window", ru: "Открепить как окно", th: "แยกเป็นหน้าต่างลอย")
+                    ) {
                         state.toggleFloatingDetached()
                     }
                 }
@@ -494,7 +522,7 @@ public struct MenuBarPopoverView: View {
                 .keyboardShortcut(",", modifiers: .command)
                 .help(
                     state.availableRelease != nil
-                        ? (isRU ? "Настройки — доступно обновление!" : "Settings — update available!")
+                        ? state.tr(en: "Settings — update available!", ru: "Настройки — доступно обновление!", th: "การตั้งค่า — มีอัปเดตใหม่!")
                         : state.t("menubar.action.openSettingsShort")
                 )
 
@@ -506,7 +534,7 @@ public struct MenuBarPopoverView: View {
                         .font(.system(size: 12, weight: .semibold))
                 }
                 .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
-                .help(isRU ? "Закрыть окно (Esc)" : "Close window (Esc)")
+                .help(state.tr(en: "Close window (Esc)", ru: "Закрыть окно (Esc)", th: "ปิดหน้าต่าง (Esc)"))
             }
         }
         .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
@@ -725,6 +753,7 @@ public struct MenuBarPopoverView: View {
 
             toneAndRefinementStrip
                 .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
+                .padding(.top, 1)
                 .padding(.bottom, 10)
 
             Rectangle()
@@ -746,131 +775,79 @@ public struct MenuBarPopoverView: View {
         let langCode = state.localizer.languageCode
         let availability = state.aiControlsAvailability()
 
-        return HStack(spacing: MacRayLayoutMetrics.columnGutter) {
-            // Left 50%: Strictly equal-width Tone segments aligned to the left card
-            LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                HStack(spacing: 3) {
+        return HStack(alignment: .center, spacing: MacRayLayoutMetrics.columnGutter) {
+            // Left 50%: Strictly 3 equal-width Tone segments aligned flush with the left card
+            LiquidGlassPillTrack(
+                horizontalPadding: MacRayLayoutMetrics.toneTrackHorizontalPadding,
+                verticalPadding: MacRayLayoutMetrics.toneTrackVerticalPadding
+            ) {
+                HStack(alignment: .center, spacing: MacRayLayoutMetrics.toneSegmentSpacing) {
                     ForEach(MacRayTranslationStyle.allCases) { style in
                         let isSelected = (state.settings.selectedTranslationStyle == style)
-                        Button {
+                        ToneSegmentPillView(
+                            title: style.localizedTitle(languageCode: langCode),
+                            isSelected: isSelected,
+                            isEnabled: availability.canUseStyles,
+                            namespace: toneTabNamespace
+                        ) {
                             withAnimation(MacRayMotion.selectionSpring) {
                                 state.selectTranslationStyle(style)
                             }
-                        } label: {
-                            Text(style.localizedTitle(languageCode: langCode))
-                                .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
-                                .foregroundStyle(
-                                    isSelected
-                                        ? Color.white
-                                        : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
-                                            .opacity(availability.canUseStyles ? 0.84 : 0.62)
-                                )
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                                .allowsTightening(true)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 26)
-                                .background {
-                                    if isSelected {
-                                        Capsule()
-                                            .fill(
-                                                AppleLiquidGlassTokens.systemBlueFill(
-                                                    colorScheme: colorScheme,
-                                                    opacity: availability.canUseStyles ? 1.0 : 0.65
-                                                )
-                                            )
-                                            .matchedGeometryEffect(id: "activeTonePill", in: toneTabNamespace)
-                                    }
-                                }
-                                .contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
-                        .disabled(!availability.canUseStyles)
                     }
                 }
             }
             .frame(maxWidth: .infinity)
-            .help(availability.hint ?? (langCode == "ru" ? "Тон перевода (работает с ИИ-провайдером)" : "Translation tone (requires AI provider)"))
+            .frame(height: MacRayLayoutMetrics.toneStripHeight)
+            .help(
+                availability.hint
+                    ?? state.tr(
+                        en: "Translation tone (requires AI provider)",
+                        ru: "Тон перевода (работает с ИИ-провайдером)",
+                        th: "โทนคำแปล (ใช้งานกับผู้ให้บริการ AI)"
+                    )
+            )
 
-            // Right 50%: Strictly equal-width Refinement segments aligned to the right card
-            LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                HStack(spacing: 3) {
+            // Right 50%: Strictly 3 clean Refinement segments aligned flush with the right card (zero extra shortcut icon clutter)
+            LiquidGlassPillTrack(
+                horizontalPadding: MacRayLayoutMetrics.toneTrackHorizontalPadding,
+                verticalPadding: MacRayLayoutMetrics.toneTrackVerticalPadding
+            ) {
+                HStack(alignment: .center, spacing: MacRayLayoutMetrics.toneSegmentSpacing) {
                     ForEach(MacRayTranslationRefinement.allCases) { refinement in
                         let isSelected = (state.selectedRefinement == refinement)
                         let isLoading = (state.loadingRefinement == refinement)
                         let isCompleted = (state.completedRefinement == refinement)
                         let isInteractive = availability.canUseRefinements || isSelected
-                        let assignedShortcut: String? = {
-                            switch refinement {
-                            case .shorter: return state.settings.inlineShorterHotkey.displayString
-                            case .fix: return state.settings.inlineFixHotkey.displayString
-                            case .simpler: return nil
-                            }
-                        }()
 
-                        Button {
+                        RefinementSegmentPillView(
+                            title: refinement.localizedTitle(languageCode: langCode),
+                            isSelected: isSelected,
+                            isLoading: isLoading,
+                            isCompleted: isCompleted,
+                            isInteractive: isInteractive,
+                            namespace: refinementTabNamespace
+                        ) {
                             withAnimation(MacRayMotion.selectionSpring) {
                                 state.triggerRefinement(refinement)
                             }
-                        } label: {
-                            HStack(spacing: 4) {
-                                if isLoading {
-                                    ProgressView().controlSize(.mini).scaleEffect(0.65)
-                                } else if isCompleted {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(isSelected ? Color.white : Color.green)
-                                }
-                                Text(refinement.localizedTitle(languageCode: langCode))
-                                    .font(.system(size: 12, weight: (isSelected || isLoading) ? .semibold : .medium))
-                                    .foregroundStyle(
-                                        isSelected
-                                            ? Color.white
-                                            : (isLoading
-                                                ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
-                                                : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
-                                                    .opacity(isInteractive ? 0.84 : 0.62))
-                                    )
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.85)
-                                    .allowsTightening(true)
-                                    .appleIntelligenceTextGlow(isLoading)
-                                if let assignedShortcut {
-                                    Text(assignedShortcut)
-                                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                                        .foregroundStyle(
-                                            isSelected
-                                                ? Color.white.opacity(0.90)
-                                                : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme).opacity(0.78)
-                                        )
-                                        .lineLimit(1)
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 26)
-                            .background {
-                                if isSelected {
-                                    Capsule()
-                                        .fill(isCompleted ? Color.green : AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
-                                        .matchedGeometryEffect(id: "activeRefinementPill", in: refinementTabNamespace)
-                                }
-                            }
-                            .contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
-                        .help(
-                            assignedShortcut != nil
-                                ? "\(refinement.localizedTitle(languageCode: langCode)) — \(assignedShortcut!)"
-                                : refinement.localizedTitle(languageCode: langCode)
-                        )
-                        .disabled(!isInteractive)
                     }
                 }
             }
             .frame(maxWidth: .infinity)
-            .help(availability.hint ?? (langCode == "ru" ? "ИИ-доработка перевода (повторный клик снимает режим)" : "AI refinement (click again to reset)"))
+            .frame(height: MacRayLayoutMetrics.toneStripHeight)
+            .help(
+                availability.hint
+                    ?? state.tr(
+                        en: "AI refinement (click again to reset)",
+                        ru: "ИИ-доработка перевода (повторный клик снимает режим)",
+                        th: "ปรับแต่งคำแปลด้วย AI (คลิกซ้ำเพื่อยกเลิก)"
+                    )
+            )
         }
         .frame(maxWidth: .infinity)
+        .frame(height: MacRayLayoutMetrics.toneStripHeight)
     }
 
     private var leftInputTextArea: some View {
@@ -992,7 +969,7 @@ public struct MenuBarPopoverView: View {
     }
 
     private var leftBottomToolbar: some View {
-        let isRU = state.localizer.languageCode == "ru"
+        let pasteTitle = state.tr(en: "Paste", ru: "Из буфера", th: "วาง")
         return HStack(alignment: .center, spacing: 8) {
             Button {
                 state.pasteClipboardIntoTranslator()
@@ -1000,7 +977,7 @@ public struct MenuBarPopoverView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "doc.on.clipboard")
                         .font(.system(size: 12.5, weight: .medium))
-                    Text(isRU ? "Из буфера" : "Paste")
+                    Text(pasteTitle)
                         .lineLimit(1)
                         .minimumScaleFactor(0.84)
                         .allowsTightening(true)
@@ -1061,7 +1038,6 @@ public struct MenuBarPopoverView: View {
             Button {
                 state.pasteTranslationIntoActiveApp()
             } label: {
-                let isRU = state.localizer.languageCode == "ru"
                 let target = state.activeSelectionTarget
                 let iconName: String = {
                     guard let target else { return "arrow.up.forward.app" }
@@ -1070,9 +1046,9 @@ public struct MenuBarPopoverView: View {
                 let actionLabel: String = {
                     guard let target else { return "\(state.t("translator.pasteIntoApp")) ⌘↩" }
                     if target.isEditable {
-                        return isRU ? "Заменить ⌘↩" : "Replace ⌘↩"
+                        return state.tr(en: "Replace ⌘↩", ru: "Заменить ⌘↩", th: "แทนที่ ⌘↩")
                     } else {
-                        return isRU ? "Копировать ⌘↩" : "Copy ⌘↩"
+                        return state.tr(en: "Copy ⌘↩", ru: "Копировать ⌘↩", th: "คัดลอก ⌘↩")
                     }
                 }()
                 HStack(spacing: 5) {
@@ -1088,10 +1064,17 @@ public struct MenuBarPopoverView: View {
             .keyboardShortcut(.return, modifiers: .command)
             .help(
                 state.activeSelectionTarget.map { target in
-                    let isRU = state.localizer.languageCode == "ru"
-                    return target.isEditable
-                        ? (isRU ? "Заменить выделение в \(target.appName) (⌘↩)" : "Replace selection in \(target.appName) (⌘↩)")
-                        : (isRU ? "Поле в \(target.appName) только для чтения — скопировать в буфер (⌘↩)" : "Field in \(target.appName) is read-only — copy to clipboard (⌘↩)")
+                    target.isEditable
+                        ? state.tr(
+                            en: "Replace selection in \(target.appName) (⌘↩)",
+                            ru: "Заменить выделение в \(target.appName) (⌘↩)",
+                            th: "แทนที่ข้อความที่เลือกใน \(target.appName) (⌘↩)"
+                        )
+                        : state.tr(
+                            en: "Field in \(target.appName) is read-only — copy to clipboard (⌘↩)",
+                            ru: "Поле в \(target.appName) только для чтения — скопировать в буфер (⌘↩)",
+                            th: "ช่องใน \(target.appName) เป็นแบบอ่านอย่างเดียว — คัดลอกลงคลิปบอร์ด (⌘↩)"
+                        )
                 } ?? "\(state.t("translator.pasteIntoApp")) (⌘↩)"
             )
             .disabled(state.translatorOutputText.isEmpty)
@@ -1143,7 +1126,7 @@ public struct MenuBarPopoverView: View {
                     Button(state.t("translator.clearHistory")) {
                         state.clearTranslationHistory()
                     }
-                    .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                    .buttonStyle(MacRayDestructiveButtonStyle(size: .compact))
                 }
             }
 
@@ -1201,7 +1184,6 @@ public struct MenuBarPopoverView: View {
     }
 
     private var quickCommandsPopoverContent: some View {
-        let isRU = state.localizer.languageCode == "ru"
         let hasInput = !state.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let availability = state.aiControlsAvailability()
         let trimmedPrompt = quickCommandCustomInstruction.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1209,7 +1191,11 @@ public struct MenuBarPopoverView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label(
-                    isRU ? "Быстрые команды MacRay" : "MacRay Quick Commands",
+                    state.tr(
+                        en: "MacRay Quick Commands",
+                        ru: "Быстрые команды MacRay",
+                        th: "คำสั่งด่วน MacRay"
+                    ),
                     systemImage: "sparkles.rectangle.stack"
                 )
                 .font(.system(size: 13.5, weight: .semibold))
@@ -1231,7 +1217,11 @@ public struct MenuBarPopoverView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme))
                 TextField(
-                    isRU ? "Своя ИИ-инструкция (например: списком, с юмором)…" : "Custom AI instruction (e.g. bullet points)…",
+                    state.tr(
+                        en: "Custom AI instruction (e.g. bullet points)…",
+                        ru: "Своя ИИ-инструкция (например: списком)…",
+                        th: "คำสั่ง AI กำหนดเอง (เช่น สรุปเป็นข้อ)…"
+                    ),
                     text: $quickCommandCustomInstruction
                 )
                 .textFieldStyle(.plain)
@@ -1267,8 +1257,12 @@ public struct MenuBarPopoverView: View {
             VStack(spacing: 5) {
                 quickCommandButtonRow(
                     icon: "globe",
-                    title: isRU ? "Перевести текст" : "Translate Text",
-                    subtitle: isRU ? "Активный каскад ИИ / Apple Offline" : "Run active AI cascade / Apple Offline",
+                    title: state.tr(en: "Translate Text", ru: "Перевести текст", th: "แปลข้อความ"),
+                    subtitle: state.tr(
+                        en: "Run active AI cascade / Apple Offline",
+                        ru: "Активный каскад ИИ / Apple Offline",
+                        th: "รันลำดับผู้ให้บริการ AI / Apple Offline"
+                    ),
                     shortcut: state.settings.translateHotkey.displayString,
                     enabled: hasInput
                 ) {
@@ -1278,8 +1272,12 @@ public struct MenuBarPopoverView: View {
 
                 quickCommandButtonRow(
                     icon: "keyboard.badge.eye",
-                    title: isRU ? "Исправить раскладку текста" : "Convert Keyboard Layout",
-                    subtitle: isRU ? "Конвертировать ошибочный набор EN ↔ RU" : "Fix mistyped EN ↔ RU layout in input",
+                    title: state.tr(en: "Convert Keyboard Layout", ru: "Исправить раскладку текста", th: "แก้แป้นพิมพ์ที่พิมพ์ผิดภาษา"),
+                    subtitle: state.tr(
+                        en: "Fix mistyped EN ↔ RU layout in input",
+                        ru: "Конвертировать ошибочный набор EN ↔ RU",
+                        th: "แปลงข้อความที่พิมพ์ผิดผังแป้นพิมพ์ EN ↔ RU"
+                    ),
                     shortcut: state.settings.convertWordHotkey.displayString,
                     enabled: hasInput
                 ) {
@@ -1289,9 +1287,13 @@ public struct MenuBarPopoverView: View {
 
                 quickCommandButtonRow(
                     icon: "text.quote",
-                    title: isRU ? "Вычистить пунктуацию и пробелы" : "Polish Punctuation & Spacing",
-                    subtitle: isRU ? "Убрать двойные пробелы, выровнять скобки и кавычки" : "Clean extra spaces, brackets & quotes",
-                    shortcut: state.settings.symbolFixHotkey.displayString,
+                    title: state.tr(en: "Polish Punctuation & Spacing", ru: "Вычистить пунктуацию и пробелы", th: "จัดวรรคตอนและช่องว่าง"),
+                    subtitle: state.tr(
+                        en: "Clean extra spaces, brackets & quotes",
+                        ru: "Убрать двойные пробелы, выровнять скобки и кавычки",
+                        th: "ลบช่องว่างซ้ำและจัดเครื่องหมายวรรคตอน"
+                    ),
+                    shortcut: "Aa",
                     enabled: hasInput
                 ) {
                     isQuickCommandsPopoverPresented = false
@@ -1300,9 +1302,13 @@ public struct MenuBarPopoverView: View {
 
                 quickCommandButtonRow(
                     icon: "checkmark.seal",
-                    title: isRU ? "Грамотнее и чище" : "Fix Grammar & Polish",
-                    subtitle: isRU ? "ИИ-редактура грамматики и естественности" : "Holistic AI grammar & phrasing polish",
-                    shortcut: state.settings.inlineFixHotkey.displayString,
+                    title: state.tr(en: "Smarter & Cleaner", ru: "Грамотнее и чище", th: "สละสลวยและถูกต้องขึ้น"),
+                    subtitle: state.tr(
+                        en: "Holistic AI grammar & phrasing polish",
+                        ru: "ИИ-редактура грамматики и естественности",
+                        th: "ปรับไวยากรณ์และสำนวนให้เป็นธรรมชาติด้วย AI"
+                    ),
+                    shortcut: "AI",
                     enabled: hasInput && availability.canUseStyles
                 ) {
                     isQuickCommandsPopoverPresented = false
@@ -1311,9 +1317,13 @@ public struct MenuBarPopoverView: View {
 
                 quickCommandButtonRow(
                     icon: "arrow.down.right.and.arrow.up.left",
-                    title: isRU ? "Сделать короче" : "Make Shorter",
-                    subtitle: isRU ? "Сжать до сути без потери фактов" : "Condense cleanly without losing facts",
-                    shortcut: state.settings.inlineShorterHotkey.displayString,
+                    title: state.tr(en: "Make Shorter", ru: "Сделать короче", th: "ย่อให้กระชับ"),
+                    subtitle: state.tr(
+                        en: "Condense cleanly without losing facts",
+                        ru: "Сжать до сути без потери фактов",
+                        th: "ย่อใจความสำคัญโดยไม่เสียข้อมูล"
+                    ),
+                    shortcut: "AI",
                     enabled: hasInput && availability.canUseStyles
                 ) {
                     isQuickCommandsPopoverPresented = false
@@ -1321,21 +1331,33 @@ public struct MenuBarPopoverView: View {
                 }
 
                 quickCommandButtonRow(
-                    icon: "briefcase",
-                    title: isRU ? "Деловой стиль" : "Business Style",
-                    subtitle: isRU ? "Профессиональная деловая подача" : "Executive professional register",
-                    shortcut: isRU ? "Тон" : "Tone",
+                    icon: "hand.raised",
+                    title: state.tr(en: "Polite Style", ru: "Вежливый стиль", th: "โทนสุภาพ"),
+                    subtitle: state.tr(
+                        en: "Respectful, tactful & professional register",
+                        ru: "Уважительная, корректная и вежливая подача",
+                        th: "สำนวนสุภาพ ให้เกียรติ และเป็นมืออาชีพ"
+                    ),
+                    shortcut: state.tr(en: "Tone", ru: "Тон", th: "โทน"),
                     enabled: hasInput && availability.canUseStyles
                 ) {
                     isQuickCommandsPopoverPresented = false
-                    state.selectTranslationStyle(.business)
+                    state.selectTranslationStyle(.polite)
                 }
 
                 quickCommandButtonRow(
                     icon: "book.pages",
-                    title: isRU ? "Карточка чтения и обратного перевода" : "Reading & Back-Translation Card",
-                    subtitle: isRU ? "Оригинал + перевод + проверка обратного смысла" : "Original + translation + meaning verification",
-                    shortcut: state.settings.inlineReadHotkey.displayString,
+                    title: state.tr(
+                        en: "Inline Bar & Reading Card",
+                        ru: "Инлайн-панель и карточка чтения",
+                        th: "แถบอินไลน์และการ์ดอ่านแปลย้อนกลับ"
+                    ),
+                    subtitle: state.tr(
+                        en: "Original + translation + meaning verification",
+                        ru: "Оригинал + перевод + проверка обратного смысла",
+                        th: "ต้นฉบับ + คำแปล + ตรวจสอบความหมายย้อนกลับ"
+                    ),
+                    shortcut: state.settings.inlineBarHotkey.displayString,
                     enabled: true
                 ) {
                     isQuickCommandsPopoverPresented = false
@@ -1460,5 +1482,116 @@ private struct LanguageTabPillView: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .animation(MacRayMotion.hoverEase, value: isHovered)
+    }
+}
+
+private struct ToneSegmentPillView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let title: String
+    let isSelected: Bool
+    let isEnabled: Bool
+    let namespace: Namespace.ID
+    let action: () -> Void
+
+    @State private var isHovered: Bool = false
+
+    var body: some View {
+        let hovered = isEnabled && isHovered && !isSelected
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                .foregroundStyle(
+                    isSelected
+                        ? Color.white
+                        : (hovered
+                            ? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                            : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                                .opacity(isEnabled ? 0.84 : 0.58))
+                )
+                .lineLimit(1)
+                .minimumScaleFactor(0.86)
+                .allowsTightening(true)
+                .padding(.horizontal, MacRayLayoutMetrics.toneSegmentHorizontalPadding)
+                .frame(maxWidth: .infinity)
+                .frame(height: MacRayLayoutMetrics.toneSegmentHeight, alignment: .center)
+                .background {
+                    if isSelected {
+                        TactileActivePillBackground()
+                            .opacity(isEnabled ? 1.0 : 0.68)
+                            .matchedGeometryEffect(id: "activeTonePill", in: namespace)
+                    } else if hovered {
+                        TactileHoverPillBackground()
+                    }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .onHover { isHovered = $0 }
+        .animation(MacRayMotion.hoverEase, value: hovered)
+    }
+}
+
+private struct RefinementSegmentPillView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let title: String
+    let isSelected: Bool
+    let isLoading: Bool
+    let isCompleted: Bool
+    let isInteractive: Bool
+    let namespace: Namespace.ID
+    let action: () -> Void
+
+    @State private var isHovered: Bool = false
+
+    var body: some View {
+        let hovered = isInteractive && isHovered && !isSelected
+        Button(action: action) {
+            HStack(alignment: .center, spacing: 4) {
+                if isLoading {
+                    ProgressView().controlSize(.mini).scaleEffect(0.65)
+                }
+                Text(title)
+                    .font(.system(size: 12, weight: (isSelected || isLoading) ? .semibold : .medium))
+                    .foregroundStyle(
+                        isSelected
+                            ? Color.white
+                            : (isLoading
+                                ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme)
+                                : (hovered
+                                    ? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                                    : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
+                                        .opacity(isInteractive ? 0.84 : 0.58)))
+                    )
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.86)
+                    .allowsTightening(true)
+                    .appleIntelligenceTextGlow(isLoading)
+            }
+            .padding(.horizontal, MacRayLayoutMetrics.toneSegmentHorizontalPadding)
+            .frame(maxWidth: .infinity)
+            .frame(height: MacRayLayoutMetrics.toneSegmentHeight, alignment: .center)
+            .background {
+                if isSelected {
+                    if isCompleted {
+                        Capsule()
+                            .fill(Color.green)
+                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 0.75))
+                            .matchedGeometryEffect(id: "activeRefinementPill", in: namespace)
+                    } else {
+                        TactileActivePillBackground()
+                            .matchedGeometryEffect(id: "activeRefinementPill", in: namespace)
+                    }
+                } else if hovered {
+                    TactileHoverPillBackground()
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .disabled(!isInteractive)
+        .onHover { isHovered = $0 }
+        .animation(MacRayMotion.hoverEase, value: hovered)
     }
 }

@@ -13,6 +13,7 @@ import UserNotifications
 public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
     case translator
     case switcher
+    case shortcuts
     case general
     case syncAndLogs
     case support
@@ -23,6 +24,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .translator: return "nav.translator"
         case .switcher: return "nav.switcher"
+        case .shortcuts: return "nav.shortcuts"
         case .general: return "nav.general"
         case .syncAndLogs: return "nav.syncAndLogs"
         case .support: return "nav.support"
@@ -33,7 +35,8 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .translator: return "sparkles"
         case .switcher: return "keyboard"
-        case .general: return "macwindow"
+        case .shortcuts: return "command.square"
+        case .general: return "slider.horizontal.3"
         case .syncAndLogs: return "icloud.and.arrow.up"
         case .support: return "person.crop.circle.fill"
         }
@@ -43,6 +46,7 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .translator: return .teal
         case .switcher: return .indigo
+        case .shortcuts: return .blue
         case .general: return .blue
         case .syncAndLogs: return .purple
         case .support: return .cyan
@@ -107,6 +111,7 @@ public final class MacRayAppState {
     public var translationHistory: [TranslationHistoryEntry] = []
     public var translationConfiguration: TranslationSession.Configuration?
     public var translationPackStatus: OfflineTranslationPackStatus = .supportedNeedsSystemDownload
+    private var inlineInterceptSequence: UInt64 = 0
 
     // Shared Ecosystem Auth & CloudKit Sync (macOS uses native system Dictation; no built-in voice recorder)
     public let appleAuth = AppleAuthManager.shared
@@ -180,6 +185,7 @@ public final class MacRayAppState {
     private var lastCompletedSnapshot: (sourceLang: String, targetLang: String, sourceText: String, translatedText: String)?
     private var lastTranslatedSignature: (text: String, source: String, target: String, tone: String, mode: TranslationRoutingMode, single: MacRayAIProvider?)?
     private var explicitStyleContrastDraft: String?
+    public var suppressNextSourceDebounce: Bool = false
 
     public var localizer: MacRayLocalizer {
         MacRayLocalizer(selectedLanguageCode: settings.uiLanguageCode)
@@ -187,6 +193,20 @@ public final class MacRayAppState {
 
     public func t(_ key: String, fallback: String? = nil) -> String {
         localizer.string(key, fallback: fallback)
+    }
+
+    public func tr(en: String, ru: String, th: String) -> String {
+        localizer.tr(en: en, ru: ru, th: th)
+    }
+
+    public func setUILanguage(_ code: String) {
+        guard settings.uiLanguageCode != code else { return }
+        HapticFeedback.light()
+        settings.uiLanguageCode = code
+        updateStatusText = nil
+        StatusBarPopoverController.shared.refreshStatusItem(from: self)
+        StatusBarPopoverController.shared.syncSizeForContentMode(state: self, animated: true)
+        persistSettings()
     }
 
     public init() {
@@ -371,7 +391,7 @@ public final class MacRayAppState {
             Task {
                 await eventTapService.stop()
                 await syncEventTapState()
-                showToast(localizer.languageCode == "ru" ? "Универсальный доступ активен ✓" : "Accessibility active ✓")
+                showToast(tr(en: "Accessibility active ✓", ru: "Универсальный доступ активен ✓", th: "เปิดสิทธิ์การช่วยการเข้าถึงแล้ว ✓"))
             }
         } else {
             PermissionsService.promptAccessibilityPermission()
@@ -541,7 +561,11 @@ public final class MacRayAppState {
                 await translationRouter.clearStatus(for: provider)
                 await refreshProviderRuntimeSnapshot()
             }
-            showToast(localizer.languageCode == "ru" ? "Ключ \(provider.shortPillName) удалён" : "\(provider.shortPillName) API key removed")
+            showToast(tr(
+                en: "\(provider.shortPillName) API key removed",
+                ru: "Ключ \(provider.shortPillName) удалён",
+                th: "ลบคีย์ \(provider.shortPillName) แล้ว"
+            ))
         } else {
             let ok = KeychainStore.saveProviderKey(trimmed, for: provider)
             if let ref = mappedCoreCredentialRef(for: provider), ref.supportsCloudSync {
@@ -558,8 +582,16 @@ public final class MacRayAppState {
                 await refreshProviderRuntimeSnapshot()
             }
             showToast(ok
-                ? (localizer.languageCode == "ru" ? "Ключ \(provider.shortPillName) сохранён в Keychain ✓" : "\(provider.shortPillName) API key saved in Keychain ✓")
-                : (localizer.languageCode == "ru" ? "Не удалось сохранить ключ в Keychain" : "Failed to save key in Keychain")
+                ? tr(
+                    en: "\(provider.shortPillName) API key saved in Keychain ✓",
+                    ru: "Ключ \(provider.shortPillName) сохранён в Keychain ✓",
+                    th: "บันทึกคีย์ \(provider.shortPillName) ใน Keychain แล้ว ✓"
+                )
+                : tr(
+                    en: "Failed to save key in Keychain",
+                    ru: "Не удалось сохранить ключ в Keychain",
+                    th: "บันทึกคีย์ลง Keychain ไม่สำเร็จ"
+                )
             )
         }
     }
@@ -629,9 +661,11 @@ public final class MacRayAppState {
             : candidate
 
         if provider.requiresAPIKey && (effectiveKey?.isEmpty ?? true) {
-            let msg = localizer.languageCode == "ru"
-                ? "✗ Введите или сохраните ключ для \(provider.displayName)"
-                : "✗ Enter or save an API key for \(provider.displayName)"
+            let msg = tr(
+                en: "✗ Enter or save an API key for \(provider.displayName)",
+                ru: "✗ Введите или сохраните ключ для \(provider.displayName)",
+                th: "✗ กรุณากรอกหรือบันทึก API Key สำหรับ \(provider.displayName)"
+            )
             providerKeyTestStatuses[provider] = .failure(msg)
             return
         }
@@ -766,9 +800,11 @@ public final class MacRayAppState {
             settings.lastUpdateCheckDate = Date()
             persistSettings()
             availableRelease = nil
-            updateStatusText = localizer.languageCode == "ru"
-                ? "Установлена актуальная версия MacRay v\(current) ✓"
-                : "You're up to date (MacRay v\(current)) ✓"
+            updateStatusText = tr(
+                en: "You're up to date (MacRay v\(current)) ✓",
+                ru: "Установлена актуальная версия MacRay v\(current) ✓",
+                th: "เป็นเวอร์ชันล่าสุดแล้ว (MacRay v\(current)) ✓"
+            )
             if manual {
                 showToast(updateStatusText ?? "")
             }
@@ -776,13 +812,11 @@ public final class MacRayAppState {
             settings.lastUpdateCheckDate = Date()
             persistSettings()
             availableRelease = nil
-            if localizer.languageCode == "ru" {
-                updateStatusText = "Релизы на GitHub пока не опубликованы (установлена MacRay v\(current)) ✓"
-            } else if localizer.languageCode == "th" {
-                updateStatusText = "ยังไม่มีเวอร์ชันเผยแพร่บน GitHub (ติดตั้ง MacRay v\(current) แล้ว) ✓"
-            } else {
-                updateStatusText = "No GitHub releases published yet (installed MacRay v\(current)) ✓"
-            }
+            updateStatusText = tr(
+                en: "No GitHub releases published yet (installed MacRay v\(current)) ✓",
+                ru: "Релизы на GitHub пока не опубликованы (установлена MacRay v\(current)) ✓",
+                th: "ยังไม่มีเวอร์ชันเผยแพร่บน GitHub (ติดตั้ง MacRay v\(current) แล้ว) ✓"
+            )
             if manual {
                 showToast(updateStatusText ?? "")
             }
@@ -790,9 +824,11 @@ public final class MacRayAppState {
             settings.lastUpdateCheckDate = Date()
             availableRelease = release
             latestKnownRelease = release
-            updateStatusText = localizer.languageCode == "ru"
-                ? "Доступно обновление MacRay v\(release.versionString)"
-                : "New version available: MacRay v\(release.versionString)"
+            updateStatusText = tr(
+                en: "New version available: MacRay v\(release.versionString)",
+                ru: "Доступно обновление MacRay v\(release.versionString)",
+                th: "มีอัปเดตใหม่: MacRay v\(release.versionString)"
+            )
 
             if settings.lastNotifiedUpdateVersion != release.versionString {
                 settings.lastNotifiedUpdateVersion = release.versionString
@@ -811,13 +847,17 @@ public final class MacRayAppState {
             }
             if manual {
                 if let formattedTime {
-                    updateStatusText = localizer.languageCode == "ru"
-                        ? "Временный лимит GitHub API — повторите после \(formattedTime)"
-                        : "GitHub API rate limit active — try again after \(formattedTime)"
+                    updateStatusText = tr(
+                        en: "GitHub API rate limit active — try again after \(formattedTime)",
+                        ru: "Временный лимит GitHub API — повторите после \(formattedTime)",
+                        th: "ติดจำกัดความถี่ GitHub API — ลองใหม่หลัง \(formattedTime)"
+                    )
                 } else {
-                    updateStatusText = localizer.languageCode == "ru"
-                        ? "Временный лимит GitHub API — повторите позже"
-                        : "GitHub API rate limit active — try again later"
+                    updateStatusText = tr(
+                        en: "GitHub API rate limit active — try again later",
+                        ru: "Временный лимит GitHub API — повторите позже",
+                        th: "ติดจำกัดความถี่ GitHub API — ลองใหม่ภายหลัง"
+                    )
                 }
                 showToast(updateStatusText ?? "")
             } else {
@@ -827,9 +867,11 @@ public final class MacRayAppState {
         case .failed(let message):
             if manual {
                 await errorLogService.log(.warn, category: "Update", message: "Manual update check failed: \(message)")
-                updateStatusText = localizer.languageCode == "ru"
-                    ? "Не удалось проверить обновления: \(message)"
-                    : "Update check failed: \(message)"
+                updateStatusText = tr(
+                    en: "Update check failed: \(message)",
+                    ru: "Не удалось проверить обновления: \(message)",
+                    th: "ตรวจสอบอัปเดตไม่สำเร็จ: \(message)"
+                )
                 showToast(updateStatusText ?? "")
             } else {
                 await errorLogService.log(.info, category: "Update", message: "Automatic update check deferred: \(message)")
@@ -838,16 +880,20 @@ public final class MacRayAppState {
     }
 
     private func postNativeUpdateNotification(for release: ReleaseInfo) {
-        let title = localizer.languageCode == "ru"
-            ? "Доступно обновление MacRay v\(release.versionString)"
-            : "MacRay v\(release.versionString) Available"
+        let title = tr(
+            en: "MacRay v\(release.versionString) Available",
+            ru: "Доступно обновление MacRay v\(release.versionString)",
+            th: "มีอัปเดต MacRay v\(release.versionString)"
+        )
         let formattedNotes = UpdateService.formatReleaseNotes(release.releaseNotes)
         let firstLine = formattedNotes
             .components(separatedBy: .newlines)
             .first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
-        let body = firstLine ?? (localizer.languageCode == "ru"
-            ? "Откройте Настройки → Основные, чтобы посмотреть изменения и обновиться в один клик."
-            : "Open Settings → General to inspect What's New and update in 1 click.")
+        let body = firstLine ?? tr(
+            en: "Open Settings → System to inspect What's New and update in 1 click.",
+            ru: "Откройте Настройки → Система, чтобы посмотреть изменения и обновиться в один клик.",
+            th: "เปิด ตั้งค่า → ระบบ เพื่อดูรายการอัปเดตและติดตั้งในคลิกเดียว"
+        )
         let identifier = "com.kingkemal.macray.update.\(release.versionString)"
 
         Task { @MainActor in
@@ -907,7 +953,11 @@ public final class MacRayAppState {
                     try? FileManager.default.removeItem(at: dest)
                     if (try? FileManager.default.copyItem(at: localDMG, to: dest)) != nil {
                         NSWorkspace.shared.activateFileViewerSelecting([dest])
-                        self.showToast(self.localizer.languageCode == "ru" ? "Нет прав на /Applications — MacRay.dmg открыт в Загрузках" : "Could not write to /Applications — revealed MacRay.dmg in Downloads")
+                        self.showToast(self.tr(
+                            en: "Could not write to /Applications — revealed MacRay.dmg in Downloads",
+                            ru: "Нет прав на /Applications — MacRay.dmg открыт в Загрузках",
+                            th: "ไม่สามารถเขียนลง /Applications — เปิด MacRay.dmg ใน Downloads แล้ว"
+                        ))
                         return
                     }
                 }
@@ -918,7 +968,11 @@ public final class MacRayAppState {
                 let message = error.localizedDescription
                 self.selfUpdatePhase = .failed(message)
                 await self.errorLogService.log(.error, category: "Update", message: "Self-update failed: \(message)")
-                self.showToast(self.localizer.languageCode == "ru" ? "Не удалось автообновить — скачиваю MacRay.dmg в Загрузки" : "Auto-update failed — saving MacRay.dmg to Downloads")
+                self.showToast(self.tr(
+                    en: "Auto-update failed — saving MacRay.dmg to Downloads",
+                    ru: "Не удалось автообновить — скачиваю MacRay.dmg в Загрузки",
+                    th: "อัปเดตอัตโนมัติไม่สำเร็จ — กำลังบันทึก MacRay.dmg ลง Downloads"
+                ))
                 self.downloadAvailableUpdateAsset()
             }
         }
@@ -941,7 +995,11 @@ public final class MacRayAppState {
                 isDownloadingUpdate = false
                 await errorLogService.log(.info, category: "Update", message: "Downloaded release asset \(filename) to Downloads")
                 NSWorkspace.shared.activateFileViewerSelecting([savedURL])
-                showToast(localizer.languageCode == "ru" ? "Скачано в Загрузки: \(filename)" : "Downloaded to Downloads: \(filename)")
+                showToast(tr(
+                    en: "Downloaded to Downloads: \(filename)",
+                    ru: "Скачано в Загрузки: \(filename)",
+                    th: "ดาวน์โหลดลง Downloads แล้ว: \(filename)"
+                ))
             } catch {
                 isDownloadingUpdate = false
                 await errorLogService.log(.error, category: "Update", message: "Release asset download failed: \(error.localizedDescription)")
@@ -1103,8 +1161,7 @@ public final class MacRayAppState {
 
         guard wasActive else { return }
         HapticFeedback.light()
-        let isRU = localizer.languageCode == "ru"
-        let msg = isRU ? "Запрос отменён" : "Request cancelled"
+        let msg = tr(en: "Request cancelled", ru: "Запрос отменён", th: "ยกเลิกคำขอแล้ว")
         translatorStatusNote = msg
         if showNotice {
             showToast(msg)
@@ -1115,8 +1172,11 @@ public final class MacRayAppState {
     }
 
     public func setInlineOverlayKeyIntercept(_ active: Bool) {
-        Task {
-            await eventTapService.setInlineOverlayActive(active)
+        inlineInterceptSequence &+= 1
+        let seq = inlineInterceptSequence
+        Task { @MainActor [weak self] in
+            guard let self, self.inlineInterceptSequence == seq else { return }
+            await self.eventTapService.setInlineOverlayActive(active)
         }
     }
 
@@ -1174,7 +1234,7 @@ public final class MacRayAppState {
     public func quickAddWord(_ word: String) async {
         let cleaned = word.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else {
-            showToast(localizer.languageCode == "ru" ? "Нет последнего слова для добавления" : "No recent word to add")
+            showToast(tr(en: "No recent word to add", ru: "Нет последнего слова для добавления", th: "ไม่มีคำล่าสุดให้เพิ่ม"))
             return
         }
         do {
@@ -1189,9 +1249,9 @@ public final class MacRayAppState {
                         targetLanguage: settings.secondaryLanguageCode
                     )
                 )
-                showToast(localizer.languageCode == "ru" ? "Добавлено в словарь: \(cleaned)" : "Added to dictionary: \(cleaned)")
+                showToast(tr(en: "Added to dictionary: \(cleaned)", ru: "Добавлено в словарь: \(cleaned)", th: "เพิ่มลงพจนานุกรมแล้ว: \(cleaned)"))
             } else {
-                showToast(localizer.languageCode == "ru" ? "Уже в словаре: \(cleaned)" : "Already in dictionary: \(cleaned)")
+                showToast(tr(en: "Already in dictionary: \(cleaned)", ru: "Уже в словаре: \(cleaned)", th: "มีในพจนานุกรมแล้ว: \(cleaned)"))
             }
         } catch {
             showToast(error.localizedDescription)
@@ -1276,9 +1336,8 @@ public final class MacRayAppState {
         initialRefinement: MacRayTranslationRefinement? = nil,
         autoBackTranslate: Bool = false
     ) {
-        let isRU = localizer.languageCode == "ru"
         if SystemSecureInputGuard().currentSnapshot().isProtectedPasswordContext {
-            showToast(isRU ? "Заблокировано в поле пароля" : "Blocked inside password field")
+            showToast(tr(en: "Blocked inside password field", ru: "Заблокировано в поле пароля", th: "ถูกบล็อกในช่องรหัสผ่าน"))
             return
         }
 
@@ -1306,7 +1365,9 @@ public final class MacRayAppState {
                 inlinePopupMode = .reading
                 inlineBackTranslationText = nil
                 autoBackTranslatePending = autoBackTranslate
-                StatusBarPopoverController.shared.closePopover()
+                if !isTranslatorPinned {
+                    StatusBarPopoverController.shared.closePopoverImmediate()
+                }
                 InlineSelectionBarController.shared.show(target: nil, state: self)
                 if translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
@@ -1337,7 +1398,9 @@ public final class MacRayAppState {
             )
             : settings.translationSourceLanguage
 
-        StatusBarPopoverController.shared.closePopover()
+        if !isTranslatorPinned {
+            StatusBarPopoverController.shared.closePopoverImmediate()
+        }
         InlineSelectionBarController.shared.show(target: target, state: self)
 
         if let initialRefinement, aiControlsAvailability().canUseRefinements {
@@ -1419,10 +1482,11 @@ public final class MacRayAppState {
             if let backText, !backText.isEmpty {
                 self.inlineBackTranslationText = backText
             } else {
-                let isRU = self.localizer.languageCode == "ru"
-                self.inlineBackTranslationText = isRU
-                    ? "Для обратного перевода подключите ключ ИИ или Apple Intelligence в Настройках."
-                    : "Enable an AI provider key or Apple Intelligence in Settings for back-translation."
+                self.inlineBackTranslationText = self.tr(
+                    en: "Enable an AI provider key or Apple Intelligence in Settings for back-translation.",
+                    ru: "Для обратного перевода подключите ключ ИИ или Apple Intelligence в Настройках.",
+                    th: "เปิดใช้คีย์ AI หรือ Apple Intelligence ในตั้งค่าเพื่อใช้การแปลย้อนกลับ"
+                )
             }
         }
     }
@@ -1507,7 +1571,6 @@ public final class MacRayAppState {
     }
 
     public func aiControlsAvailability(now: Date = Date()) -> (canUseStyles: Bool, canUseRefinements: Bool, hint: String?) {
-        let isRU = localizer.languageCode == "ru"
         let hasRefinableContent = !translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
@@ -1515,7 +1578,11 @@ public final class MacRayAppState {
             return (
                 false,
                 false,
-                isRU ? "Стили и доработки доступны при подключённом ИИ-провайдере" : "Styles & refinements require an AI provider"
+                tr(
+                    en: "Styles & refinements require an AI provider",
+                    ru: "Стили и доработки доступны при подключённом ИИ-провайдере",
+                    th: "โทนและการปรับแต่งต้องเชื่อมต่อผู้ให้บริการ AI"
+                )
             )
         }
 
@@ -1528,7 +1595,11 @@ public final class MacRayAppState {
             return (
                 false,
                 false,
-                isRU ? "Добавьте бесплатный ключ Groq, Gemini или OpenRouter в Настройках" : "Add a free Groq, Gemini, or OpenRouter key in Settings"
+                tr(
+                    en: "Add a free Groq, Gemini, or OpenRouter key in Settings",
+                    ru: "Добавьте бесплатный ключ Groq, Gemini или OpenRouter в Настройках",
+                    th: "เพิ่มคีย์ฟรี Groq, Gemini หรือ OpenRouter ในตั้งค่า"
+                )
             )
         }
 
@@ -1543,7 +1614,11 @@ public final class MacRayAppState {
                 return (
                     false,
                     false,
-                    isRU ? "Пауза \(single.shortPillName) (\(sec) с)" : "\(single.shortPillName) cooldown (\(sec)s)"
+                    tr(
+                        en: "\(single.shortPillName) cooldown (\(sec)s)",
+                        ru: "Пауза \(single.shortPillName) (\(sec) с)",
+                        th: "พัก \(single.shortPillName) (\(sec) วินาที)"
+                    )
                 )
             }
         } else if configured.allSatisfy({ isProviderOnCooldown($0.provider, now: now) }) && !isAppleIntelligenceEnabledInCascade {
@@ -1551,7 +1626,11 @@ public final class MacRayAppState {
             return (
                 false,
                 false,
-                isRU ? "Пауза ИИ-провайдеров (\(minSec) с)" : "AI providers on cooldown (\(minSec)s)"
+                tr(
+                    en: "AI providers on cooldown (\(minSec)s)",
+                    ru: "Пауза ИИ-провайдеров (\(minSec) с)",
+                    th: "พักผู้ให้บริการ AI (\(minSec) วินาที)"
+                )
             )
         }
 
@@ -1616,7 +1695,11 @@ public final class MacRayAppState {
         let availability = aiControlsAvailability()
         guard availability.canUseStyles else {
             HapticFeedback.light()
-            let msg = availability.hint ?? (localizer.languageCode == "ru" ? "Для ИИ-доработки добавьте ключ ИИ в Настройках" : "Add an AI API key in Settings for AI refinements")
+            let msg = availability.hint ?? tr(
+                en: "Add an AI API key in Settings for AI refinements",
+                ru: "Для ИИ-доработки добавьте ключ ИИ в Настройках",
+                th: "เพิ่ม API Key ในตั้งค่าเพื่อใช้การปรับแต่งด้วย AI"
+            )
             refinementErrorMessage = msg
             showToast(msg)
             return
@@ -1701,7 +1784,11 @@ public final class MacRayAppState {
                         resolvedEngineSource = .appleIntelligence
                         resolvedModel = AppleIntelligenceService.defaultModelName
                         if !cascadeConfig.cascadeEnabledProviders.isEmpty {
-                            resolvedFallbackShortHint = outcome.fallbackShortHint ?? (uiLang == "ru" ? "Автопереход → Apple Intelligence" : "Fallback → Apple Intelligence")
+                            resolvedFallbackShortHint = outcome.fallbackShortHint ?? self.tr(
+                                en: "Fallback → Apple Intelligence",
+                                ru: "Автопереход → Apple Intelligence",
+                                th: "สลับสำรอง → Apple Intelligence"
+                            )
                             resolvedFallbackDetail = outcome.fallbackDetail ?? resolvedFallbackShortHint
                         }
                     }
@@ -1744,15 +1831,26 @@ public final class MacRayAppState {
                 self.selectedRefinement = previousRefinement
                 self.translatorOutputText = previousOutput
                 self.translatorEngineSource = previousSource
-                let isRU = self.localizer.languageCode == "ru"
                 let notice: String = {
                     if outcome.isOfflineNetwork {
-                        return isRU ? "Нет сети — прежний перевод сохранён" : "Offline — kept existing translation"
+                        return self.tr(
+                            en: "Offline — kept existing translation",
+                            ru: "Нет сети — прежний перевод сохранён",
+                            th: "ออฟไลน์ — คงคำแปลเดิมไว้"
+                        )
                     }
                     if let hint = outcome.fallbackShortHint, !hint.isEmpty {
-                        return isRU ? "Доработка недоступна (\(hint)) — прежний перевод сохранён" : "Refinement unavailable (\(hint)) — kept existing translation"
+                        return self.tr(
+                            en: "Refinement unavailable (\(hint)) — kept existing translation",
+                            ru: "Доработка недоступна (\(hint)) — прежний перевод сохранён",
+                            th: "ปรับแต่งไม่สำเร็จ (\(hint)) — คงคำแปลเดิมไว้"
+                        )
                     }
-                    return isRU ? "ИИ временно недоступен — прежний перевод сохранён" : "AI temporarily unavailable — kept existing translation"
+                    return self.tr(
+                        en: "AI temporarily unavailable — kept existing translation",
+                        ru: "ИИ временно недоступен — прежний перевод сохранён",
+                        th: "AI ไม่พร้อมใช้งานชั่วคราว — คงคำแปลเดิมไว้"
+                    )
                 }()
                 self.refinementErrorMessage = notice
                 self.showToast(notice)
@@ -1784,7 +1882,11 @@ public final class MacRayAppState {
         let availability = aiControlsAvailability()
         guard availability.canUseStyles else {
             HapticFeedback.light()
-            let msg = availability.hint ?? (localizer.languageCode == "ru" ? "Для ИИ-команд добавьте ключ ИИ в Настройках" : "Add an AI API key in Settings for AI commands")
+            let msg = availability.hint ?? tr(
+                en: "Add an AI API key in Settings for AI commands",
+                ru: "Для ИИ-команд добавьте ключ ИИ в Настройках",
+                th: "เพิ่ม API Key ในตั้งค่าเพื่อใช้คำสั่ง AI"
+            )
             refinementErrorMessage = msg
             showToast(msg)
             return
@@ -1962,8 +2064,11 @@ public final class MacRayAppState {
                 self.selectedRefinement = previousRefinement
                 self.translatorOutputText = previousOutput
                 self.translatorEngineSource = previousSource
-                let isRU = self.localizer.languageCode == "ru"
-                let notice = isRU ? "ИИ временно недоступен — прежний результат сохранён" : "AI temporarily unavailable — kept existing result"
+                let notice = self.tr(
+                    en: "AI temporarily unavailable — kept existing result",
+                    ru: "ИИ временно недоступен — прежний результат сохранён",
+                    th: "AI ไม่พร้อมใช้งานชั่วคราว — คงผลลัพธ์เดิมไว้"
+                )
                 self.refinementErrorMessage = notice
                 self.showToast(notice)
             }
@@ -1982,6 +2087,8 @@ public final class MacRayAppState {
         HapticFeedback.light()
         commitCurrentTranslationToHistory()
         lastCompletedSnapshot = nil
+        lastTranslatedSignature = nil
+        inlineBackTranslationText = nil
 
         let swapped = TranslatorLanguageLogic.computeSwap(
             sourceLanguage: settings.translationSourceLanguage,
@@ -1991,15 +2098,28 @@ public final class MacRayAppState {
             outputText: translatorOutputText
         )
 
-        settings.translationSourceLanguage = swapped.newSourceLanguage
-        settings.translationTargetLanguage = swapped.newTargetLanguage
-        translatorDetectedSourceCode = swapped.newSourceLanguage
-        translatorSourceText = swapped.newSourceText
+        withAnimation(MacRayMotion.selectionSpring) {
+            settings.translationSourceLanguage = swapped.newSourceLanguage
+            settings.translationTargetLanguage = swapped.newTargetLanguage
+        }
+        let trimmedNext = swapped.newSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        translatorDetectedSourceCode = trimmedNext.isEmpty && swapped.newSourceLanguage == "auto"
+            ? nil
+            : swapped.newSourceLanguage
+        if translatorSourceText != swapped.newSourceText {
+            suppressNextSourceDebounce = true
+            translatorSourceText = swapped.newSourceText
+        }
         translatorOutputText = swapped.newOutputText
 
         persistSettings()
-        if !translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            triggerPopoverTranslation(finalizeHistory: true)
+        if !trimmedNext.isEmpty {
+            triggerPopoverTranslation(
+                finalizeHistory: true,
+                force: true,
+                clearStaleOutput: true,
+                allowAutoTargetFlip: false
+            )
         }
     }
 
@@ -2018,8 +2138,19 @@ public final class MacRayAppState {
         }
         inlineBackTranslationText = nil
         lastTranslatedSignature = nil
+        let trimmed = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            translatorDetectedSourceCode = (resolved.source == "auto") ? nil : resolved.source
+            persistSettings()
+            return
+        }
         persistSettings()
-        triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
+        triggerPopoverTranslation(
+            finalizeHistory: true,
+            force: true,
+            clearStaleOutput: true,
+            allowAutoTargetFlip: resolved.source == "auto"
+        )
     }
 
     public func selectTranslatorTargetLanguage(_ code: String) {
@@ -2037,8 +2168,15 @@ public final class MacRayAppState {
         }
         inlineBackTranslationText = nil
         lastTranslatedSignature = nil
+        let trimmed = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         persistSettings()
-        triggerPopoverTranslation(finalizeHistory: true, force: true, clearStaleOutput: true)
+        guard !trimmed.isEmpty else { return }
+        triggerPopoverTranslation(
+            finalizeHistory: true,
+            force: true,
+            clearStaleOutput: true,
+            allowAutoTargetFlip: false
+        )
     }
 
     public func pasteClipboardIntoTranslator() {
@@ -2214,7 +2352,8 @@ public final class MacRayAppState {
     public func triggerPopoverTranslation(
         finalizeHistory: Bool = false,
         force: Bool = false,
-        clearStaleOutput: Bool = false
+        clearStaleOutput: Bool = false,
+        allowAutoTargetFlip: Bool = true
     ) {
         let trimmed = translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -2250,6 +2389,7 @@ public final class MacRayAppState {
             return prefixLen >= 4 && trimmed.prefix(prefixLen) != previousText.prefix(prefixLen)
         }()
 
+        let priorSnapshot = lastCompletedSnapshot
         activeTranslationTask?.cancel()
         activeTranslationTask = nil
         pendingHistoryCommitTask?.cancel()
@@ -2265,25 +2405,27 @@ public final class MacRayAppState {
 
         // 1. Smart Auto-Flip when target-language text is pasted into a manually locked source slot (e.g. EN -> RU with RU input)
         let previousCounterpart: String? = {
-            if let snap = lastCompletedSnapshot {
+            if let snap = priorSnapshot {
                 if snap.sourceLang != settings.translationTargetLanguage { return snap.sourceLang }
                 if snap.targetLang != settings.translationTargetLanguage { return snap.targetLang }
             }
             return nil
         }()
 
-        let autoFlip = TranslatorLanguageLogic.resolveAutoFlipIfTargetLanguagePasted(
-            text: trimmed,
-            sourceLanguage: settings.translationSourceLanguage,
-            targetLanguage: settings.translationTargetLanguage
-        )
-        if autoFlip.didFlip {
-            withAnimation(MacRayMotion.selectionSpring) {
-                settings.translationSourceLanguage = autoFlip.newSource
-                settings.translationTargetLanguage = autoFlip.newTarget
+        if allowAutoTargetFlip {
+            let autoFlip = TranslatorLanguageLogic.resolveAutoFlipIfTargetLanguagePasted(
+                text: trimmed,
+                sourceLanguage: settings.translationSourceLanguage,
+                targetLanguage: settings.translationTargetLanguage
+            )
+            if autoFlip.didFlip {
+                withAnimation(MacRayMotion.selectionSpring) {
+                    settings.translationSourceLanguage = autoFlip.newSource
+                    settings.translationTargetLanguage = autoFlip.newTarget
+                }
+                persistSettings()
+                HapticFeedback.light()
             }
-            persistSettings()
-            HapticFeedback.light()
         }
 
         let resolvedSource = settings.translationSourceLanguage == "auto"
@@ -2296,7 +2438,8 @@ public final class MacRayAppState {
 
         // 2. Bidirectional target switch in Auto mode: if input is already in targetLanguage (e.g. Auto -> RU with Russian text),
         // automatically switch target to the opposite language instead of producing a useless same-language echo.
-        if settings.translationSourceLanguage == "auto",
+        if allowAutoTargetFlip,
+           settings.translationSourceLanguage == "auto",
            let switchedTarget = TranslatorLanguageLogic.resolveBidirectionalTargetWhenAutoMatchesTarget(
                text: trimmed,
                detectedSource: resolvedSource,
@@ -2328,8 +2471,11 @@ public final class MacRayAppState {
 
         let cascadeConfig = buildCurrentCascadeConfig()
         let aiPosition = settings.appleIntelligenceCascadePosition
+        // Never send single-character inputs (`trimmed.count <= 1`) into the cloud/on-device AI cascade;
+        // doing so causes multi-second Groq -> Apple Intelligence timeouts/fallbacks on the first keystroke.
         let shouldAttemptAI = (
-            settings.translationRoutingMode != .appleOfflineOnly
+            !TranslatorWindowSizer.shouldBypassAICascade(for: trimmed)
+            && settings.translationRoutingMode != .appleOfflineOnly
             && (!cascadeConfig.cascadeEnabledProviders.isEmpty || isAppleIntelligenceEnabledInCascade)
         )
 
@@ -2408,7 +2554,8 @@ public final class MacRayAppState {
                         providerDisplayName: streamSpec.providerDisplayName,
                         text: trimmed,
                         baseURL: streamSpec.baseURL,
-                        model: streamSpec.model
+                        model: streamSpec.model,
+                        languageCode: uiLang
                     )
                     if eligibility.allowed {
                         attemptedProviders.insert(topCandidate.provider)
@@ -2487,12 +2634,17 @@ public final class MacRayAppState {
                                     providerDisplayName: streamSpec.providerDisplayName,
                                     statusCode: parsed.statusCode,
                                     serverMessage: parsed.message,
-                                    retryAfterSeconds: parsed.retryAfterSeconds
+                                    retryAfterSeconds: parsed.retryAfterSeconds,
+                                    languageCode: uiLang
                                 )
                                 primaryFallbackReason = recorded.fallbackReason
                                 primaryShortHint = recorded.shortHint
                                 if firstFailedProvider == nil {
-                                    let reasonTag = (parsed.statusCode == 429) ? (uiLang == "ru" ? "лимит" : "limit") : (parsed.statusCode == 413 ? (uiLang == "ru" ? "объём" : "size") : (uiLang == "ru" ? "сбой" : "error"))
+                                    let reasonTag = (parsed.statusCode == 429)
+                                        ? MacRayLocalizer.tr(languageCode: uiLang, en: "limit", ru: "лимит", th: "จำกัดความถี่")
+                                        : (parsed.statusCode == 413
+                                            ? MacRayLocalizer.tr(languageCode: uiLang, en: "size", ru: "объём", th: "ขนาด")
+                                            : MacRayLocalizer.tr(languageCode: uiLang, en: "error", ru: "сбой", th: "ขัดข้อง"))
                                     firstFailedProvider = (topCandidate.provider, reasonTag)
                                 }
                                 break
@@ -2503,7 +2655,10 @@ public final class MacRayAppState {
                         primaryFallbackReason = eligibility.fallbackReason
                         primaryShortHint = eligibility.shortHint
                         if firstFailedProvider == nil {
-                            firstFailedProvider = (topCandidate.provider, uiLang == "ru" ? "лимит/объём" : "limit/size")
+                            firstFailedProvider = (
+                                topCandidate.provider,
+                                MacRayLocalizer.tr(languageCode: uiLang, en: "limit/size", ru: "лимит/объём", th: "จำกัด/ขนาด")
+                            )
                         }
                     }
                 }
@@ -2534,9 +2689,12 @@ public final class MacRayAppState {
                        let used = cascadeOutcome.usedProvider,
                        skipped.provider != used {
                         backupHint = "\(skipped.provider.shortPillName) → \(used.shortPillName)"
-                        backupDetail = uiLang == "ru"
-                            ? "Автопереход: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(used.shortPillName)"
-                            : "Auto-fallback: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(used.shortPillName)"
+                        backupDetail = MacRayLocalizer.tr(
+                            languageCode: uiLang,
+                            en: "Auto-fallback: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(used.shortPillName)",
+                            ru: "Автопереход: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(used.shortPillName)",
+                            th: "สลับอัตโนมัติ: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(used.shortPillName)"
+                        )
                     }
                     if backupDetail != nil, let used = cascadeOutcome.usedProvider, let skipped = firstFailedProvider, skipped.provider != used {
                         let dedupKey = "cascade-ai:\(skipped.provider.rawValue)->\(used.rawValue)"
@@ -2992,7 +3150,6 @@ public final class MacRayAppState {
         HapticFeedback.medium()
         commitCurrentTranslationToHistory()
 
-        let isRU = localizer.languageCode == "ru"
         let capturedTarget = activeSelectionTarget
         let targetApp = lastExternalApplication
 
@@ -3000,7 +3157,7 @@ public final class MacRayAppState {
             if let preflight = InlineSelectionReplacer.shared.preflightOutcome(for: target) {
                 switch preflight {
                 case .blockedPasswordField:
-                    showToast(isRU ? "Вставка заблокирована в поле пароля" : "Replacement blocked in password field")
+                    showToast(tr(en: "Replacement blocked in password field", ru: "Вставка заблокирована в поле пароля", th: "บล็อกการแทนที่ในช่องรหัสผ่าน"))
                     Task {
                         await errorLogService.log(
                             .info,
@@ -3017,13 +3174,13 @@ public final class MacRayAppState {
                             category: "InlineReplace",
                             message: "app=\(target.appName) editable=false chars=\(value.count) result=readOnlyField fallback=clipboard"
                         )
-                        showToast(isRU ? "Поле только для чтения — перевод скопирован в буфер ✓" : "Read-only field — translation copied to clipboard ✓")
+                        showToast(tr(en: "Read-only field — translation copied to clipboard ✓", ru: "Поле только для чтения — перевод скопирован в буфер ✓", th: "ช่องอ่านอย่างเดียว — คัดลอกคำแปลลงคลิปบอร์ดแล้ว ✓"))
                     }
                     return
                 case .accessibilityDenied:
                     Task {
                         await clipboardService.copyPlainText(value)
-                        showToast(isRU ? "Скопировано в буфер (выдайте Универсальный доступ для автовставки)" : "Copied to clipboard (grant Accessibility for auto-paste)")
+                        showToast(tr(en: "Copied to clipboard (grant Accessibility for auto-paste)", ru: "Скопировано в буфер (выдайте Универсальный доступ для автовставки)", th: "คัดลอกแล้ว (เปิดสิทธิ์การช่วยการเข้าถึงเพื่อวางอัตโนมัติ)"))
                     }
                     return
                 case .replaced, .selectionChanged, .clipboardBusy:
@@ -3060,7 +3217,7 @@ public final class MacRayAppState {
                         category: "InlineReplace",
                         message: "app=\(target.appName) editable=true chars=\(value.count) result=blockedPasswordField durationMs=\(durationMs)"
                     )
-                    showToast(isRU ? "Вставка заблокирована в поле пароля" : "Replacement blocked in password field")
+                    showToast(tr(en: "Replacement blocked in password field", ru: "Вставка заблокирована в поле пароля", th: "บล็อกการแทนที่ในช่องรหัสผ่าน"))
                     return
                 case .readOnlyField:
                     await clipboardService.copyPlainText(value)
@@ -3069,7 +3226,7 @@ public final class MacRayAppState {
                         category: "InlineReplace",
                         message: "app=\(target.appName) editable=false chars=\(value.count) result=readOnlyField fallback=clipboard durationMs=\(durationMs)"
                     )
-                    showToast(isRU ? "Поле только для чтения — перевод скопирован в буфер ✓" : "Read-only field — translation copied to clipboard ✓")
+                    showToast(tr(en: "Read-only field — translation copied to clipboard ✓", ru: "Поле только для чтения — перевод скопирован в буфер ✓", th: "ช่องอ่านอย่างเดียว — คัดลอกคำแปลลงคลิปบอร์ดแล้ว ✓"))
                     return
                 case .selectionChanged, .clipboardBusy, .accessibilityDenied:
                     await errorLogService.log(
@@ -3083,7 +3240,7 @@ public final class MacRayAppState {
             let pasted = await eventTapService.activateAppAndPaste(value, targetApp: targetApp)
             if !pasted {
                 await clipboardService.copyPlainText(value)
-                showToast(isRU ? "Скопировано в буфер (выдайте Универсальный доступ для автовставки)" : "Copied to clipboard (grant Accessibility for auto-paste)")
+                showToast(tr(en: "Copied to clipboard (grant Accessibility for auto-paste)", ru: "Скопировано в буфер (выдайте Универсальный доступ для автовставки)", th: "คัดลอกแล้ว (เปิดสิทธิ์การช่วยการเข้าถึงเพื่อวางอัตโนมัติ)"))
             }
         }
     }
@@ -3093,10 +3250,9 @@ public final class MacRayAppState {
     /// opening the popover. Read-only fields copy to clipboard with a toast; password fields are blocked.
     public func translateAndReplaceSelectionInline() {
         guard !isReplacingSelectionInline else { return }
-        let isRU = localizer.languageCode == "ru"
 
         if SystemSecureInputGuard().currentSnapshot().isProtectedPasswordContext {
-            showToast(isRU ? "Заблокировано в поле пароля" : "Blocked inside password field")
+            showToast(tr(en: "Blocked inside password field", ru: "Заблокировано в поле пароля", th: "ถูกบล็อกในช่องรหัสผ่าน"))
             Task {
                 await errorLogService.log(.info, category: "InlineReplace", message: "inlineTranslate result=blockedPasswordField")
             }
@@ -3104,7 +3260,7 @@ public final class MacRayAppState {
         }
 
         guard let target = InlineSelectionReplacer.shared.captureSelection(ignoreOwnProcess: true) else {
-            showToast(isRU ? "Выделите текст в приложении для замены" : "Select text in an app to replace inline")
+            showToast(tr(en: "Select text in an app to replace inline", ru: "Выделите текст в приложении для замены", th: "เลือกข้อความในแอปเพื่อแปลและแทนที่"))
             return
         }
 
@@ -3195,7 +3351,7 @@ public final class MacRayAppState {
                     category: "InlineReplace",
                     message: "inlineTranslate app=\(target.appName) editable=false chars=\(trimmed.count) outChars=\(finalText.count) provider=\(usedLabel) result=readOnlyField fallback=clipboard durationMs=\(durationMs)"
                 )
-                self.showToast(isRU ? "Поле только для чтения — перевод скопирован в буфер ✓" : "Read-only field — translation copied to clipboard ✓")
+                self.showToast(self.tr(en: "Read-only field — translation copied to clipboard ✓", ru: "Поле только для чтения — перевод скопирован в буфер ✓", th: "ช่องอ่านอย่างเดียว — คัดลอกคำแปลลงคลิปบอร์ดแล้ว ✓"))
                 return
             }
 
@@ -3213,13 +3369,13 @@ public final class MacRayAppState {
             case .replaced:
                 HapticFeedback.medium()
             case .blockedPasswordField:
-                self.showToast(isRU ? "Вставка заблокирована в поле пароля" : "Replacement blocked in password field")
+                self.showToast(self.tr(en: "Replacement blocked in password field", ru: "Вставка заблокирована в поле пароля", th: "บล็อกการแทนที่ในช่องรหัสผ่าน"))
             case .readOnlyField:
                 await self.clipboardService.copyPlainText(finalText)
-                self.showToast(isRU ? "Поле только для чтения — перевод скопирован в буфер ✓" : "Read-only field — translation copied to clipboard ✓")
+                self.showToast(self.tr(en: "Read-only field — translation copied to clipboard ✓", ru: "Поле только для чтения — перевод скопирован в буфер ✓", th: "ช่องอ่านอย่างเดียว — คัดลอกคำแปลลงคลิปบอร์ดแล้ว ✓"))
             case .selectionChanged, .clipboardBusy, .accessibilityDenied:
                 await self.clipboardService.copyPlainText(finalText)
-                self.showToast(isRU ? "Выделение изменилось — перевод скопирован в буфер ✓" : "Selection changed — translation copied to clipboard ✓")
+                self.showToast(self.tr(en: "Selection changed — translation copied to clipboard ✓", ru: "Выделение изменилось — перевод скопирован в буфер ✓", th: "ข้อความที่เลือกเปลี่ยนไป — คัดลอกคำแปลลงคลิปบอร์ดแล้ว ✓"))
             }
         }
     }
@@ -3287,7 +3443,7 @@ public final class MacRayAppState {
                 category: "Core/Sync",
                 message: "manualSync complete mode=\(self.cloudSyncMode) durationMs=\(durationMs)"
             )
-            self.showToast(self.localizer.languageCode == "ru" ? "Синхронизация завершена ✓" : "Ecosystem sync complete ✓")
+            self.showToast(self.tr(en: "Ecosystem sync complete ✓", ru: "Синхронизация завершена ✓", th: "ซิงค์ข้อมูลเสร็จสมบูรณ์ ✓"))
         }
     }
 
@@ -3386,7 +3542,7 @@ public final class MacRayAppState {
                 panel.nameFieldStringValue = "MacRay-Backup.json"
                 if panel.runModal() == .OK, let url = panel.url {
                     try data.write(to: url, options: .atomic)
-                    showToast(localizer.languageCode == "ru" ? "Резервная копия сохранена" : "Backup exported successfully")
+                    showToast(tr(en: "Backup exported successfully", ru: "Резервная копия сохранена", th: "ส่งออกข้อมูลสำรองเรียบร้อยแล้ว"))
                 }
             } catch {
                 await errorLogService.log(.error, category: "Backup", message: "Export failed: \(error.localizedDescription)")
@@ -3409,7 +3565,7 @@ public final class MacRayAppState {
                 self.settings = bundle.settings
                 self.customDictionaryWords = await dictionaryStore.allCustomWords()
                 persistSettings()
-                showToast(localizer.languageCode == "ru" ? "Резервная копия восстановлена" : "Backup imported successfully")
+                showToast(tr(en: "Backup imported successfully", ru: "Резервная копия восстановлена", th: "นำเข้าข้อมูลสำรองเรียบร้อยแล้ว"))
             } catch {
                 await errorLogService.log(.error, category: "Backup", message: "Import failed: \(error.localizedDescription)")
                 showToast(error.localizedDescription)
@@ -3430,8 +3586,7 @@ public final class MacRayAppState {
     public func clearErrorLogs() async {
         HapticFeedback.light()
         await errorLogService.clearLogs()
-        let isRU = localizer.languageCode == "ru"
-        showToast(isRU ? "Лог диагностики очищен" : "Diagnostics log cleared")
+        showToast(tr(en: "Diagnostics log cleared", ru: "Лог диагностики очищен", th: "ล้างบันทึกการวินิจฉัยแล้ว"))
     }
 
     /// Converts keyboard layout (`EN ↔ RU` / configured primary ↔ secondary layouts) across `translatorSourceText`
@@ -3468,8 +3623,7 @@ public final class MacRayAppState {
         if changedSrc {
             triggerPopoverTranslation(finalizeHistory: true, force: true)
         }
-        let isRU = localizer.languageCode == "ru"
-        showToast(isRU ? "Пунктуация и пробелы вычищены ✓" : "Punctuation & spacing polished ✓")
+        showToast(tr(en: "Punctuation & spacing polished ✓", ru: "Пунктуация и пробелы вычищены ✓", th: "จัดวรรคตอนและช่องว่างเรียบร้อยแล้ว ✓"))
     }
 
     public func showToast(_ message: String) {

@@ -216,7 +216,8 @@ struct SpellCheckingTextView: NSViewRepresentable {
             guard !isProgrammaticUpdate,
                   parent.spellCheckEnabled,
                   let textView,
-                  let window = textView.window else {
+                  let window = textView.window,
+                  window.isKeyWindow else {
                 dismissSuggestions()
                 return
             }

@@ -1,6 +1,6 @@
 import AppKit
-import MacRayDesktopKit
 import MacRayCore
+import MacRayDesktopKit
 import SwiftUI
 
 public struct SettingsSectionRouter: View {
@@ -14,12 +14,14 @@ public struct SettingsSectionRouter: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 switch section {
                 case .translator:
                     TranslatorAndAISection(state: state)
                 case .switcher:
                     SwitcherSettingsSection(state: state)
+                case .shortcuts:
+                    ShortcutsSettingsSection(state: state)
                 case .general:
                     GeneralSettingsSection(state: state)
                 case .syncAndLogs:
@@ -36,1313 +38,16 @@ public struct SettingsSectionRouter: View {
     }
 }
 
-// MARK: - 1. General, Accessibility, GitHub Updates & Diagnostics Log
-
-struct GeneralSettingsSection: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Bindable var state: MacRayAppState
-    @State private var isWhatsNewExpanded: Bool = false
-
-    private var selfUpdateStatusLabel: String? {
-        let isRU = state.localizer.languageCode == "ru"
-        switch state.selfUpdatePhase {
-        case .idle:
-            return nil
-        case .downloading(let progress):
-            let pct = Int(round(progress * 100))
-            return isRU ? "Загрузка MacRay.dmg… \(pct)%" : "Downloading MacRay.dmg… \(pct)%"
-        case .mounting:
-            return isRU ? "Открытие образа MacRay.dmg…" : "Mounting MacRay.dmg…"
-        case .verifying:
-            return isRU ? "Проверка подписи и Bundle ID…" : "Verifying app bundle…"
-        case .installing:
-            return isRU ? "Установка и перезапуск MacRay…" : "Installing & relaunching MacRay…"
-        case .failed(let msg):
-            return msg
-        }
-    }
-
-    var body: some View {
-        GlassSectionCard(
-            title: state.t("onboarding.perm.accessibility"),
-            symbolName: state.permissions.accessibilityGranted && state.isEventTapRunning ? "checkmark.shield.fill" : "exclamationmark.triangle.fill",
-            accent: state.permissions.accessibilityGranted && state.isEventTapRunning ? .green : .orange
-        ) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(
-                        state.permissions.accessibilityGranted && state.isEventTapRunning
-                            ? state.t("onboarding.perm.granted")
-                            : state.t("menubar.status.noAccess")
-                    )
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(state.permissions.accessibilityGranted && state.isEventTapRunning ? .green : .orange)
-
-                    Text(state.t("menubar.accessibilityWarning"))
-                        .font(.system(size: 13))
-                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                        .lineSpacing(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                Button(state.t("menubar.recheckAccess")) {
-                    state.recheckOrGrantAccessibility()
-                }
-                .buttonStyle(PrimaryPillButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
-            }
-        }
-
-        GlassSectionCard(
-            title: state.localizer.languageCode == "ru" ? "Оформление, темы (120 Гц) и язык" : "Appearance, 120Hz Themes & Language",
-            symbolName: "paintbrush.pointed.fill",
-            accent: .blue
-        ) {
-            DescribedPicker(
-                title: state.t("setting.language.title"),
-                description: state.t("setting.language.desc"),
-                selection: $state.settings.uiLanguageCode
-            ) {
-                ForEach(SupportedLanguage.all) { lang in
-                    Text(lang.code == "system" ? lang.nativeName : "\(lang.nativeName) (\(lang.englishName))")
-                        .tag(lang.code)
-                }
-            }
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .center, spacing: 12) {
-                    Text(state.localizer.languageCode == "ru" ? "Тема оформления" : "Appearance")
-                        .font(.system(size: 14.5, weight: .medium))
-                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                    Spacer()
-                    Picker(
-                        "",
-                        selection: Binding(
-                            get: { state.settings.themeMode },
-                            set: { newMode in
-                                withAnimation(MacRayMotion.selectionSpring) {
-                                    state.setThemeMode(newMode)
-                                }
-                            }
-                        )
-                    ) {
-                        ForEach(MacRayThemeMode.allCases) { mode in
-                            Label(
-                                mode.localizedTitle(languageCode: state.localizer.languageCode),
-                                systemImage: mode.symbolName
-                            )
-                            .tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 240)
-                }
-                Text(
-                    state.localizer.languageCode == "ru"
-                        ? "Две отдельные темы Liquid Glass (Светлая и Тёмная) или автоматическая подстройка под macOS."
-                        : "Two distinct Liquid Glass themes (Light & Dark) or automatic macOS system appearance."
-                )
-                .font(.system(size: 13))
-                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.vertical, 3)
-
-            Divider()
-
-            DescribedToggle(
-                title: state.t("setting.menuBadge.title"),
-                description: state.t("setting.menuBadge.desc"),
-                isOn: $state.settings.showLayoutBadgeInMenuBar
-            )
-
-            Divider()
-
-            DescribedToggle(
-                title: state.t("setting.hapticFeedback.title"),
-                description: state.t("setting.hapticFeedback.desc"),
-                isOn: $state.settings.hapticFeedbackEnabled
-            )
-            .onChange(of: state.settings.hapticFeedbackEnabled) { _, enabled in
-                HapticFeedback.isEnabled = enabled
-                if enabled {
-                    HapticFeedback.light()
-                }
-            }
-        }
-
-        GlassSectionCard(
-            title: state.localizer.languageCode == "ru" ? "Окно переводчика, инлайн-бар и запуск" : "Translator Window, Inline Bar & Startup",
-            symbolName: "macwindow",
-            accent: .teal
-        ) {
-            let isRU = state.localizer.languageCode == "ru"
-            DescribedToggle(
-                title: state.t("setting.launchAtLogin.title"),
-                description: state.t("setting.launchAtLogin.desc"),
-                isOn: $state.settings.launchAtLogin
-            )
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text(
-                    isRU
-                        ? "Тяните окно за правый нижний угол или нижнюю кромку для плавного 120 Гц ресайза (двойной клик возвращает компактный размер). Хоткей ⌥⇧T открывает компактный инлайн-бар прямо у выделенного текста."
-                        : "Drag the bottom-right corner or bottom edge for smooth 120Hz resizing (double-click resets to compact size). Press ⌥⇧T to show the compact Liquid Glass inline bar right next to your selection."
-                )
-                .font(.system(size: 13))
-                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-
-                HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
-                    Button {
-                        state.resetWindowSizeToCompact()
-                    } label: {
-                        Label(isRU ? "Сбросить размер окна" : "Reset Window Size", systemImage: "arrow.down.right.and.arrow.up.left")
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                    }
-                    .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-
-                    Button {
-                        withAnimation(MacRayMotion.panelSpring) {
-                            state.showOnboarding = true
-                        }
-                    } label: {
-                        Label(isRU ? "Мастер настройки" : "Setup Wizard", systemImage: "sparkles.rectangle.stack")
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                    }
-                    .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-                }
-            }
-        }
-
-        GlassSectionCard(
-            title: state.t("update.sectionTitle"),
-            symbolName: "arrow.triangle.2.circlepath.circle.fill",
-            accent: .teal
-        ) {
-            DescribedToggle(
-                title: state.t("setting.autoUpdate.title"),
-                description: state.t("setting.autoUpdate.desc"),
-                isOn: $state.settings.autoCheckForUpdates
-            )
-
-            Divider()
-
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(state.t("update.currentVersion")): v\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild))")
-                        .font(.system(size: 14.5, weight: .medium))
-                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                    if let status = state.updateStatusText {
-                        Text(status)
-                            .font(.system(size: 13))
-                            .foregroundStyle(state.availableRelease != nil ? Color.accentColor : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        Text("GitHub: \(AppUpdateConfig.githubOwner)/\(AppUpdateConfig.githubRepo)")
-                            .font(.system(size: 13))
-                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    }
-                }
-                Spacer()
-                Button {
-                    HapticFeedback.light()
-                    Task { await state.checkForUpdates(manual: true) }
-                } label: {
-                    HStack(spacing: 6) {
-                        if state.isCheckingUpdates {
-                            ProgressView().controlSize(.small)
-                        }
-                        Text(state.t("update.checkNow"))
-                            .lineLimit(1)
-                    }
-                }
-                .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
-                .disabled(state.isCheckingUpdates || state.selfUpdatePhase.isBusy)
-            }
-
-            if let release = state.availableRelease {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .center, spacing: 8) {
-                        Image(systemName: "sparkles")
-                            .foregroundStyle(Color.accentColor)
-                        Text("\(release.title) (v\(release.versionString))")
-                            .font(.system(size: 14.5, weight: .semibold))
-                        Spacer()
-                    }
-
-                    if case .downloading(let progress) = state.selfUpdatePhase {
-                        VStack(alignment: .leading, spacing: 5) {
-                            ProgressView(value: progress, total: 1.0)
-                                .progressViewStyle(.linear)
-                            if let label = selfUpdateStatusLabel {
-                                Text(label)
-                                    .font(.system(size: 12.5))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    } else if let label = selfUpdateStatusLabel {
-                        HStack(spacing: 6) {
-                            if state.selfUpdatePhase.isBusy {
-                                ProgressView().controlSize(.small)
-                            }
-                            Text(label)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(state.selfUpdatePhase.isBusy ? Color.secondary : Color.red)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-
-                    HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
-                        Button {
-                            state.installAvailableUpdateNow()
-                        } label: {
-                            HStack(spacing: 6) {
-                                if state.selfUpdatePhase.isBusy {
-                                    ProgressView().controlSize(.small).tint(.white)
-                                } else {
-                                    Image(systemName: "arrow.down.circle.fill")
-                                }
-                                Text(state.t("update.installNow"))
-                                    .lineLimit(1)
-                            }
-                        }
-                        .buttonStyle(PrimaryPillButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-                        .disabled(state.selfUpdatePhase.isBusy)
-
-                        Button {
-                            HapticFeedback.light()
-                            NSWorkspace.shared.open(release.releasePageURL)
-                        } label: {
-                            Label(state.t("update.openRelease"), systemImage: "safari")
-                                .lineLimit(1)
-                        }
-                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
-                        .disabled(state.selfUpdatePhase.isBusy)
-                    }
-
-                    let formattedNotes = UpdateService.formatReleaseNotes(release.releaseNotes)
-                    if !formattedNotes.isEmpty {
-                        DisclosureGroup(
-                            isExpanded: $isWhatsNewExpanded,
-                            content: {
-                                Text(formattedNotes)
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(.secondary)
-                                    .lineSpacing(3)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .padding(.top, 6)
-                            },
-                            label: {
-                                Text(
-                                    state.localizer.languageCode == "ru"
-                                        ? "Что нового в v\(release.versionString)"
-                                        : "What's New in v\(release.versionString)"
-                                )
-                                .font(.system(size: 13.5, weight: .medium))
-                            }
-                        )
-                        .onChange(of: isWhatsNewExpanded) { _, _ in HapticFeedback.light() }
-                    }
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    AppleFrostedGlassSurface(
-                        shape: RoundedRectangle(cornerRadius: 12, style: .continuous),
-                        tint: .accentColor,
-                        rimWidth: 0.65
-                    )
-                }
-            } else if let latest = state.latestKnownRelease {
-                let formattedNotes = UpdateService.formatReleaseNotes(latest.releaseNotes)
-                if !formattedNotes.isEmpty {
-                    DisclosureGroup(
-                        isExpanded: $isWhatsNewExpanded,
-                        content: {
-                            Text(formattedNotes)
-                                .font(.system(size: 13))
-                                .foregroundStyle(.secondary)
-                                .lineSpacing(3)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.top, 6)
-                        },
-                        label: {
-                            Text(
-                                state.localizer.languageCode == "ru"
-                                    ? "Что нового в v\(latest.versionString)"
-                                    : "What's New in v\(latest.versionString)"
-                            )
-                            .font(.system(size: 13.5, weight: .medium))
-                            .foregroundStyle(.secondary)
-                        }
-                    )
-                    .onChange(of: isWhatsNewExpanded) { _, _ in HapticFeedback.light() }
-                }
-            }
-        }
-    }
-}
-
-// MARK: - 1.5. History, Diagnostics, Backup & MacRayCore Ecosystem Sync
-
-struct SyncAndLogsSettingsSection: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Bindable var state: MacRayAppState
-    @State private var isLogViewerExpanded: Bool = false
-    @State private var showErrorsAndWarningsOnly: Bool = false
-    @State private var liveLogLines: [String] = []
-
-    private var isRU: Bool { state.localizer.languageCode == "ru" }
-
-    var body: some View {
-        GlassSectionCard(
-            title: isRU ? "История переводов" : "Translation History",
-            symbolName: "clock.arrow.trianglehead.counterclockwise.rotate.90",
-            accent: .teal
-        ) {
-            VStack(alignment: .leading, spacing: 10) {
-                DescribedToggle(
-                    title: state.t("setting.historyEnabled.title"),
-                    description: state.t("setting.historyEnabled.desc"),
-                    isOn: $state.settings.translationHistoryEnabled
-                )
-
-                if !state.translationHistory.isEmpty {
-                    HStack {
-                        Text(
-                            isRU
-                                ? "Сохранено записей: \(state.translationHistory.count)"
-                                : "Saved entries: \(state.translationHistory.count)"
-                        )
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
-                        Spacer()
-                        Button(state.t("translator.clearHistory")) {
-                            HapticFeedback.light()
-                            state.clearTranslationHistory()
-                        }
-                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
-                    }
-                }
-            }
-        }
-
-        subscriptionAndAccessCard
-
-        ecosystemAccountAndSyncCard
-
-        GlassSectionCard(
-            title: state.t("diagnostics.sectionTitle"),
-            symbolName: "ladybug.fill",
-            accent: .orange
-        ) {
-            Text(state.t("diagnostics.desc"))
-                .font(.system(size: 13))
-                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 6) {
-                Image(systemName: "folder.badge.gearshape")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.orange)
-                Text("~/Library/Logs/MacRay/macray.log")
-                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
-            )
-
-            HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
-                Button {
-                    state.openErrorLogFolder()
-                } label: {
-                    Label(isRU ? "Папка логов" : "Logs Folder", systemImage: "folder")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-
-                Button {
-                    state.openErrorLogFile()
-                } label: {
-                    Label(state.t("diagnostics.openLog"), systemImage: "doc.text.magnifyingglass")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-
-                Button {
-                    state.copyErrorReportToClipboard()
-                } label: {
-                    Label(state.t("diagnostics.copyReport"), systemImage: "doc.on.clipboard")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-                .buttonStyle(PrimaryPillButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-            }
-
-            Divider()
-
-            DisclosureGroup(
-                isExpanded: $isLogViewerExpanded,
-                content: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 8) {
-                            Picker("", selection: $showErrorsAndWarningsOnly) {
-                                Text(isRU ? "Все события" : "All Events").tag(false)
-                                Text(isRU ? "Ошибки и сбои" : "Warnings & Errors").tag(true)
-                            }
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
-                            .frame(width: 220)
-                            .onChange(of: showErrorsAndWarningsOnly) { _, _ in
-                                reloadLiveLogs()
-                            }
-
-                            Spacer()
-
-                            Button {
-                                HapticFeedback.light()
-                                reloadLiveLogs()
-                            } label: {
-                                Label(isRU ? "Обновить" : "Refresh", systemImage: "arrow.clockwise")
-                            }
-                            .buttonStyle(CleanBorderedButtonStyle(height: 28))
-
-                            Button {
-                                Task {
-                                    await state.clearErrorLogs()
-                                    reloadLiveLogs()
-                                }
-                            } label: {
-                                Label(isRU ? "Очистить" : "Clear", systemImage: "trash")
-                            }
-                            .buttonStyle(CleanBorderedButtonStyle(tint: .red, height: 28))
-                        }
-                        .padding(.top, 6)
-
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 4) {
-                                if liveLogLines.isEmpty {
-                                    Text(
-                                        showErrorsAndWarningsOnly
-                                            ? (isRU ? "Ошибок и предупреждений не зафиксировано ✓" : "No warnings or errors recorded ✓")
-                                            : (isRU ? "Записей в логе пока нет." : "No log entries yet.")
-                                    )
-                                    .font(.system(size: 12, design: .monospaced))
-                                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(8)
-                                } else {
-                                    ForEach(Array(liveLogLines.enumerated()), id: \.offset) { _, line in
-                                        let isErr = line.contains("[ERROR]")
-                                        let isWarn = line.contains("[WARN]")
-                                        Text(line)
-                                            .font(.system(size: 11, design: .monospaced))
-                                            .foregroundStyle(
-                                                isErr
-                                                    ? Color.red
-                                                    : (isWarn ? Color.orange : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme).opacity(0.86))
-                                            )
-                                            .textSelection(.enabled)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                }
-                            }
-                            .padding(8)
-                        }
-                        .frame(height: 170)
-                        .background(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(colorScheme == .dark ? Color.black.opacity(0.32) : Color.black.opacity(0.04))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .strokeBorder(AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme), lineWidth: 0.75)
-                        )
-                    }
-                },
-                label: {
-                    Text(isRU ? "Просмотр и очистка логов прямо в приложении" : "Inspect & clear diagnostic logs in-app")
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                }
-            )
-            .onChange(of: isLogViewerExpanded) { _, expanded in
-                HapticFeedback.light()
-                if expanded {
-                    reloadLiveLogs()
-                }
-            }
-        }
-
-        GlassSectionCard(
-            title: state.t("setting.backup.title"),
-            symbolName: "externaldrive.badge.timemachine",
-            accent: .indigo
-        ) {
-            Text(state.t("setting.backup.desc"))
-                .font(.system(size: 13))
-                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
-                Button {
-                    state.exportBackupInteractive()
-                } label: {
-                    Label(state.t("common.export"), systemImage: "square.and.arrow.up")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-
-                Button {
-                    state.importBackupInteractive()
-                } label: {
-                    Label(state.t("common.import"), systemImage: "square.and.arrow.down")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-                .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-            }
-        }
-
-        developerQuickEntryCard
-    }
-
-    private func reloadLiveLogs() {
-        let filterErrors = showErrorsAndWarningsOnly
-        Task {
-            let fetched = await state.fetchRecentLogLines(errorsOnly: filterErrors, limit: 80)
-            await MainActor.run {
-                liveLogLines = fetched.reversed()
-            }
-        }
-    }
-
-    private var subscriptionAndAccessCard: some View {
-        let isRU = state.localizer.languageCode == "ru"
-        let entitlement = state.ecosystemEntitlement
-        let hasActivePro = entitlement?.isCurrentlyValid == true
-        let isCloudActive = state.cloudSyncMode == .cloudKitPrivateDB
-
-        let planTitle: String = {
-            if let entitlement, hasActivePro {
-                let planLabel: String = {
-                    switch entitlement.plan.lowercased() {
-                    case "yearly", "annual": return isRU ? "Годовая" : "Yearly"
-                    case "monthly": return isRU ? "Месячная" : "Monthly"
-                    default: return entitlement.plan.capitalized
-                    }
-                }()
-                return isRU ? "MacRay Pro · \(planLabel)" : "MacRay Pro · \(planLabel)"
-            }
-            return isRU ? "MacRay macOS · Офлайн + BYOK" : "MacRay macOS · Offline + BYOK"
-        }()
-
-        let badgeTitle = hasActivePro ? "PRO" : (isRU ? "Базовый · BYOK" : "Free · BYOK")
-        let badgeColor: Color = hasActivePro ? .green : .cyan
-
-        let detailText: String = {
-            if let entitlement, hasActivePro {
-                if let expiry = entitlement.expirationDate {
-                    let fmt = DateFormatter()
-                    fmt.dateStyle = .medium
-                    fmt.timeStyle = .none
-                    let dateStr = fmt.string(from: expiry)
-                    return isRU
-                        ? "Единая подписка синхронизирована с MacRay Mobile (активна до \(dateStr)). Доступны облачная синхронизация, каскад ИИ и все пресеты."
-                        : "Unified subscription synced with MacRay Mobile (active until \(dateStr)). Cloud sync, AI cascade, and presets are active."
-                }
-                return isRU
-                    ? "Единая подписка MacRay Pro синхронизирована с MacRay Mobile. Словарь, история, тоны и ключи ИИ работают на обоих устройствах."
-                    : "Unified MacRay Pro subscription is synced with MacRay Mobile across dictionary, history, tones, and AI keys."
-            }
-            return isRU
-                ? "На macOS Apple Offline и ваши API-ключи (Groq, Gemini, OpenRouter и др.) работают свободно. Единая подписка MacRay Pro с iPhone синхронизируется через Apple ID и iCloud."
-                : "On macOS, Apple Offline and your own BYOK keys (Groq, Gemini, OpenRouter, etc.) work freely. Sign in with Apple ID to sync a unified MacRay Pro subscription with MacRay Mobile."
-        }()
-
-        return GlassSectionCard(
-            title: isRU ? "Подписка и статус доступа" : "Subscription & Access Status",
-            symbolName: hasActivePro ? "checkmark.seal.fill" : "sparkles",
-            accent: badgeColor
-        ) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .center, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(planTitle)
-                            .font(.system(size: 14.5, weight: .semibold))
-                            .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-
-                        Text(
-                            isCloudActive
-                                ? (isRU ? "Статус экосистемы: CloudKit активен" : "Ecosystem status: CloudKit active")
-                                : (isRU ? "Статус экосистемы: локальный режим на Mac" : "Ecosystem status: local mode on Mac")
-                        )
-                        .font(.system(size: 12))
-                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    }
-
-                    Spacer(minLength: 8)
-
-                    Text(badgeTitle)
-                        .font(.system(size: 11.5, weight: .bold))
-                        .foregroundStyle(badgeColor)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(badgeColor.opacity(0.16)))
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-
-                Text(detailText)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    .lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if let manageURL = URL(string: hasActivePro ? "https://apps.apple.com/account/subscriptions" : "https://kingkemal.github.io/MacRay/") {
-                    HStack(spacing: MacRayLayoutMetrics.buttonSpacing) {
-                        Button {
-                            HapticFeedback.light()
-                            NSWorkspace.shared.open(manageURL)
-                        } label: {
-                            Label(
-                                hasActivePro
-                                    ? (isRU ? "Управление подпиской ↗" : "Manage Subscription ↗")
-                                    : (isRU ? "Подробнее о MacRay Pro ↗" : "Learn About MacRay Pro ↗"),
-                                systemImage: hasActivePro ? "creditcard" : "safari"
-                            )
-                            .lineLimit(1)
-                        }
-                        .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
-                    }
-                }
-            }
-        }
-    }
-
-    private var developerQuickEntryCard: some View {
-        let isRU = state.localizer.languageCode == "ru"
-        return Button {
-            HapticFeedback.light()
-            withAnimation(MacRayMotion.selectionSpring) {
-                state.selectedSection = .support
-            }
-        } label: {
-            GlassSectionCard(title: nil, symbolName: nil, accent: .cyan) {
-                HStack(spacing: 12) {
-                    Image("CreatorAvatar")
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 40, height: 40)
-                        .clipShape(Circle())
-                        .overlay(
-                            Circle()
-                                .strokeBorder(Color.cyan.opacity(0.55), lineWidth: 1.25)
-                        )
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(isRU ? "О разработчике" : "About Developer")
-                            .font(.system(size: 14.5, weight: .semibold))
-                            .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                        Text(isRU ? "KMLD MUSIC LAB · macOS & iOS" : "KMLD MUSIC LAB · macOS & iOS")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                            .lineLimit(1)
-                    }
-
-                    Spacer()
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .contentShape(Rectangle())
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var ecosystemAccountAndSyncCard: some View {
-        let isRU = state.localizer.languageCode == "ru"
-        let isCloudActive = state.cloudSyncMode == .cloudKitPrivateDB
-        return GlassSectionCard(
-            title: isRU ? "Экосистема iCloud и Sign in with Apple" : "iCloud Ecosystem & Sign in with Apple",
-            symbolName: isCloudActive ? "icloud.fill" : "internaldrive.fill",
-            accent: .cyan
-        ) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        switch state.appleAuth.authState {
-                        case .signedIn(let userID, _, _):
-                            Text(isRU ? "Apple ID подключён" : "Apple ID Signed In")
-                                .font(.system(size: 14.5, weight: .semibold))
-                                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                            Text("ID: \(userID.prefix(10))…")
-                                .font(.system(size: 11.5, design: .monospaced))
-                                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                        case .signedOut:
-                            Text(isRU ? "Войдите через Apple ID" : "Sign in with Apple ID")
-                                .font(.system(size: 14.5, weight: .semibold))
-                        case .entitlementUnavailable:
-                            Text(isRU ? "Локальный режим (Personal подпись)" : "Local Mode (Personal Signing)")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(.orange)
-                        }
-
-                        Text(isCloudActive ? "CloudKit" : (isRU ? "Локально" : "Local"))
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(isCloudActive ? Color.green : Color.orange)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2.5)
-                            .background(Capsule().fill((isCloudActive ? Color.green : Color.orange).opacity(0.15)))
-                    }
-
-                    if state.appleAuth.authState == .entitlementUnavailable {
-                        Text(isRU ? "Для CloudKit и Sign in with Apple требуется платный Apple Developer Team и профиль подписи." : "Paid Apple Developer Team & provisioning profile required for CloudKit and Sign in with Apple.")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        Text(isRU ? "Синхронизация словаря, истории, тонов, API-ключей и статуса подписки с MacRay Mobile." : "Sync dictionary, history, tones, API keys & subscription status with MacRay Mobile.")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    if let syncedAt = state.lastEcosystemSyncDate {
-                        let fmt = DateFormatter()
-                        let _ = { fmt.dateFormat = "HH:mm:ss" }()
-                        Text(isRU ? "Последняя проверка: \(fmt.string(from: syncedAt))" : "Last synced: \(fmt.string(from: syncedAt))")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    }
-                }
-
-                Spacer(minLength: 8)
-
-                if state.appleAuth.isSignedIn {
-                    Button(isRU ? "Выйти" : "Sign Out") {
-                        state.signOutFromApple()
-                    }
-                    .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
-                } else {
-                    Button {
-                        state.signInWithApple()
-                    } label: {
-                        Label(isRU ? "Войти с Apple" : "Sign in with Apple", systemImage: "apple.logo")
-                    }
-                    .buttonStyle(PrimaryPillButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
-                    .disabled(state.appleAuth.authState == .entitlementUnavailable)
-                }
-            }
-
-            Divider()
-
-            HStack {
-                Toggle(isOn: $state.iCloudSyncEnabled) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(isRU ? "Синхронизация с MacRay Mobile" : "Sync with MacRay Mobile")
-                            .font(.system(size: 13.5, weight: .medium))
-                        Text(isRU ? "Словарь (LWW), история, тоны и ключи ИИ (кроме Ollama)." : "Dictionary (LWW), history, tones & AI keys (excluding Ollama).")
-                            .font(.system(size: 12))
-                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    }
-                }
-                .toggleStyle(.switch)
-
-                Spacer(minLength: 10)
-
-                Button {
-                    state.syncEcosystemNow()
-                } label: {
-                    if state.isSyncingCloud {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Label(isRU ? "Синхронизировать" : "Sync Now", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                }
-                .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
-                .disabled(state.isSyncingCloud || !state.iCloudSyncEnabled)
-            }
-        }
-    }
-}
-
-// MARK: - 2. Layout Switcher, Micro-Fixes & Shortcuts
-
-struct SwitcherSettingsSection: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Bindable var state: MacRayAppState
-    @State private var isAppRulesExpanded: Bool = false
-    @State private var isDictionaryExpanded: Bool = false
-
-    private let layoutLanguages = ["en", "ru", "de", "fr", "es", "uk", "kk", "tr", "pl", "pt", "it"]
-
-    private static let convertPresets: [HotkeyBinding] = [
-        .defaultConvertWord,
-        HotkeyBinding(keyCode: 61, modifiers: [.rightOptionOnly], keyLabel: ""),
-        HotkeyBinding(keyCode: 12, modifiers: [.control, .option], keyLabel: "Q"),
-        HotkeyBinding(keyCode: 15, modifiers: [.control, .option], keyLabel: "R"),
-    ]
-
-    private static let symbolFixPresets: [HotkeyBinding] = [
-        .defaultSymbolFix,
-        HotkeyBinding(keyCode: 44, modifiers: [.control, .option], keyLabel: "/"),
-        HotkeyBinding(keyCode: 41, modifiers: [.control, .option], keyLabel: ";"),
-    ]
-
-    private static let caseCyclePresets: [HotkeyBinding] = [
-        .defaultCaseCycle,
-        HotkeyBinding(keyCode: 32, modifiers: [.control, .option], keyLabel: "U"),
-    ]
-
-    private static let quickAddPresets: [HotkeyBinding] = [
-        .defaultQuickAddDictionary,
-        HotkeyBinding(keyCode: 3, modifiers: [.control, .option], keyLabel: "F"),
-    ]
-
-    var body: some View {
-        GlassSectionCard(
-            title: state.t("nav.switcher"),
-            symbolName: "keyboard",
-            accent: .indigo
-        ) {
-            DescribedToggle(
-                title: state.t("setting.master.title"),
-                description: state.t("setting.master.desc"),
-                isOn: $state.settings.isMasterEnabled
-            )
-
-            Divider()
-
-            DescribedPicker(
-                title: state.t("setting.switcherMode.title"),
-                description: state.t("setting.switcherMode.desc"),
-                selection: $state.settings.switcherMode
-            ) {
-                Text(state.t("mode.liveAutoSwitch")).tag(SwitcherMode.liveAutoSwitch)
-                Text(state.t("mode.safeOnDemand")).tag(SwitcherMode.safeOnDemand)
-            }
-
-            Divider()
-
-            DescribedPicker(
-                title: state.t("setting.primaryLang.title"),
-                description: state.t("setting.primaryLang.desc"),
-                selection: $state.settings.primaryLanguageCode
-            ) {
-                ForEach(layoutLanguages, id: \.self) { code in
-                    Text(code.uppercased()).tag(code)
-                }
-            }
-
-            Divider()
-
-            DescribedPicker(
-                title: state.t("setting.secondaryLang.title"),
-                description: state.t("setting.secondaryLang.desc"),
-                selection: $state.settings.secondaryLanguageCode
-            ) {
-                ForEach(layoutLanguages, id: \.self) { code in
-                    Text(code.uppercased()).tag(code)
-                }
-            }
-
-            Divider()
-
-            DescribedToggle(
-                title: state.t("setting.protectCode.title"),
-                description: state.t("setting.protectCode.desc"),
-                isOn: $state.settings.protectCodeIdentifiers
-            )
-
-            Divider()
-
-            DescribedToggle(
-                title: state.t("setting.perAppMemory.title"),
-                description: state.t("setting.perAppMemory.desc"),
-                isOn: $state.settings.perAppLayoutMemoryEnabled
-            )
-        }
-
-        GlassSectionCard(
-            title: state.localizer.languageCode == "ru" ? "Орфография и микро-правки текста" : "Spellcheck & Text Micro-Fixes",
-            symbolName: "wand.and.stars",
-            accent: .purple
-        ) {
-            DescribedToggle(
-                title: state.t("setting.translatorSpellCheck.title"),
-                description: state.t("setting.translatorSpellCheck.desc"),
-                isOn: $state.settings.translatorSpellCheckEnabled
-            )
-
-            Divider()
-
-            DescribedToggle(
-                title: state.t("setting.translatorAutoCorrect.title"),
-                description: state.t("setting.translatorAutoCorrect.desc"),
-                isOn: $state.settings.translatorAutoCorrectEnabled
-            )
-            .disabled(!state.settings.translatorSpellCheckEnabled)
-            .opacity(state.settings.translatorSpellCheckEnabled ? 1.0 : 0.55)
-
-            Divider()
-
-            DescribedToggle(
-                title: state.t("setting.stickyShift.title"),
-                description: state.t("setting.stickyShift.desc"),
-                isOn: $state.settings.stickyShiftCorrectionEnabled
-            )
-
-            Divider()
-
-            DescribedToggle(
-                title: state.t("setting.postFactum.title"),
-                description: state.t("setting.postFactum.desc"),
-                isOn: $state.settings.postFactumSymbolFixEnabled
-            )
-
-            Divider()
-
-            DescribedToggle(
-                title: state.t("setting.caseCycler.title"),
-                description: state.t("setting.caseCycler.desc"),
-                isOn: $state.settings.caseCyclerEnabled
-            )
-
-            Divider()
-
-            DescribedToggle(
-                title: state.t("setting.listContinuation.title"),
-                description: state.t("setting.listContinuation.desc"),
-                isOn: $state.settings.listAutoContinuationEnabled
-            )
-        }
-
-        shortcutConflictBannerIfNeeded
-
-        GlassSectionCard(
-            title: state.localizer.languageCode == "ru" ? "Команды перевода и всплывающего окна" : "Translation & Popup Commands",
-            symbolName: "sparkles.rectangle.stack",
-            accent: .indigo
-        ) {
-            DescribedShortcutRow(
-                title: state.t("setting.hotkey.translate.title"),
-                description: state.localizer.languageCode == "ru"
-                    ? "Открывает главное окно переводчика. Повторное нажатие во время генерации аккуратно отменяет активный запрос."
-                    : "Opens the main translator window. Pressing again while generating cleanly cancels the active request.",
-                binding: $state.settings.translateHotkey,
-                presets: [
-                    .defaultTranslate,
-                    HotkeyBinding(keyCode: 17, modifiers: [.control, .option], keyLabel: "T"),
-                    HotkeyBinding(keyCode: 16, modifiers: [.control, .option], keyLabel: "Y"),
-                ],
-                recordLabel: shortcutRecordLabel,
-                pressKeysLabel: shortcutPressKeysLabel,
-                conflictMessage: shortcutConflictMessage(for: "translate")
-            )
-
-            Divider()
-
-            DescribedShortcutRow(
-                title: state.localizer.languageCode == "ru" ? "Всплывающий инлайн-бар у выделения" : "Inline Popup Bar at Selection",
-                description: state.localizer.languageCode == "ru"
-                    ? "Открывает Liquid Glass окно рядом с выделением без отбора фокуса (выбор языка, тона, действия, свободная инструкция и Replace ⌘↩)."
-                    : "Opens the non-activating Liquid Glass popup near your selection (language, tone, actions, custom prompt, and Replace ⌘↩).",
-                binding: $state.settings.inlineBarHotkey,
-                presets: [
-                    .defaultInlineBar,
-                    HotkeyBinding(keyCode: 17, modifiers: [.control, .option, .shift], keyLabel: "T"),
-                    HotkeyBinding(keyCode: 14, modifiers: [.option, .shift], keyLabel: "E"),
-                ],
-                recordLabel: shortcutRecordLabel,
-                pressKeysLabel: shortcutPressKeysLabel,
-                conflictMessage: shortcutConflictMessage(for: "inlineBar")
-            )
-
-            Divider()
-
-            DescribedShortcutRow(
-                title: state.localizer.languageCode == "ru" ? "Чтение и обратный перевод" : "Reading & Back-Translation Card",
-                description: state.localizer.languageCode == "ru"
-                    ? "Открывает карточку просмотра с оригиналом, переводом и автоматической проверкой обратного смысла."
-                    : "Opens the reading card showing original text, translation, and automatic back-translation meaning check.",
-                binding: $state.settings.inlineReadHotkey,
-                presets: [
-                    .defaultInlineRead,
-                    HotkeyBinding(keyCode: 15, modifiers: [.control, .option], keyLabel: "R"),
-                    HotkeyBinding(keyCode: 15, modifiers: [.control, .option, .shift], keyLabel: "R"),
-                ],
-                recordLabel: shortcutRecordLabel,
-                pressKeysLabel: shortcutPressKeysLabel,
-                conflictMessage: shortcutConflictMessage(for: "inlineRead")
-            )
-
-            Divider()
-
-            DescribedShortcutRow(
-                title: state.localizer.languageCode == "ru" ? "Быстрое действие: Грамотнее" : "Quick Action: Fix & Polish",
-                description: state.localizer.languageCode == "ru"
-                    ? "Открывает инлайн-бар у выделения и сразу запускает ИИ-доработку «Грамотнее»."
-                    : "Opens the inline popup at your selection and immediately runs the Fix & Polish AI action.",
-                binding: $state.settings.inlineFixHotkey,
-                presets: [
-                    .defaultInlineFix,
-                    HotkeyBinding(keyCode: 3, modifiers: [.control, .option], keyLabel: "F"),
-                    HotkeyBinding(keyCode: 3, modifiers: [.control, .option, .shift], keyLabel: "F"),
-                ],
-                recordLabel: shortcutRecordLabel,
-                pressKeysLabel: shortcutPressKeysLabel,
-                conflictMessage: shortcutConflictMessage(for: "inlineFix")
-            )
-
-            Divider()
-
-            DescribedShortcutRow(
-                title: state.localizer.languageCode == "ru" ? "Быстрое действие: Короче" : "Quick Action: Shorter",
-                description: state.localizer.languageCode == "ru"
-                    ? "Открывает инлайн-бар у выделения и сразу сжимает перевод или текст без потери смысла."
-                    : "Opens the inline popup at your selection and immediately makes the text more concise.",
-                binding: $state.settings.inlineShorterHotkey,
-                presets: [
-                    .defaultInlineShorter,
-                    HotkeyBinding(keyCode: 1, modifiers: [.control, .option], keyLabel: "S"),
-                    HotkeyBinding(keyCode: 1, modifiers: [.control, .option, .shift], keyLabel: "S"),
-                ],
-                recordLabel: shortcutRecordLabel,
-                pressKeysLabel: shortcutPressKeysLabel,
-                conflictMessage: shortcutConflictMessage(for: "inlineShorter")
-            )
-        }
-
-        GlassSectionCard(
-            title: state.localizer.languageCode == "ru" ? "Горячие клавиши раскладки" : "Layout Shortcuts",
-            symbolName: "command.square",
-            accent: .blue
-        ) {
-            DescribedShortcutRow(
-                title: state.t("setting.hotkey.convert.title"),
-                description: state.t("setting.hotkey.convert.desc"),
-                binding: $state.settings.convertWordHotkey,
-                presets: Self.convertPresets,
-                recordLabel: shortcutRecordLabel,
-                pressKeysLabel: shortcutPressKeysLabel,
-                conflictMessage: shortcutConflictMessage(for: "convertWord")
-            )
-
-            Divider()
-
-            DescribedShortcutRow(
-                title: state.t("setting.hotkey.symbolFix.title"),
-                description: state.t("setting.hotkey.symbolFix.desc"),
-                binding: $state.settings.symbolFixHotkey,
-                presets: Self.symbolFixPresets,
-                recordLabel: shortcutRecordLabel,
-                pressKeysLabel: shortcutPressKeysLabel,
-                conflictMessage: shortcutConflictMessage(for: "symbolFix")
-            )
-
-            Divider()
-
-            DescribedShortcutRow(
-                title: state.t("setting.hotkey.caseCycle.title"),
-                description: state.t("setting.hotkey.caseCycle.desc"),
-                binding: $state.settings.caseCycleHotkey,
-                presets: Self.caseCyclePresets,
-                recordLabel: shortcutRecordLabel,
-                pressKeysLabel: shortcutPressKeysLabel,
-                conflictMessage: shortcutConflictMessage(for: "caseCycle")
-            )
-
-            Divider()
-
-            DescribedShortcutRow(
-                title: state.t("setting.hotkey.quickAdd.title"),
-                description: state.t("setting.hotkey.quickAdd.desc"),
-                binding: $state.settings.quickAddDictionaryHotkey,
-                presets: Self.quickAddPresets,
-                recordLabel: shortcutRecordLabel,
-                pressKeysLabel: shortcutPressKeysLabel,
-                conflictMessage: shortcutConflictMessage(for: "quickAddDictionary")
-            )
-
-            Divider()
-
-            HStack {
-                Text(
-                    state.localizer.languageCode == "ru"
-                        ? "Активный ввод IME (японский, китайский и др.) автоматически защищён от автопереключения."
-                        : "Active IME composition (Japanese, Chinese, etc.) is automatically protected from auto-switching."
-                )
-                .font(.system(size: 12))
-                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-
-                Spacer(minLength: 12)
-
-                Button(state.localizer.languageCode == "ru" ? "Сбросить шорткаты" : "Reset Shortcuts") {
-                    HapticFeedback.light()
-                    state.settings.translateHotkey = .defaultTranslate
-                    state.settings.inlineBarHotkey = .defaultInlineBar
-                    state.settings.inlineReadHotkey = .defaultInlineRead
-                    state.settings.inlineFixHotkey = .defaultInlineFix
-                    state.settings.inlineShorterHotkey = .defaultInlineShorter
-                    state.settings.convertWordHotkey = .defaultConvertWord
-                    state.settings.symbolFixHotkey = .defaultSymbolFix
-                    state.settings.caseCycleHotkey = .defaultCaseCycle
-                    state.settings.quickAddDictionaryHotkey = .defaultQuickAddDictionary
-                    state.persistSettings()
-                }
-                .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
-            }
-        }
-
-        // Cleanly integrated collapsible subsections for Per-App Rules & Personal Dictionary
-        GlassSectionCard(
-            title: "\(state.t("nav.apps")) (\(state.settings.appRules.count))",
-            symbolName: "app.badge.checkmark",
-            accent: .orange
-        ) {
-            DisclosureGroup(
-                isExpanded: $isAppRulesExpanded,
-                content: {
-                    PerAppRulesInlineContent(state: state)
-                        .padding(.top, 8)
-                },
-                label: {
-                    Text(
-                        state.localizer.languageCode == "ru"
-                            ? "Настроить исключения автопереключения по приложениям"
-                            : "Configure per-application auto-switch exceptions"
-                    )
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-                }
-            )
-            .onChange(of: isAppRulesExpanded) { _, _ in HapticFeedback.light() }
-        }
-
-        GlassSectionCard(
-            title: "\(state.t("nav.dictionary")) (\(state.customDictionaryWords.count))",
-            symbolName: "book.closed.fill",
-            accent: .green
-        ) {
-            DisclosureGroup(
-                isExpanded: $isDictionaryExpanded,
-                content: {
-                    DictionaryInlineContent(state: state)
-                        .padding(.top, 8)
-                },
-                label: {
-                    Text(
-                        state.localizer.languageCode == "ru"
-                            ? "Слова-исключения, которые автопереключение никогда не трогает"
-                            : "Protected words that auto-switching will never alter"
-                    )
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-                }
-            )
-            .onChange(of: isDictionaryExpanded) { _, _ in HapticFeedback.light() }
-        }
-    }
-
-    private var shortcutRecordLabel: String {
-        state.localizer.languageCode == "ru" ? "Записать клавиши…" : "Record Shortcut…"
-    }
-
-    private var shortcutPressKeysLabel: String {
-        state.localizer.languageCode == "ru" ? "Нажмите клавиши… (Esc)" : "Press shortcut… (Esc)"
-    }
-
-    @ViewBuilder
-    private var shortcutConflictBannerIfNeeded: some View {
-        let conflicts = state.settings.duplicateHotkeyConflicts()
-        if !conflicts.isEmpty {
-            let isRU = state.localizer.languageCode == "ru"
-            let summary = conflicts.map { c in
-                let names = c.actionIDs.map { shortcutActionTitle(for: $0) }.joined(separator: ", ")
-                return "\(c.bindingDisplay): \(names)"
-            }.joined(separator: " • ")
-
-            GlassSectionCard(
-                title: isRU ? "Обнаружены дублирующиеся комбинации клавиш" : "Duplicate Shortcuts Detected",
-                symbolName: "exclamationmark.triangle.fill",
-                accent: .orange
-            ) {
-                Text(
-                    isRU
-                        ? "Несколько команд назначены на одну комбинацию (\(summary)). Измените один из шорткатов ниже, чтобы команды не перекрывали друг друга."
-                        : "Multiple commands share the same shortcut (\(summary)). Rebind one of the highlighted rows below so commands do not collide."
-                )
-                .font(.system(size: 13))
-                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    private func shortcutActionTitle(for id: String) -> String {
-        let isRU = state.localizer.languageCode == "ru"
-        switch id {
-        case "translate": return state.t("setting.hotkey.translate.title")
-        case "inlineBar": return isRU ? "Инлайн-бар" : "Inline Bar"
-        case "inlineRead": return isRU ? "Чтение и обратный перевод" : "Reading & Back-Translation"
-        case "inlineFix": return isRU ? "Грамотнее" : "Fix & Polish"
-        case "inlineShorter": return isRU ? "Короче" : "Shorter"
-        case "convertWord": return state.t("setting.hotkey.convert.title")
-        case "symbolFix": return state.t("setting.hotkey.symbolFix.title")
-        case "caseCycle": return state.t("setting.hotkey.caseCycle.title")
-        case "quickAddDictionary": return state.t("setting.hotkey.quickAdd.title")
-        default: return id
-        }
-    }
-
-    private func shortcutConflictMessage(for actionID: String) -> String? {
-        let others = state.settings.conflictingActionIDs(for: actionID)
-        guard !others.isEmpty else { return nil }
-        let names = others.map { shortcutActionTitle(for: $0) }.joined(separator: ", ")
-        return state.localizer.languageCode == "ru"
-            ? "Дублируется с: \(names)"
-            : "Conflicts with: \(names)"
-    }
-}
-
-// MARK: - 3. Translator, Apple Offline & Multi-Provider AI Cascade (Groq / Gemini / OpenRouter + Backups)
+// MARK: - 1. Translate & AI (`Перевод и ИИ`)
 
 struct TranslatorAndAISection: View {
     @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
     @State private var expandedProvider: MacRayAIProvider? = nil
     @State private var isBackupProvidersExpanded: Bool = false
-    @State private var isGlossaryExpanded: Bool = false
 
     private let sourceLanguages = ["auto", "ru", "en", "th", "de", "fr", "es", "uk", "tr", "ja", "zh-Hans", "ko", "pt", "it", "pl", "ar"]
     private let targetLanguages = ["th", "ru", "en", "de", "fr", "es", "uk", "tr", "ja", "zh-Hans", "ko", "pt", "it", "pl", "ar"]
-
-    private var isRU: Bool {
-        state.localizer.languageCode == "ru"
-    }
 
     private var routingSelectionBinding: Binding<String> {
         Binding(
@@ -1399,266 +104,280 @@ struct TranslatorAndAISection: View {
             }
     }
 
-    // MARK: - Smart Cascade & Routing Card
-
     private var cascadeAndRoutingCard: some View {
         let configuredCount = state.allConfiguredProviders.count
         let cascadeItems = state.configuredCascadeProviders
 
-        return GlassSectionCard(
-            title: isRU ? "Каскад ИИ-провайдеров и режим работы" : "AI Provider Cascade & Routing",
+        return SettingsCard(
+            title: state.tr(
+                en: "AI Provider Cascade & Routing",
+                ru: "Каскад ИИ-провайдеров и маршрутизация",
+                th: "ลำดับผู้ให้บริการ AI และการเลือกเส้นทาง"
+            ),
+            subtitle: state.tr(
+                en: "Groq → Gemini → OpenRouter + backups automatically fail over on rate limits, timeouts, or errors.",
+                ru: "Groq → Gemini → OpenRouter + резерв автоматически подменяют друг друга при лимитах или сбоях.",
+                th: "Groq → Gemini → OpenRouter และตัวสำรองจะสลับทำงานอัตโนมัติเมื่อติดขีดจำกัดหรือเกิดข้อผิดพลาด"
+            ),
             symbolName: "point.3.connected.trianglepath.dotted",
             accent: .blue
         ) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center, spacing: 8) {
-                    Text(
-                        isRU
-                            ? "Связка Groq → Gemini → OpenRouter + резерв автоматически подменяет провайдера при лимитах или сбоях."
-                            : "Groq → Gemini → OpenRouter + backups automatically fail over on rate limits, timeouts, or errors."
+            HStack {
+                Text(
+                    state.tr(
+                        en: "Connected providers: \(configuredCount)",
+                        ru: "Подключено провайдеров: \(configuredCount)",
+                        th: "ผู้ให้บริการที่เชื่อมต่อแล้ว: \(configuredCount)"
                     )
-                    .font(.system(size: 13))
-                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    .fixedSize(horizontal: false, vertical: true)
-
-                    Spacer(minLength: 8)
-
-                    Text(isRU ? "Подключено: \(configuredCount)" : "Connected: \(configuredCount)")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(configuredCount > 0 ? Color.green : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(
-                            Capsule().fill((configuredCount > 0 ? Color.green : Color.secondary).opacity(0.14))
-                        )
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-
-                DescribedPicker(
-                    title: state.t("setting.routingMode.title"),
-                    description: isRU
-                        ? "В режиме «Авто-каскад» используются подключённые ИИ по приоритету, затем Apple Offline."
-                        : "In Auto Cascade, connected AI providers run by priority before falling back to Apple Offline.",
-                    selection: routingSelectionBinding
-                ) {
-                    Text(isRU ? "Авто-каскад (ИИ → Apple Offline)" : "Auto Cascade (AI → Apple Offline)")
-                        .tag("auto")
-                    ForEach(state.allConfiguredProviders) { provider in
-                        Text("\(provider.displayName)").tag("provider:\(provider.rawValue)")
-                    }
-                    Text(state.t("routing.appleOffline"))
-                        .tag("apple_offline")
-                }
-
-                Divider()
-
-                DescribedToggle(
-                    title: isRU ? "Автопереход на резерв при лимите / сбое" : "Auto-fallback on limit or error",
-                    description: isRU
-                        ? "При HTTP 429, 413, таймауте или 5xx провайдер уходит на паузу, а запрос идёт в следующий ИИ или Apple Offline."
-                        : "On HTTP 429, 413, timeout, or 5xx, puts the provider on cooldown and routes cleanly to the next AI or Apple Offline.",
-                    isOn: $state.settings.autoFallbackOnLimit
                 )
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(configuredCount > 0 ? Color.green : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Capsule().fill((configuredCount > 0 ? Color.green : Color.secondary).opacity(0.14)))
 
-                Divider()
+                Spacer()
+            }
 
-                // Active Cascade Chain Preview
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(isRU ? "Активная цепочка каскада:" : "Active cascade chain:")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+            SettingsCardDivider()
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            let showAIBefore = state.isAppleIntelligenceEnabledInCascade && state.settings.appleIntelligenceCascadePosition == .beforeCloud
-                            let showAIAfter = state.isAppleIntelligenceEnabledInCascade && state.settings.appleIntelligenceCascadePosition == .afterCloud
+            DescribedPicker(
+                title: state.t("setting.routingMode.title"),
+                description: state.tr(
+                    en: "In Auto Cascade, connected AI providers run by priority before falling back to Apple Offline.",
+                    ru: "В режиме «Авто-каскад» используются подключённые ИИ по приоритету, затем Apple Offline.",
+                    th: "ในโหมดลำดับอัตโนมัติ ระบบจะใช้ AI ที่เชื่อมต่อตามลำดับก่อนสลับไป Apple Offline"
+                ),
+                selection: routingSelectionBinding
+            ) {
+                Text(
+                    state.tr(
+                        en: "Auto Cascade (AI → Apple Offline)",
+                        ru: "Авто-каскад (ИИ → Apple Offline)",
+                        th: "ลำดับอัตโนมัติ (AI → Apple Offline)"
+                    )
+                )
+                .tag("auto")
+                ForEach(state.allConfiguredProviders) { provider in
+                    Text(provider.displayName).tag("provider:\(provider.rawValue)")
+                }
+                Text(state.t("routing.appleOffline"))
+                    .tag("apple_offline")
+            }
 
-                            if showAIBefore {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "sparkles")
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .foregroundStyle(.purple)
-                                    Text("Apple Intelligence")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                                }
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 4)
-                                .background(
-                                    Capsule()
-                                        .fill(Color.purple.opacity(colorScheme == .dark ? 0.20 : 0.12))
-                                )
+            SettingsCardDivider()
 
-                                if !cascadeItems.isEmpty {
-                                    Image(systemName: "arrow.right")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
+            DescribedToggle(
+                title: state.tr(
+                    en: "Auto-fallback on limit or error",
+                    ru: "Автопереход на резерв при лимите или сбое",
+                    th: "สลับไปตัวสำรองอัตโนมัติเมื่อติดขีดจำกัดหรือผิดพลาด"
+                ),
+                description: state.tr(
+                    en: "On HTTP 429, 413, timeout, or 5xx, puts the provider on cooldown and routes to the next AI or Apple Offline.",
+                    ru: "При HTTP 429, 413, таймауте или 5xx провайдер уходит на паузу, а запрос идёт в следующий ИИ или Apple Offline.",
+                    th: "เมื่อเกิด HTTP 429, 413, หมดเวลา หรือ 5xx ระบบจะพักผู้ให้บริการนั้นชั่วคราวและส่งต่อให้ตัวถัดไป"
+                ),
+                isOn: $state.settings.autoFallbackOnLimit
+            )
 
-                            ForEach(Array(cascadeItems.enumerated()), id: \.element.id) { idx, provider in
-                                if idx > 0 {
-                                    Image(systemName: "arrow.right")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(.secondary)
-                                }
-                                HStack(spacing: 5) {
-                                    providerStatusDot(for: provider, size: 7)
-                                    Text(provider.shortPillName)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                                }
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 4)
-                                .background(
-                                    Capsule()
-                                        .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
-                                )
-                            }
+            SettingsCardDivider()
 
-                            if !cascadeItems.isEmpty && showAIAfter {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(state.tr(en: "Active cascade chain:", ru: "Активная цепочка каскада:", th: "ลำดับการทำงานปัจจุบัน:"))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        let showAIBefore = state.isAppleIntelligenceEnabledInCascade && state.settings.appleIntelligenceCascadePosition == .beforeCloud
+                        let showAIAfter = state.isAppleIntelligenceEnabledInCascade && state.settings.appleIntelligenceCascadePosition == .afterCloud
+
+                        if showAIBefore {
+                            appleIntelligenceChainPill
+                            if !cascadeItems.isEmpty {
                                 Image(systemName: "arrow.right")
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(.secondary)
                             }
+                        }
 
-                            if showAIAfter {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "sparkles")
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .foregroundStyle(.purple)
-                                    Text("Apple Intelligence")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                                }
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 4)
-                                .background(
-                                    Capsule()
-                                        .fill(Color.purple.opacity(colorScheme == .dark ? 0.20 : 0.12))
-                                )
-                            }
-
-                            if !cascadeItems.isEmpty || state.isAppleIntelligenceEnabledInCascade {
+                        ForEach(Array(cascadeItems.enumerated()), id: \.element.id) { idx, provider in
+                            if idx > 0 {
                                 Image(systemName: "arrow.right")
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(.secondary)
                             }
-
                             HStack(spacing: 5) {
-                                Circle()
-                                    .fill(Color.secondary.opacity(0.75))
-                                    .frame(width: 7, height: 7)
-                                Text("Apple Offline")
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                                providerStatusDot(for: provider, size: 7)
+                                Text(provider.shortPillName)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                             }
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4)
                             .background(
-                                Capsule()
-                                    .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+                                Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
                             )
                         }
-                    }
 
-                    // On-Device Apple Intelligence Status & Optional Cascade Placement
-                    HStack(spacing: 8) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(state.isAppleIntelligenceEnabledInCascade ? .purple : .secondary)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(isRU ? "Apple Intelligence (офлайн ИИ)" : "Apple Intelligence (On-Device AI)")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                            Text(
-                                state.isAppleIntelligenceAvailable
-                                    ? (isRU ? "Бесплатный локальный ИИ без ключей перед/после облачных провайдеров." : "Free on-device AI without API keys before or after cloud providers.")
-                                    : state.appleIntelligenceStatus.localizedLabel(languageCode: state.localizer.languageCode)
-                            )
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                            .fixedSize(horizontal: false, vertical: true)
+                        if !cascadeItems.isEmpty && showAIAfter {
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.secondary)
                         }
-                        Spacer(minLength: 6)
-                        if state.isAppleIntelligenceAvailable {
-                            Picker("", selection: $state.settings.appleIntelligenceCascadePosition) {
-                                ForEach(AppleIntelligenceCascadePosition.allCases) { pos in
-                                    Text(pos.localizedTitle(languageCode: state.localizer.languageCode)).tag(pos)
-                                }
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
-                            .frame(maxWidth: 162)
-                        } else {
+
+                        if showAIAfter {
+                            appleIntelligenceChainPill
+                        }
+
+                        if !cascadeItems.isEmpty || state.isAppleIntelligenceEnabledInCascade {
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.secondary)
+                        }
+
+                        HStack(spacing: 5) {
                             Circle()
-                                .fill(Color.secondary.opacity(0.5))
+                                .fill(Color.secondary.opacity(0.75))
                                 .frame(width: 7, height: 7)
+                            Text("Apple Offline")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                         }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+                        )
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
-                    )
                 }
 
-                if state.allConfiguredProviders.count >= 2 {
-                    Divider()
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(isRU ? "Приоритет провайдеров в каскаде:" : "Cascade priority order:")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-
-                        let configuredList = state.allConfiguredProviders
-                        ForEach(configuredList) { provider in
-                            let orderIdx = state.settings.aiCascadeOrder.firstIndex(of: provider) ?? 0
-                            HStack(spacing: 10) {
-                                providerStatusDot(for: provider, size: 8)
-                                Text(provider.displayName)
-                                    .font(.system(size: 13.5, weight: .medium))
-                                Spacer()
-                                Button {
-                                    HapticFeedback.light()
-                                    state.moveCascadeProvider(provider, direction: -1)
-                                } label: {
-                                    Image(systemName: "chevron.up")
-                                }
-                                .buttonStyle(CleanIconButtonStyle(diameter: 26))
-                                .disabled(orderIdx == 0)
-                                .opacity(orderIdx == 0 ? 0.35 : 1.0)
-
-                                Button {
-                                    HapticFeedback.light()
-                                    state.moveCascadeProvider(provider, direction: 1)
-                                } label: {
-                                    Image(systemName: "chevron.down")
-                                }
-                                .buttonStyle(CleanIconButtonStyle(diameter: 26))
-                                .disabled(orderIdx >= state.settings.aiCascadeOrder.count - 1)
-                                .opacity(orderIdx >= state.settings.aiCascadeOrder.count - 1 ? 0.35 : 1.0)
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(state.isAppleIntelligenceEnabledInCascade ? .purple : .secondary)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(
+                            state.tr(
+                                en: "Apple Intelligence (On-Device AI)",
+                                ru: "Apple Intelligence (локальный ИИ)",
+                                th: "Apple Intelligence (AI ในเครื่อง)"
+                            )
+                        )
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                        Text(
+                            state.isAppleIntelligenceAvailable
+                                ? state.tr(
+                                    en: "Free on-device AI without API keys before or after cloud providers.",
+                                    ru: "Бесплатный локальный ИИ без ключей до или после облачных провайдеров.",
+                                    th: "AI ในเครื่องฟรีโดยไม่ต้องใช้ API Key ก่อนหรือหลังคลาวด์"
+                                )
+                                : state.appleIntelligenceStatus.localizedLabel(languageCode: state.localizer.languageCode)
+                        )
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 6)
+                    if state.isAppleIntelligenceAvailable {
+                        Picker("", selection: $state.settings.appleIntelligenceCascadePosition) {
+                            ForEach(AppleIntelligenceCascadePosition.allCases) { pos in
+                                Text(pos.localizedTitle(languageCode: state.localizer.languageCode)).tag(pos)
                             }
-                            .padding(.vertical, 2)
                         }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize(horizontal: true, vertical: false)
+                    } else {
+                        Circle()
+                            .fill(Color.secondary.opacity(0.5))
+                            .frame(width: 7, height: 7)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.035))
+                )
+            }
+
+            if state.allConfiguredProviders.count >= 2 {
+                SettingsCardDivider()
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(state.tr(en: "Cascade priority order:", ru: "Приоритет провайдеров в каскаде:", th: "ลำดับความสำคัญในแคสเคด:"))
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+
+                    ForEach(state.allConfiguredProviders) { provider in
+                        let orderIdx = state.settings.aiCascadeOrder.firstIndex(of: provider) ?? 0
+                        HStack(spacing: 10) {
+                            providerStatusDot(for: provider, size: 8)
+                            Text(provider.displayName)
+                                .font(.system(size: 13.5, weight: .medium))
+                            Spacer()
+                            Button {
+                                HapticFeedback.light()
+                                state.moveCascadeProvider(provider, direction: -1)
+                            } label: {
+                                Image(systemName: "chevron.up")
+                            }
+                            .buttonStyle(MacRayIconButtonStyle(diameter: 28))
+                            .disabled(orderIdx == 0)
+
+                            Button {
+                                HapticFeedback.light()
+                                state.moveCascadeProvider(provider, direction: 1)
+                            } label: {
+                                Image(systemName: "chevron.down")
+                            }
+                            .buttonStyle(MacRayIconButtonStyle(diameter: 28))
+                            .disabled(orderIdx >= state.settings.aiCascadeOrder.count - 1)
+                        }
+                        .padding(.vertical, 2)
                     }
                 }
             }
         }
     }
 
-    // MARK: - 3 Core Free-Tier Providers (Groq / Gemini / OpenRouter)
+    private var appleIntelligenceChainPill: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.purple)
+            Text("Apple Intelligence")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(
+            Capsule().fill(Color.purple.opacity(colorScheme == .dark ? 0.20 : 0.12))
+        )
+    }
 
     private var freeCoreProvidersCard: some View {
-        GlassSectionCard(
-            title: isRU ? "Базовые бесплатные ИИ (Groq · Gemini · OpenRouter)" : "Core Free-Tier AI (Groq · Gemini · OpenRouter)",
+        SettingsCard(
+            title: state.tr(
+                en: "Core Free-Tier AI (Groq · Gemini · OpenRouter)",
+                ru: "Базовые бесплатные ИИ (Groq · Gemini · OpenRouter)",
+                th: "AI พื้นฐานใช้งานฟรี (Groq · Gemini · OpenRouter)"
+            ),
+            subtitle: state.tr(
+                en: "Connect your own free-tier API keys (stored locally in macOS Keychain).",
+                ru: "Подключите собственные бесплатные API-ключи (хранятся локально в связке ключей macOS).",
+                th: "เชื่อมต่อ API Key ฟรีของคุณเอง (จัดเก็บใน macOS Keychain ในเครื่อง)"
+            ),
             symbolName: "sparkles",
             accent: .teal
         ) {
             VStack(spacing: 10) {
                 ForEach(Array(MacRayAIProvider.freeProviders.enumerated()), id: \.element.id) { idx, provider in
-                    if idx > 0 { Divider() }
+                    if idx > 0 { SettingsCardDivider() }
                     AIProviderSettingsRow(
                         state: state,
                         provider: provider,
@@ -1675,11 +394,13 @@ struct TranslatorAndAISection: View {
         }
     }
 
-    // MARK: - Optional Backup / Paid & Local Providers
-
     private var backupProvidersCard: some View {
-        GlassSectionCard(
-            title: isRU ? "Резервные и локальные провайдеры" : "Backup & Local Providers",
+        SettingsCard(
+            title: state.tr(
+                en: "Backup & Local Providers",
+                ru: "Резервные и локальные провайдеры",
+                th: "ผู้ให้บริการสำรองและ AI ในเครื่อง"
+            ),
             symbolName: "cpu.fill",
             accent: .indigo
         ) {
@@ -1688,7 +409,7 @@ struct TranslatorAndAISection: View {
                 content: {
                     VStack(spacing: 10) {
                         ForEach(Array(MacRayAIProvider.backupProviders.enumerated()), id: \.element.id) { idx, provider in
-                            if idx > 0 { Divider() }
+                            if idx > 0 { SettingsCardDivider() }
                             AIProviderSettingsRow(
                                 state: state,
                                 provider: provider,
@@ -1705,50 +426,86 @@ struct TranslatorAndAISection: View {
                     .padding(.top, 8)
                 },
                 label: {
-                    Text(
-                        isRU
-                            ? "Mistral AI, ChatGPT (OpenAI), DeepSeek и Local Ollama"
-                            : "Mistral AI, ChatGPT (OpenAI), DeepSeek & Local Ollama"
-                    )
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    Text("Mistral AI, ChatGPT (OpenAI), DeepSeek & Local Ollama")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 }
             )
             .onChange(of: isBackupProvidersExpanded) { _, _ in HapticFeedback.light() }
         }
     }
 
-    // MARK: - Translator Preferences & Offline Packs
-
     private var translatorPreferencesCard: some View {
-        GlassSectionCard(
-            title: isRU ? "Языки, стиль, память тона и офлайн-пакеты" : "Languages, Style, Tone Memory & Offline Packs",
+        let langCode = state.localizer.languageCode
+        let toneOptions = MacRayTranslationStyle.allCases.map {
+            MacRaySegmentedOption(value: $0, title: $0.localizedTitle(languageCode: langCode))
+        }
+
+        return SettingsCard(
+            title: state.tr(
+                en: "Languages, Tone & Offline Packs",
+                ru: "Языки, тон и офлайн-пакеты",
+                th: "ภาษา โทนคำแปล และแพ็กเกจออฟไลน์"
+            ),
             symbolName: "translate",
             accent: .teal
         ) {
             DescribedPicker(
                 title: state.t("setting.transSource.title"),
                 description: state.t("setting.transSource.desc"),
-                selection: $state.settings.translationSourceLanguage
+                selection: Binding(
+                    get: { state.settings.translationSourceLanguage },
+                    set: { state.selectTranslatorSourceLanguage($0) }
+                )
             ) {
                 ForEach(sourceLanguages, id: \.self) { code in
                     Text(TranslatorLanguageOption.label(for: code)).tag(code)
                 }
             }
 
-            Divider()
+            SettingsCardDivider()
 
             DescribedPicker(
                 title: state.t("setting.transTarget.title"),
                 description: state.t("setting.transTarget.desc"),
-                selection: $state.settings.translationTargetLanguage
+                selection: Binding(
+                    get: { state.settings.translationTargetLanguage },
+                    set: { state.selectTranslatorTargetLanguage($0) }
+                )
             ) {
                 ForEach(targetLanguages, id: \.self) { code in
                     Text(TranslatorLanguageOption.label(for: code)).tag(code)
                 }
             }
 
-            Divider()
+            SettingsCardDivider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .center, spacing: 12) {
+                    Text(state.tr(en: "Default translation tone", ru: "Тон перевода по умолчанию", th: "โทนคำแปลเริ่มต้น"))
+                        .font(.system(size: 14.5, weight: .medium))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                    Spacer()
+                    MacRaySegmentedControl(
+                        options: toneOptions,
+                        selection: Binding(
+                            get: { state.settings.selectedTranslationStyle },
+                            set: { state.selectTranslationStyle($0) }
+                        )
+                    )
+                }
+                Text(
+                    state.tr(
+                        en: "Three calibrated tones synced across macOS and MacRay Mobile.",
+                        ru: "Три выверенных тона перевода, единых для macOS и MacRay Mobile.",
+                        th: "โทนคำแปล 3 รูปแบบที่ซิงค์ตรงกันทั้งบน macOS และ MacRay Mobile"
+                    )
+                )
+                .font(.system(size: 13))
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+            }
+
+            SettingsCardDivider()
 
             DescribedToggle(
                 title: state.t("setting.translatorAutoGrab.title"),
@@ -1756,55 +513,44 @@ struct TranslatorAndAISection: View {
                 isOn: $state.settings.translatorAutoGrabSelection
             )
 
-            Divider()
+            SettingsCardDivider()
 
             HStack(alignment: .center, spacing: 10) {
                 DescribedToggle(
-                    title: isRU ? "Запоминать тон по приложениям" : "Remember tone per app",
-                    description: isRU
-                        ? "Автоматически подставляет последний выбранный тон для WhatsApp, Telegram, Mail и других программ (запомнено: \(state.settings.perAppTonePreferences.count))."
-                        : "Automatically restores the last selected tone for WhatsApp, Telegram, Mail, and other apps (saved: \(state.settings.perAppTonePreferences.count)).",
+                    title: state.tr(en: "Remember tone per app", ru: "Запоминать тон по приложениям", th: "จดจำโทนคำแปลแยกตามแอป"),
+                    description: state.tr(
+                        en: "Automatically restores the last selected tone for WhatsApp, Telegram, Mail, and other apps (saved: \(state.settings.perAppTonePreferences.count)).",
+                        ru: "Автоматически подставляет последний выбранный тон для WhatsApp, Telegram, Mail и других программ (запомнено: \(state.settings.perAppTonePreferences.count)).",
+                        th: "เรียกคืนโทนล่าสุดสำหรับ WhatsApp, Telegram, Mail และแอปอื่นโดยอัตโนมัติ (บันทึกไว้: \(state.settings.perAppTonePreferences.count))"
+                    ),
                     isOn: $state.settings.rememberTonePerApp
                 )
                 if !state.settings.perAppTonePreferences.isEmpty {
-                    Button(isRU ? "Сбросить" : "Reset") {
+                    Button(state.tr(en: "Reset", ru: "Сбросить", th: "รีเซ็ต")) {
                         state.clearPerAppTonePreferences()
                     }
-                    .buttonStyle(CleanBorderedButtonStyle(height: 28))
+                    .buttonStyle(MacRayDestructiveButtonStyle(size: .compact))
                 }
             }
 
-            Divider()
-
-            DisclosureGroup(
-                isExpanded: $isGlossaryExpanded,
-                content: {
-                    DictionaryInlineContent(state: state)
-                        .padding(.top, 8)
-                },
-                label: {
-                    Label(
-                        isRU
-                            ? "Личный глоссарий и термины (\(state.customDictionaryWords.count))"
-                            : "Personal Glossary & Terms (\(state.customDictionaryWords.count))",
-                        systemImage: "book.closed.fill"
-                    )
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                }
-            )
-            .onChange(of: isGlossaryExpanded) { _, _ in HapticFeedback.light() }
-
-            Divider()
+            SettingsCardDivider()
 
             HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
                 Text(
                     state.translationPackStatus == .installed
-                        ? (isRU ? "Офлайн-пакет Apple установлен ✓" : "Apple Offline Language Pack Installed ✓")
-                        : (isRU ? "Бесплатные офлайн-пакеты доступны в Системных настройках macOS" : "Free offline language packs are available in macOS System Settings")
+                        ? state.tr(
+                            en: "Apple Offline Language Pack Installed ✓",
+                            ru: "Офлайн-пакет Apple установлен ✓",
+                            th: "ติดตั้งแพ็กเกจภาษาออฟไลน์ของ Apple แล้ว ✓"
+                        )
+                        : state.tr(
+                            en: "Free offline language packs are available in macOS System Settings",
+                            ru: "Бесплатные офлайн-пакеты доступны в Системных настройках macOS",
+                            th: "ดาวน์โหลดแพ็กเกจภาษาออฟไลน์ฟรีได้ในการตั้งค่าระบบ macOS"
+                        )
                 )
                 .font(.system(size: 13.5))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: MacRayLayoutMetrics.buttonSpacing)
@@ -1813,7 +559,7 @@ struct TranslatorAndAISection: View {
                     HapticFeedback.light()
                     PermissionsService.openTranslationLanguageSettings()
                 }
-                .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                .buttonStyle(MacRaySecondaryButtonStyle(size: .compact))
             }
         }
     }
@@ -1847,7 +593,6 @@ private struct AIProviderSettingsRow: View {
     @State private var customModelDraft: String = ""
     @State private var customBaseURLDraft: String = ""
 
-    private var isRU: Bool { state.localizer.languageCode == "ru" }
     private var isConfigured: Bool { state.isProviderConfigured(provider) }
     private var cooldownSeconds: Int { state.remainingCooldownSeconds(for: provider) }
     private var verifyState: APIKeyVerificationState { state.verificationState(for: provider) }
@@ -1863,19 +608,19 @@ private struct AIProviderSettingsRow: View {
     private var statusLabel: String {
         if !isConfigured {
             return provider == .ollama
-                ? (isRU ? "Выключен" : "Disabled")
-                : (isRU ? "Не настроен" : "Not configured")
+                ? state.tr(en: "Disabled", ru: "Выключен", th: "ปิดใช้งาน")
+                : state.tr(en: "Not configured", ru: "Не настроен", th: "ยังไม่ได้ตั้งค่า")
         }
         if cooldownSeconds > 0 {
-            return isRU ? "Пауза \(cooldownSeconds) с" : "Cooldown \(cooldownSeconds)s"
+            return state.tr(en: "Cooldown \(cooldownSeconds)s", ru: "Пауза \(cooldownSeconds) с", th: "พัก \(cooldownSeconds) วินาที")
         }
         if verifyState == .failed {
-            return isRU ? "Ошибка ключа / модели" : "Key / model error"
+            return state.tr(en: "Key / model error", ru: "Ошибка ключа или модели", th: "คีย์หรือโมเดลมีข้อผิดพลาด")
         }
         if verifyState == .verified {
-            return isRU ? "Подключён ✓" : "Connected ✓"
+            return state.tr(en: "Connected ✓", ru: "Подключён ✓", th: "เชื่อมต่อแล้ว ✓")
         }
-        return isRU ? "Ключ сохранён (не проверен)" : "Saved (untested)"
+        return state.tr(en: "Saved (untested)", ru: "Ключ сохранён (не проверен)", th: "บันทึกคีย์แล้ว (ยังไม่ทดสอบ)")
     }
 
     private var tierBadgeColor: Color {
@@ -1942,14 +687,20 @@ private struct AIProviderSettingsRow: View {
                             } label: {
                                 Image(systemName: "doc.on.clipboard")
                             }
-                            .buttonStyle(CleanIconButtonStyle(diameter: MacRayLayoutMetrics.settingsButtonHeight))
-                            .help(isRU ? "Вставить ключ из буфера" : "Paste key from clipboard")
+                            .buttonStyle(MacRayIconButtonStyle(diameter: MacRayLayoutMetrics.settingsButtonHeight))
+                            .help(
+                                state.tr(
+                                    en: "Paste key from clipboard",
+                                    ru: "Вставить ключ из буфера",
+                                    th: "วางคีย์จากคลิปบอร์ด"
+                                )
+                            )
 
                             Button(state.t("setting.geminiKey.save")) {
                                 state.saveAPIKey(keyInput, for: provider)
                                 keyInput = ""
                             }
-                            .buttonStyle(PrimaryPillButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                            .buttonStyle(MacRayPrimaryButtonStyle(size: .compact))
                             .disabled(keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
                             Button {
@@ -1960,10 +711,9 @@ private struct AIProviderSettingsRow: View {
                                         ProgressView().controlSize(.small)
                                     }
                                     Text(state.t("setting.testKey"))
-                                        .lineLimit(1)
                                 }
                             }
-                            .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                            .buttonStyle(MacRaySecondaryButtonStyle(size: .compact))
                             .disabled(
                                 state.providerKeyTestStatuses[provider] == .testing
                                     || (!isConfigured && keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -1976,7 +726,7 @@ private struct AIProviderSettingsRow: View {
                                 } label: {
                                     Image(systemName: "trash")
                                 }
-                                .buttonStyle(CleanIconButtonStyle(tint: .red, diameter: MacRayLayoutMetrics.settingsButtonHeight))
+                                .buttonStyle(MacRayIconButtonStyle(diameter: MacRayLayoutMetrics.settingsButtonHeight, isDestructive: true))
                                 .help(state.t("common.remove"))
                             }
                         }
@@ -2000,7 +750,7 @@ private struct AIProviderSettingsRow: View {
                                     Text(state.t("setting.testKey"))
                                 }
                             }
-                            .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                            .buttonStyle(MacRayPrimaryButtonStyle(size: .compact))
                             .disabled(state.providerKeyTestStatuses[provider] == .testing)
                         }
                     }
@@ -2010,7 +760,7 @@ private struct AIProviderSettingsRow: View {
                         case .testing:
                             HStack(spacing: 6) {
                                 ProgressView().controlSize(.small)
-                                Text(isRU ? "Проверяю провайдер…" : "Testing provider…")
+                                Text(state.tr(en: "Testing provider…", ru: "Проверяю провайдер…", th: "กำลังทดสอบผู้ให้บริการ…"))
                                     .font(.system(size: 12.5))
                                     .foregroundStyle(.secondary)
                             }
@@ -2027,9 +777,8 @@ private struct AIProviderSettingsRow: View {
                         }
                     }
 
-                    // Preset model chips + custom model input
                     HStack(spacing: 6) {
-                        Text(isRU ? "Модель:" : "Model:")
+                        Text(state.tr(en: "Model:", ru: "Модель:", th: "โมเดล:"))
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.secondary)
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -2043,15 +792,8 @@ private struct AIProviderSettingsRow: View {
                                         customModelDraft = preset
                                     } label: {
                                         Text(preset)
-                                            .font(.system(size: 11.5, weight: selected ? .semibold : .medium, design: .monospaced))
-                                            .foregroundStyle(selected ? Color.white : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 3.5)
-                                            .background(
-                                                Capsule().fill(selected ? AppleLiquidGlassTokens.systemBlue(colorScheme: colorScheme) : (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)))
-                                            )
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(MacRayChipButtonStyle(isSelected: selected, height: 24, monospaced: true))
                                 }
                             }
                         }
@@ -2059,7 +801,11 @@ private struct AIProviderSettingsRow: View {
 
                     HStack(spacing: 10) {
                         Toggle(
-                            isRU ? "Использовать в авто-каскаде" : "Use in auto cascade",
+                            state.tr(
+                                en: "Use in auto cascade",
+                                ru: "Использовать в авто-каскаде",
+                                th: "ใช้ในลำดับอัตโนมัติ"
+                            ),
                             isOn: Binding(
                                 get: { state.settings.isEnabledInCascade(provider) },
                                 set: { state.setProviderEnabledInCascade($0, for: provider) }
@@ -2075,12 +821,13 @@ private struct AIProviderSettingsRow: View {
                                 NSWorkspace.shared.open(consoleURL)
                             } label: {
                                 Label(
-                                    provider == .ollama ? "ollama.com ↗" : (isRU ? "Получить ключ ↗" : "Get key ↗"),
+                                    provider == .ollama
+                                        ? "ollama.com ↗"
+                                        : state.tr(en: "Get API Key ↗", ru: "Получить ключ ↗", th: "รับ API Key ↗"),
                                     systemImage: "arrow.up.right.square"
                                 )
-                                .font(.system(size: 12, weight: .medium))
                             }
-                            .buttonStyle(.link)
+                            .buttonStyle(MacRaySecondaryButtonStyle(size: .inline))
                         }
                     }
                 }
@@ -2095,7 +842,1339 @@ private struct AIProviderSettingsRow: View {
     }
 }
 
-// MARK: - 4. Inline Per-App Rules & Personal Dictionary (Integrated into Layout Tab)
+// MARK: - 2. Layout & Micro-Fixes (`Раскладка`)
+
+struct SwitcherSettingsSection: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Bindable var state: MacRayAppState
+    @State private var isAppRulesExpanded: Bool = false
+    @State private var isDictionaryExpanded: Bool = false
+
+    private let layoutLanguages = ["en", "ru", "de", "fr", "es", "uk", "kk", "tr", "pl", "pt", "it"]
+
+    var body: some View {
+        SettingsCard(
+            title: state.tr(
+                en: "Keyboard Layout Auto-Switch",
+                ru: "Автопереключение раскладки",
+                th: "การสลับผังแป้นพิมพ์อัตโนมัติ"
+            ),
+            subtitle: state.tr(
+                en: "Fixes mistyped keyboard layouts locally without sending keystrokes anywhere.",
+                ru: "Исправляет ошибочно набранную раскладку локально на вашем Mac без отправки нажатий в сеть.",
+                th: "แก้ไขข้อความที่พิมพ์ผิดผังแป้นพิมพ์ในเครื่องโดยไม่ส่งข้อมูลการกดแป้นออกภายนอก"
+            ),
+            symbolName: "keyboard",
+            accent: .indigo
+        ) {
+            DescribedToggle(
+                title: state.t("setting.master.title"),
+                description: state.t("setting.master.desc"),
+                isOn: $state.settings.isMasterEnabled
+            )
+
+            SettingsCardDivider()
+
+            DescribedPicker(
+                title: state.t("setting.switcherMode.title"),
+                description: state.t("setting.switcherMode.desc"),
+                selection: $state.settings.switcherMode
+            ) {
+                Text(state.t("mode.liveAutoSwitch")).tag(SwitcherMode.liveAutoSwitch)
+                Text(state.t("mode.safeOnDemand")).tag(SwitcherMode.safeOnDemand)
+            }
+
+            SettingsCardDivider()
+
+            DescribedPicker(
+                title: state.t("setting.primaryLang.title"),
+                description: state.t("setting.primaryLang.desc"),
+                selection: $state.settings.primaryLanguageCode
+            ) {
+                ForEach(layoutLanguages, id: \.self) { code in
+                    Text(code.uppercased()).tag(code)
+                }
+            }
+
+            SettingsCardDivider()
+
+            DescribedPicker(
+                title: state.t("setting.secondaryLang.title"),
+                description: state.t("setting.secondaryLang.desc"),
+                selection: $state.settings.secondaryLanguageCode
+            ) {
+                ForEach(layoutLanguages, id: \.self) { code in
+                    Text(code.uppercased()).tag(code)
+                }
+            }
+
+            SettingsCardDivider()
+
+            DescribedToggle(
+                title: state.t("setting.protectCode.title"),
+                description: state.t("setting.protectCode.desc"),
+                isOn: $state.settings.protectCodeIdentifiers
+            )
+
+            SettingsCardDivider()
+
+            DescribedToggle(
+                title: state.t("setting.perAppMemory.title"),
+                description: state.t("setting.perAppMemory.desc"),
+                isOn: $state.settings.perAppLayoutMemoryEnabled
+            )
+        }
+
+        SettingsCard(
+            title: state.tr(
+                en: "Spellcheck & Text Micro-Fixes",
+                ru: "Орфография и микро-правки текста",
+                th: "ตรวจตัวสะกดและการแก้ไขข้อความย่อย"
+            ),
+            symbolName: "wand.and.stars",
+            accent: .purple
+        ) {
+            DescribedToggle(
+                title: state.t("setting.translatorSpellCheck.title"),
+                description: state.t("setting.translatorSpellCheck.desc"),
+                isOn: $state.settings.translatorSpellCheckEnabled
+            )
+
+            SettingsCardDivider()
+
+            DescribedToggle(
+                title: state.t("setting.translatorAutoCorrect.title"),
+                description: state.t("setting.translatorAutoCorrect.desc"),
+                isOn: $state.settings.translatorAutoCorrectEnabled
+            )
+            .disabled(!state.settings.translatorSpellCheckEnabled)
+            .opacity(state.settings.translatorSpellCheckEnabled ? 1.0 : 0.55)
+
+            SettingsCardDivider()
+
+            DescribedToggle(
+                title: state.t("setting.stickyShift.title"),
+                description: state.t("setting.stickyShift.desc"),
+                isOn: $state.settings.stickyShiftCorrectionEnabled
+            )
+
+            SettingsCardDivider()
+
+            DescribedToggle(
+                title: state.t("setting.caseCycler.title"),
+                description: state.t("setting.caseCycler.desc"),
+                isOn: $state.settings.caseCyclerEnabled
+            )
+
+            SettingsCardDivider()
+
+            DescribedToggle(
+                title: state.t("setting.listContinuation.title"),
+                description: state.t("setting.listContinuation.desc"),
+                isOn: $state.settings.listAutoContinuationEnabled
+            )
+        }
+
+        SettingsCard(
+            title: "\(state.t("nav.apps")) (\(state.settings.appRules.count))",
+            symbolName: "app.badge.checkmark",
+            accent: .orange
+        ) {
+            DisclosureGroup(
+                isExpanded: $isAppRulesExpanded,
+                content: {
+                    PerAppRulesInlineContent(state: state)
+                        .padding(.top, 8)
+                },
+                label: {
+                    Text(
+                        state.tr(
+                            en: "Configure per-application auto-switch exceptions",
+                            ru: "Настроить исключения автопереключения по приложениям",
+                            th: "ตั้งค่าข้อยกเว้นการสลับภาษาแยกตามแอปพลิเคชัน"
+                        )
+                    )
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                }
+            )
+            .onChange(of: isAppRulesExpanded) { _, _ in HapticFeedback.light() }
+        }
+
+        SettingsCard(
+            title: "\(state.t("nav.dictionary")) (\(state.customDictionaryWords.count))",
+            symbolName: "book.closed.fill",
+            accent: .green
+        ) {
+            DisclosureGroup(
+                isExpanded: $isDictionaryExpanded,
+                content: {
+                    DictionaryInlineContent(state: state)
+                        .padding(.top, 8)
+                },
+                label: {
+                    Text(
+                        state.tr(
+                            en: "Protected words and terms that auto-switching never alters",
+                            ru: "Слова и термины-исключения, которые автопереключение никогда не изменяет",
+                            th: "คำศัพท์และคำเฉพาะที่ระบบสลับแป้นพิมพ์จะไม่แก้ไข"
+                        )
+                    )
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                }
+            )
+            .onChange(of: isDictionaryExpanded) { _, _ in HapticFeedback.light() }
+        }
+    }
+}
+
+// MARK: - 3. Dedicated Clean Shortcuts Tab (`Шорткаты` — 5 Core Non-Overlapping Global Shortcuts)
+
+struct ShortcutsSettingsSection: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Bindable var state: MacRayAppState
+
+    private static let translatePresets: [HotkeyBinding] = [
+        .defaultTranslate,
+        HotkeyBinding(keyCode: 17, modifiers: [.control, .option], keyLabel: "T"),
+        HotkeyBinding(keyCode: 16, modifiers: [.control, .option], keyLabel: "Y"),
+    ]
+
+    private static let inlineBarPresets: [HotkeyBinding] = [
+        .defaultInlineBar,
+        HotkeyBinding(keyCode: 17, modifiers: [.control, .option, .shift], keyLabel: "T"),
+        HotkeyBinding(keyCode: 14, modifiers: [.option, .shift], keyLabel: "E"),
+    ]
+
+    private static let convertPresets: [HotkeyBinding] = [
+        .defaultConvertWord,
+        HotkeyBinding(keyCode: 61, modifiers: [.rightOptionOnly], keyLabel: ""),
+        HotkeyBinding(keyCode: 12, modifiers: [.control, .option], keyLabel: "Q"),
+        HotkeyBinding(keyCode: 15, modifiers: [.control, .option], keyLabel: "R"),
+    ]
+
+    private static let caseCyclePresets: [HotkeyBinding] = [
+        .defaultCaseCycle,
+        HotkeyBinding(keyCode: 32, modifiers: [.control, .option], keyLabel: "U"),
+    ]
+
+    private static let quickAddPresets: [HotkeyBinding] = [
+        .defaultQuickAddDictionary,
+        HotkeyBinding(keyCode: 3, modifiers: [.control, .option], keyLabel: "F"),
+    ]
+
+    var body: some View {
+        shortcutConflictBannerIfNeeded
+
+        SettingsCard(
+            title: state.tr(
+                en: "Translator & Inline Selection",
+                ru: "Переводчик и работа с выделением",
+                th: "หน้าต่างแปลภาษาและข้อความที่เลือก"
+            ),
+            subtitle: state.tr(
+                en: "Streamlined shortcuts using unified macOS modifier symbols (⌘ ⇧ ⌥ ⌃).",
+                ru: "Единые глобальные комбинации без дублирования команд (⌘ ⇧ ⌥ ⌃).",
+                th: "คีย์ลัดระดับระบบที่กระชับ ไม่ซ้ำซ้อน (⌘ ⇧ ⌥ ⌃)"
+            ),
+            symbolName: "sparkles.rectangle.stack",
+            accent: .blue
+        ) {
+            DescribedShortcutRow(
+                title: state.t("setting.hotkey.translate.title"),
+                description: state.tr(
+                    en: "Opens the main two-column translator window (grabs selected text when enabled). Pressing again cancels an active AI request.",
+                    ru: "Открывает главное окно переводчика (с подхватом выделения). Повторное нажатие отменяет активный запрос.",
+                    th: "เปิดหน้าต่างแปลภาษาหลัก (ดึงข้อความที่เลือกอัตโนมัติ) กดซ้ำเพื่อยกเลิกคำขอที่กำลังทำงาน"
+                ),
+                binding: $state.settings.translateHotkey,
+                presets: Self.translatePresets,
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: combinedConflictMessage(for: "translate", binding: state.settings.translateHotkey)
+            )
+
+            SettingsCardDivider()
+
+            DescribedShortcutRow(
+                title: state.tr(
+                    en: "Inline Bar: Translate & Replace Selection",
+                    ru: "Инлайн-панель: перевести и заменить выделение",
+                    th: "แถบอินไลน์: แปลและแทนที่ข้อความที่เลือก"
+                ),
+                description: state.tr(
+                    en: "Opens the floating Liquid Glass bar at your selection with tones, refinements, reading mode, and instant Replace (⌘↩).",
+                    ru: "Открывает компактную панель у выделения без потери фокуса: тоны, доработки, режим чтения и мгновенная замена (⌘↩).",
+                    th: "เปิดแถบลอยข้างข้อความที่เลือกโดยไม่แย่งโฟกัส พร้อมโทน ปรับแต่ง โหมดอ่าน และแทนที่ทันที (⌘↩)"
+                ),
+                binding: $state.settings.inlineBarHotkey,
+                presets: Self.inlineBarPresets,
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: combinedConflictMessage(for: "inlineBar", binding: state.settings.inlineBarHotkey)
+            )
+        }
+
+        SettingsCard(
+            title: state.tr(
+                en: "Keyboard Layout & Text Tools",
+                ru: "Раскладка, регистр и словарь",
+                th: "ผังแป้นพิมพ์ ตัวพิมพ์ และพจนานุกรม"
+            ),
+            symbolName: "command.square",
+            accent: .indigo
+        ) {
+            DescribedShortcutRow(
+                title: state.t("setting.hotkey.convert.title"),
+                description: state.t("setting.hotkey.convert.desc"),
+                binding: $state.settings.convertWordHotkey,
+                presets: Self.convertPresets,
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: combinedConflictMessage(for: "convertWord", binding: state.settings.convertWordHotkey)
+            )
+
+            SettingsCardDivider()
+
+            DescribedShortcutRow(
+                title: state.t("setting.hotkey.caseCycle.title"),
+                description: state.t("setting.hotkey.caseCycle.desc"),
+                binding: $state.settings.caseCycleHotkey,
+                presets: Self.caseCyclePresets,
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: combinedConflictMessage(for: "caseCycle", binding: state.settings.caseCycleHotkey)
+            )
+            .opacity(state.settings.caseCyclerEnabled ? 1.0 : 0.55)
+
+            SettingsCardDivider()
+
+            DescribedShortcutRow(
+                title: state.t("setting.hotkey.quickAdd.title"),
+                description: state.t("setting.hotkey.quickAdd.desc"),
+                binding: $state.settings.quickAddDictionaryHotkey,
+                presets: Self.quickAddPresets,
+                recordLabel: shortcutRecordLabel,
+                pressKeysLabel: shortcutPressKeysLabel,
+                conflictMessage: combinedConflictMessage(for: "quickAddDictionary", binding: state.settings.quickAddDictionaryHotkey)
+            )
+
+            SettingsCardDivider()
+
+            HStack(alignment: .center, spacing: 12) {
+                Text(
+                    state.tr(
+                        en: "Active IME composition (Japanese, Chinese, Korean, Thai) and password fields are automatically protected.",
+                        ru: "Активный набор IME (японский, китайский, тайский и др.) и поля паролей защищены автоматически.",
+                        th: "ระบบป้องกันการรบกวนขณะพิมพ์ IME และช่องรหัสผ่านโดยอัตโนมัติ"
+                    )
+                )
+                .font(.system(size: 12.5))
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 12)
+
+                Button {
+                    HapticFeedback.medium()
+                    state.settings.translateHotkey = .defaultTranslate
+                    state.settings.inlineBarHotkey = .defaultInlineBar
+                    state.settings.convertWordHotkey = .defaultConvertWord
+                    state.settings.caseCycleHotkey = .defaultCaseCycle
+                    state.settings.quickAddDictionaryHotkey = .defaultQuickAddDictionary
+                    state.persistSettings()
+                } label: {
+                    Label(
+                        state.tr(en: "Reset Shortcuts", ru: "Сбросить шорткаты", th: "รีเซ็ตคีย์ลัด"),
+                        systemImage: "arrow.counterclockwise"
+                    )
+                }
+                .buttonStyle(MacRayDestructiveButtonStyle(size: .compact))
+            }
+        }
+    }
+
+    private var shortcutRecordLabel: String {
+        state.tr(en: "Record Shortcut…", ru: "Записать клавиши…", th: "บันทึกคีย์ลัด…")
+    }
+
+    private var shortcutPressKeysLabel: String {
+        state.tr(en: "Press shortcut… (Esc)", ru: "Нажмите клавиши… (Esc)", th: "กดปุ่มลัด… (Esc)")
+    }
+
+    @ViewBuilder
+    private var shortcutConflictBannerIfNeeded: some View {
+        let conflicts = state.settings.duplicateHotkeyConflicts()
+        let langCode = state.localizer.languageCode
+        let systemWarnings = state.settings.activeHotkeyEntries.compactMap { entry -> String? in
+            guard let sysWarn = entry.binding.systemConflictWarning(languageCode: langCode) else { return nil }
+            return "\(entry.binding.displayString) (\(shortcutActionTitle(for: entry.id))): \(sysWarn)"
+        }
+
+        if !conflicts.isEmpty || !systemWarnings.isEmpty {
+            let duplicateSummary = conflicts.map { c in
+                let names = c.actionIDs.map { shortcutActionTitle(for: $0) }.joined(separator: ", ")
+                return "\(c.bindingDisplay): \(names)"
+            }.joined(separator: " • ")
+
+            SettingsCard(
+                title: state.tr(
+                    en: "Shortcut Conflict Detected",
+                    ru: "Обнаружен конфликт комбинаций клавиш",
+                    th: "ตรวจพบคีย์ลัดซ้ำหรือชนกับระบบ"
+                ),
+                symbolName: "exclamationmark.triangle.fill",
+                accent: .orange
+            ) {
+                if !duplicateSummary.isEmpty {
+                    Text(
+                        state.tr(
+                            en: "Multiple actions share the same shortcut (\(duplicateSummary)). Rebind one of the highlighted rows below.",
+                            ru: "Несколько действий назначены на одну комбинацию (\(duplicateSummary)). Измените один из выделенных шорткатов.",
+                            th: "มีหลายคำสั่งใช้คีย์ลัดเดียวกัน (\(duplicateSummary)) กรุณาเปลี่ยนคีย์ลัดที่ไฮไลต์ด้านล่าง"
+                        )
+                    )
+                    .font(.system(size: 13))
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                }
+                ForEach(systemWarnings, id: \.self) { warning in
+                    Text(warning)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+    }
+
+    private func shortcutActionTitle(for id: String) -> String {
+        switch id {
+        case "translate":
+            return state.t("setting.hotkey.translate.title")
+        case "inlineBar":
+            return state.tr(
+                en: "Inline Bar & Replace",
+                ru: "Инлайн-панель",
+                th: "แถบอินไลน์"
+            )
+        case "convertWord":
+            return state.t("setting.hotkey.convert.title")
+        case "caseCycle":
+            return state.t("setting.hotkey.caseCycle.title")
+        case "quickAddDictionary":
+            return state.t("setting.hotkey.quickAdd.title")
+        default:
+            return id
+        }
+    }
+
+    private func combinedConflictMessage(for actionID: String, binding: HotkeyBinding) -> String? {
+        var messages: [String] = []
+        let others = state.settings.conflictingActionIDs(for: actionID)
+        if !others.isEmpty {
+            let names = others.map { shortcutActionTitle(for: $0) }.joined(separator: ", ")
+            messages.append(
+                state.tr(
+                    en: "Conflicts with: \(names)",
+                    ru: "Дублируется с: \(names)",
+                    th: "ซ้ำกับ: \(names)"
+                )
+            )
+        }
+        if let sys = binding.systemConflictWarning(languageCode: state.localizer.languageCode) {
+            messages.append(sys)
+        }
+        return messages.isEmpty ? nil : messages.joined(separator: " · ")
+    }
+}
+
+// MARK: - 4. System: Accessibility, Theme, UI Language, Startup & Updates (`Система`)
+
+struct GeneralSettingsSection: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Bindable var state: MacRayAppState
+    @State private var isWhatsNewExpanded: Bool = false
+
+    private var selfUpdateStatusLabel: String? {
+        switch state.selfUpdatePhase {
+        case .idle:
+            return nil
+        case .downloading(let progress):
+            let pct = Int(round(progress * 100))
+            return state.tr(
+                en: "Downloading MacRay.dmg… \(pct)%",
+                ru: "Загрузка MacRay.dmg… \(pct)%",
+                th: "กำลังดาวน์โหลด MacRay.dmg… \(pct)%"
+            )
+        case .mounting:
+            return state.tr(
+                en: "Mounting MacRay.dmg…",
+                ru: "Открытие образа MacRay.dmg…",
+                th: "กำลังเมานต์ MacRay.dmg…"
+            )
+        case .verifying:
+            return state.tr(
+                en: "Verifying app bundle & signature…",
+                ru: "Проверка подписи и пакета приложения…",
+                th: "กำลังตรวจสอบชุดแอปและลายเซ็น…"
+            )
+        case .installing:
+            return state.tr(
+                en: "Installing & relaunching MacRay…",
+                ru: "Установка и перезапуск MacRay…",
+                th: "กำลังติดตั้งและเปิด MacRay ใหม่…"
+            )
+        case .failed(let msg):
+            return msg
+        }
+    }
+
+    var body: some View {
+        let langCode = state.localizer.languageCode
+        let isAccessHealthy = state.permissions.accessibilityGranted && state.isEventTapRunning
+        let themeOptions = MacRayThemeMode.allCases.map {
+            MacRaySegmentedOption(value: $0, title: $0.localizedTitle(languageCode: langCode), symbolName: $0.symbolName)
+        }
+
+        SettingsCard(
+            title: state.t("onboarding.perm.accessibility"),
+            symbolName: isAccessHealthy ? "checkmark.shield.fill" : "exclamationmark.triangle.fill",
+            accent: isAccessHealthy ? .green : .orange
+        ) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(isAccessHealthy ? state.t("onboarding.perm.granted") : state.t("menubar.status.noAccess"))
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(isAccessHealthy ? .green : .orange)
+
+                    Text(state.t("menubar.accessibilityWarning"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Button(state.t("menubar.recheckAccess")) {
+                    state.recheckOrGrantAccessibility()
+                }
+                .buttonStyle(MacRayPrimaryButtonStyle(size: .compact))
+            }
+        }
+
+        SettingsCard(
+            title: state.tr(
+                en: "Appearance & Interface Language",
+                ru: "Тема оформления и язык интерфейса",
+                th: "ธีมและภาษาของอินเทอร์เฟซ"
+            ),
+            subtitle: state.tr(
+                en: "Changes apply immediately across all windows, menus, and popovers without restarting.",
+                ru: "Изменения применяются мгновенно во всех окнах, меню и панелях без перезапуска.",
+                th: "การเปลี่ยนแปลงมีผลทันทีในทุกหน้าต่างและเมนูโดยไม่ต้องเปิดแอปใหม่"
+            ),
+            symbolName: "paintbrush.pointed.fill",
+            accent: .blue
+        ) {
+            DescribedPicker(
+                title: state.t("setting.language.title"),
+                description: state.t("setting.language.desc"),
+                selection: Binding(
+                    get: { state.settings.uiLanguageCode },
+                    set: { state.setUILanguage($0) }
+                )
+            ) {
+                ForEach(SupportedLanguage.uiOptions) { lang in
+                    Text(lang.code == "system" ? state.t("language.system") : "\(lang.nativeName) (\(lang.englishName))")
+                        .tag(lang.code)
+                }
+            }
+
+            SettingsCardDivider()
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center, spacing: 12) {
+                    Text(state.tr(en: "Appearance", ru: "Тема оформления", th: "โหมดสีของแอป"))
+                        .font(.system(size: 14.5, weight: .medium))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                    Spacer()
+                    MacRaySegmentedControl(
+                        options: themeOptions,
+                        selection: Binding(
+                            get: { state.settings.themeMode },
+                            set: { state.setThemeMode($0) }
+                        )
+                    )
+                }
+                Text(
+                    state.tr(
+                        en: "Softened Light (#F2F4F9) and Dark (#161822) Liquid Glass themes or automatic macOS appearance.",
+                        ru: "Мягкая светлая (#F2F4F9) и тёмная (#161822) темы Liquid Glass или следование системной теме macOS.",
+                        th: "ธีม Liquid Glass โทนสว่างนุ่มตา (#F2F4F9) โทนมืด (#161822) หรือปรับตามระบบ macOS อัตโนมัติ"
+                    )
+                )
+                .font(.system(size: 13))
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                .lineSpacing(2)
+            }
+        }
+
+        SettingsCard(
+            title: state.tr(
+                en: "Startup, Menu Bar & Window",
+                ru: "Автозапуск, строка меню и окно",
+                th: "การเริ่มทำงาน แถบเมนู และหน้าต่าง"
+            ),
+            symbolName: "macwindow",
+            accent: .teal
+        ) {
+            DescribedToggle(
+                title: state.t("setting.launchAtLogin.title"),
+                description: state.t("setting.launchAtLogin.desc"),
+                isOn: $state.settings.launchAtLogin
+            )
+
+            SettingsCardDivider()
+
+            DescribedToggle(
+                title: state.t("setting.menuBadge.title"),
+                description: state.t("setting.menuBadge.desc"),
+                isOn: $state.settings.showLayoutBadgeInMenuBar
+            )
+
+            SettingsCardDivider()
+
+            DescribedToggle(
+                title: state.t("setting.hapticFeedback.title"),
+                description: state.t("setting.hapticFeedback.desc"),
+                isOn: $state.settings.hapticFeedbackEnabled
+            )
+            .onChange(of: state.settings.hapticFeedbackEnabled) { _, enabled in
+                HapticFeedback.isEnabled = enabled
+                if enabled {
+                    HapticFeedback.light()
+                }
+            }
+
+            SettingsCardDivider()
+
+            HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                Button {
+                    state.resetWindowSizeToCompact()
+                } label: {
+                    Label(
+                        state.tr(en: "Reset Window Size", ru: "Сбросить размер окна", th: "รีเซ็ตขนาดหน้าต่าง"),
+                        systemImage: "arrow.down.right.and.arrow.up.left"
+                    )
+                }
+                .buttonStyle(MacRaySecondaryButtonStyle(size: .compact, fullWidth: true))
+
+                Button {
+                    withAnimation(MacRayMotion.panelSpring) {
+                        state.showOnboarding = true
+                    }
+                } label: {
+                    Label(
+                        state.tr(en: "Run Setup Wizard", ru: "Мастер настройки", th: "เปิดตัวช่วยตั้งค่า"),
+                        systemImage: "sparkles.rectangle.stack"
+                    )
+                }
+                .buttonStyle(MacRaySecondaryButtonStyle(size: .compact, fullWidth: true))
+            }
+        }
+
+        updatesCard
+    }
+
+    private var updatesCard: some View {
+        let localNotes = AppUpdateConfig.localizedCurrentReleaseNotes(languageCode: state.localizer.languageCode)
+
+        return SettingsCard(
+            title: state.t("update.sectionTitle"),
+            symbolName: "arrow.triangle.2.circlepath.circle.fill",
+            accent: .teal
+        ) {
+            DescribedToggle(
+                title: state.t("setting.autoUpdate.title"),
+                description: state.t("setting.autoUpdate.desc"),
+                isOn: $state.settings.autoCheckForUpdates
+            )
+
+            SettingsCardDivider()
+
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(state.t("update.currentVersion")): v\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild))")
+                        .font(.system(size: 14.5, weight: .medium))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                    if let status = state.updateStatusText {
+                        Text(status)
+                            .font(.system(size: 13))
+                            .foregroundStyle(state.availableRelease != nil ? Color.accentColor : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("GitHub: \(AppUpdateConfig.githubOwner)/\(AppUpdateConfig.githubRepo)")
+                            .font(.system(size: 13))
+                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    }
+                }
+                Spacer()
+                Button {
+                    HapticFeedback.light()
+                    Task { await state.checkForUpdates(manual: true) }
+                } label: {
+                    HStack(spacing: 6) {
+                        if state.isCheckingUpdates {
+                            ProgressView().controlSize(.small)
+                        }
+                        Text(state.t("update.checkNow"))
+                    }
+                }
+                .buttonStyle(MacRayPrimaryButtonStyle(size: .compact))
+                .disabled(state.isCheckingUpdates || state.selfUpdatePhase.isBusy)
+            }
+
+            if let release = state.availableRelease {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .center, spacing: 8) {
+                        Image(systemName: "sparkles")
+                            .foregroundStyle(Color.accentColor)
+                        Text("\(release.title) (v\(release.versionString))")
+                            .font(.system(size: 14.5, weight: .semibold))
+                        Spacer()
+                    }
+
+                    if case .downloading(let progress) = state.selfUpdatePhase {
+                        VStack(alignment: .leading, spacing: 5) {
+                            ProgressView(value: progress, total: 1.0)
+                                .progressViewStyle(.linear)
+                            if let label = selfUpdateStatusLabel {
+                                Text(label)
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    } else if let label = selfUpdateStatusLabel {
+                        HStack(spacing: 6) {
+                            if state.selfUpdatePhase.isBusy {
+                                ProgressView().controlSize(.small)
+                            }
+                            Text(label)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(state.selfUpdatePhase.isBusy ? Color.secondary : Color.red)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
+                    HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                        Button {
+                            state.installAvailableUpdateNow()
+                        } label: {
+                            HStack(spacing: 6) {
+                                if state.selfUpdatePhase.isBusy {
+                                    ProgressView().controlSize(.small).tint(.white)
+                                } else {
+                                    Image(systemName: "arrow.down.circle.fill")
+                                }
+                                Text(state.t("update.installNow"))
+                            }
+                        }
+                        .buttonStyle(MacRayPrimaryButtonStyle(size: .compact, fullWidth: true))
+                        .disabled(state.selfUpdatePhase.isBusy)
+
+                        Button {
+                            HapticFeedback.light()
+                            NSWorkspace.shared.open(release.releasePageURL)
+                        } label: {
+                            Label(state.t("update.openRelease"), systemImage: "safari")
+                        }
+                        .buttonStyle(MacRaySecondaryButtonStyle(size: .compact))
+                        .disabled(state.selfUpdatePhase.isBusy)
+                    }
+
+                    let formattedNotes = UpdateService.formatReleaseNotes(release.releaseNotes)
+                    if !formattedNotes.isEmpty {
+                        whatsNewDisclosure(
+                            versionString: release.versionString,
+                            notes: formattedNotes
+                        )
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    AppleFrostedGlassSurface(
+                        shape: RoundedRectangle(cornerRadius: 12, style: .continuous),
+                        tint: .accentColor,
+                        rimWidth: 0.65
+                    )
+                }
+            } else {
+                // Always display up-to-date local release changelog for the installed build (even under GitHub 403 rate-limit backoff)
+                whatsNewDisclosure(
+                    versionString: "\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild))",
+                    notes: localNotes
+                )
+            }
+        }
+    }
+
+    private func whatsNewDisclosure(versionString: String, notes: String) -> some View {
+        DisclosureGroup(
+            isExpanded: $isWhatsNewExpanded,
+            content: {
+                Text(notes)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+            },
+            label: {
+                Text(
+                    state.tr(
+                        en: "What's New in v\(versionString)",
+                        ru: "Что нового в v\(versionString)",
+                        th: "มีอะไรใหม่ใน v\(versionString)"
+                    )
+                )
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+            }
+        )
+        .onChange(of: isWhatsNewExpanded) { _, _ in HapticFeedback.light() }
+    }
+}
+
+// MARK: - 5. Logs, History, Backup & Ecosystem Sync (`Логи и синк` — zero duplicate About card)
+
+struct SyncAndLogsSettingsSection: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Bindable var state: MacRayAppState
+    @State private var isLogViewerExpanded: Bool = false
+    @State private var showErrorsAndWarningsOnly: Bool = false
+    @State private var liveLogLines: [String] = []
+
+    var body: some View {
+        subscriptionAndAccessCard
+        ecosystemAccountAndSyncCard
+        historyCard
+        diagnosticsCard
+        backupCard
+    }
+
+    private var historyCard: some View {
+        SettingsCard(
+            title: state.tr(en: "Translation History", ru: "История переводов", th: "ประวัติการแปล"),
+            symbolName: "clock.arrow.trianglehead.counterclockwise.rotate.90",
+            accent: .teal
+        ) {
+            DescribedToggle(
+                title: state.t("setting.historyEnabled.title"),
+                description: state.t("setting.historyEnabled.desc"),
+                isOn: $state.settings.translationHistoryEnabled
+            )
+
+            if !state.translationHistory.isEmpty {
+                SettingsCardDivider()
+
+                HStack {
+                    Text(
+                        state.tr(
+                            en: "Saved entries: \(state.translationHistory.count)",
+                            ru: "Сохранено записей: \(state.translationHistory.count)",
+                            th: "รายการที่บันทึกไว้: \(state.translationHistory.count)"
+                        )
+                    )
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    Spacer()
+                    Button(state.t("translator.clearHistory")) {
+                        HapticFeedback.light()
+                        state.clearTranslationHistory()
+                    }
+                    .buttonStyle(MacRayDestructiveButtonStyle(size: .compact))
+                }
+            }
+        }
+    }
+
+    private var diagnosticsCard: some View {
+        let logFilterOptions: [MacRaySegmentedOption<Bool>] = [
+            MacRaySegmentedOption(
+                value: false,
+                title: state.tr(en: "All Events", ru: "Все события", th: "ทั้งหมด")
+            ),
+            MacRaySegmentedOption(
+                value: true,
+                title: state.tr(en: "Warnings & Errors", ru: "Ошибки и сбои", th: "คำเตือนและข้อผิดพลาด")
+            ),
+        ]
+
+        return SettingsCard(
+            title: state.t("diagnostics.sectionTitle"),
+            subtitle: state.t("diagnostics.desc"),
+            symbolName: "ladybug.fill",
+            accent: .orange
+        ) {
+            HStack(spacing: 6) {
+                Image(systemName: "folder.badge.gearshape")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.orange)
+                Text("~/Library/Logs/MacRay/macray.log")
+                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.04))
+            )
+
+            HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                Button {
+                    state.openErrorLogFolder()
+                } label: {
+                    Label(
+                        state.tr(en: "Logs Folder", ru: "Папка логов", th: "โฟลเดอร์ล็อก"),
+                        systemImage: "folder"
+                    )
+                }
+                .buttonStyle(MacRaySecondaryButtonStyle(size: .compact, fullWidth: true))
+
+                Button {
+                    state.openErrorLogFile()
+                } label: {
+                    Label(state.t("diagnostics.openLog"), systemImage: "doc.text.magnifyingglass")
+                }
+                .buttonStyle(MacRaySecondaryButtonStyle(size: .compact, fullWidth: true))
+
+                Button {
+                    state.copyErrorReportToClipboard()
+                } label: {
+                    Label(state.t("diagnostics.copyReport"), systemImage: "doc.on.clipboard")
+                }
+                .buttonStyle(MacRayPrimaryButtonStyle(size: .compact, fullWidth: true))
+            }
+
+            SettingsCardDivider()
+
+            DisclosureGroup(
+                isExpanded: $isLogViewerExpanded,
+                content: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            MacRaySegmentedControl(
+                                options: logFilterOptions,
+                                selection: $showErrorsAndWarningsOnly,
+                                height: 26
+                            )
+                            .onChange(of: showErrorsAndWarningsOnly) { _, _ in
+                                reloadLiveLogs()
+                            }
+
+                            Spacer()
+
+                            Button {
+                                HapticFeedback.light()
+                                reloadLiveLogs()
+                            } label: {
+                                Label(
+                                    state.tr(en: "Refresh", ru: "Обновить", th: "รีเฟรช"),
+                                    systemImage: "arrow.clockwise"
+                                )
+                            }
+                            .buttonStyle(MacRaySecondaryButtonStyle(size: .inline))
+
+                            Button {
+                                Task {
+                                    await state.clearErrorLogs()
+                                    reloadLiveLogs()
+                                }
+                            } label: {
+                                Label(
+                                    state.tr(en: "Clear", ru: "Очистить", th: "ล้าง"),
+                                    systemImage: "trash"
+                                )
+                            }
+                            .buttonStyle(MacRayDestructiveButtonStyle(size: .inline))
+                        }
+                        .padding(.top, 6)
+
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 4) {
+                                if liveLogLines.isEmpty {
+                                    Text(
+                                        showErrorsAndWarningsOnly
+                                            ? state.tr(
+                                                en: "No warnings or errors recorded ✓",
+                                                ru: "Ошибок и предупреждений не зафиксировано ✓",
+                                                th: "ไม่พบคำเตือนหรือข้อผิดพลาด ✓"
+                                            )
+                                            : state.tr(
+                                                en: "No log entries yet.",
+                                                ru: "Записей в логе пока нет.",
+                                                th: "ยังไม่มีบันทึกล็อก"
+                                            )
+                                    )
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(8)
+                                } else {
+                                    ForEach(Array(liveLogLines.enumerated()), id: \.offset) { _, line in
+                                        let isErr = line.contains("[ERROR]")
+                                        let isWarn = line.contains("[WARN]")
+                                        Text(line)
+                                            .font(.system(size: 11, design: .monospaced))
+                                            .foregroundStyle(
+                                                isErr
+                                                    ? Color.red
+                                                    : (isWarn ? Color.orange : AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme).opacity(0.86))
+                                            )
+                                            .textSelection(.enabled)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                }
+                            }
+                            .padding(8)
+                        }
+                        .frame(height: 170)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(colorScheme == .dark ? Color.black.opacity(0.32) : Color.black.opacity(0.04))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(AppleLiquidGlassTokens.hairlineSeparator(colorScheme: colorScheme), lineWidth: 0.75)
+                        )
+                    }
+                },
+                label: {
+                    Text(
+                        state.tr(
+                            en: "Inspect & clear diagnostic logs in-app",
+                            ru: "Просмотр и очистка логов прямо в приложении",
+                            th: "ดูและล้างบันทึกล็อกภายในแอป"
+                        )
+                    )
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                }
+            )
+            .onChange(of: isLogViewerExpanded) { _, expanded in
+                HapticFeedback.light()
+                if expanded {
+                    reloadLiveLogs()
+                }
+            }
+        }
+    }
+
+    private var backupCard: some View {
+        SettingsCard(
+            title: state.t("setting.backup.title"),
+            subtitle: state.t("setting.backup.desc"),
+            symbolName: "externaldrive.badge.timemachine",
+            accent: .indigo
+        ) {
+            HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
+                Button {
+                    state.exportBackupInteractive()
+                } label: {
+                    Label(state.t("common.export"), systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(MacRaySecondaryButtonStyle(size: .compact, fullWidth: true))
+
+                Button {
+                    state.importBackupInteractive()
+                } label: {
+                    Label(state.t("common.import"), systemImage: "square.and.arrow.down")
+                }
+                .buttonStyle(MacRaySecondaryButtonStyle(size: .compact, fullWidth: true))
+            }
+        }
+    }
+
+    private func reloadLiveLogs() {
+        let filterErrors = showErrorsAndWarningsOnly
+        Task {
+            let fetched = await state.fetchRecentLogLines(errorsOnly: filterErrors, limit: 80)
+            await MainActor.run {
+                liveLogLines = fetched.reversed()
+            }
+        }
+    }
+
+    private var subscriptionAndAccessCard: some View {
+        let entitlement = state.ecosystemEntitlement
+        let hasActivePro = entitlement?.isCurrentlyValid == true
+        let isCloudActive = state.cloudSyncMode == .cloudKitPrivateDB
+
+        let planTitle: String = {
+            if let entitlement, hasActivePro {
+                let planLabel: String = {
+                    switch entitlement.plan.lowercased() {
+                    case "yearly", "annual":
+                        return state.tr(en: "Yearly", ru: "Годовая", th: "รายปี")
+                    case "monthly":
+                        return state.tr(en: "Monthly", ru: "Месячная", th: "รายเดือน")
+                    default:
+                        return entitlement.plan.capitalized
+                    }
+                }()
+                return "MacRay Pro · \(planLabel)"
+            }
+            return state.tr(
+                en: "MacRay macOS · Offline + BYOK",
+                ru: "MacRay macOS · Офлайн + BYOK",
+                th: "MacRay macOS · ออฟไลน์ + BYOK"
+            )
+        }()
+
+        let badgeTitle = hasActivePro
+            ? "PRO"
+            : state.tr(en: "Free · BYOK", ru: "Базовый · BYOK", th: "ฟรี · BYOK")
+        let badgeColor: Color = hasActivePro ? .green : .cyan
+
+        let detailText: String = {
+            if let entitlement, hasActivePro {
+                if let expiry = entitlement.expirationDate {
+                    let fmt = DateFormatter()
+                    fmt.locale = Locale(identifier: state.localizer.languageCode)
+                    fmt.dateStyle = .medium
+                    fmt.timeStyle = .none
+                    let dateStr = fmt.string(from: expiry)
+                    return state.tr(
+                        en: "Unified subscription synced with MacRay Mobile (active until \(dateStr)). Cloud sync, AI cascade, and presets are active.",
+                        ru: "Единая подписка синхронизирована с MacRay Mobile (активна до \(dateStr)). Облачная синхронизация, каскад ИИ и пресеты активны.",
+                        th: "ซิงค์สมาชิกกับ MacRay Mobile แล้ว (ใช้งานได้ถึง \(dateStr)) พร้อมซิงค์คลาวด์และลำดับ AI"
+                    )
+                }
+                return state.tr(
+                    en: "Unified MacRay Pro subscription is synced with MacRay Mobile across dictionary, history, tones, and AI keys.",
+                    ru: "Единая подписка MacRay Pro синхронизирована с MacRay Mobile: словарь, история, тоны и ключи ИИ едины.",
+                    th: "ซิงค์สมาชิก MacRay Pro กับ MacRay Mobile ทั้งพจนานุกรม ประวัติ โทน และคีย์ AI"
+                )
+            }
+            return state.tr(
+                en: "On macOS, Apple Offline, Apple Intelligence, and your own BYOK keys (Groq, Gemini, OpenRouter, etc.) work freely. Sign in with Apple ID to sync with MacRay Mobile.",
+                ru: "На macOS Apple Offline, Apple Intelligence и ваши собственные ключи (Groq, Gemini, OpenRouter и др.) работают свободно. Войдите с Apple ID для синхронизации с MacRay Mobile.",
+                th: "บน macOS คุณสามารถใช้ Apple Offline, Apple Intelligence และคีย์ BYOK ของคุณเองได้ฟรี ลงชื่อเข้าด้วย Apple ID เพื่อซิงค์กับ MacRay Mobile"
+            )
+        }()
+
+        return SettingsCard(
+            title: state.tr(
+                en: "Subscription & Access Status",
+                ru: "Подписка и статус доступа",
+                th: "สถานะสมาชิกและการเข้าถึง"
+            ),
+            symbolName: hasActivePro ? "checkmark.seal.fill" : "sparkles",
+            accent: badgeColor
+        ) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(planTitle)
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+
+                    Text(
+                        isCloudActive
+                            ? state.tr(
+                                en: "Ecosystem status: CloudKit active",
+                                ru: "Статус экосистемы: CloudKit активен",
+                                th: "สถานะระบบนิเวศ: CloudKit ทำงานอยู่"
+                            )
+                            : state.tr(
+                                en: "Ecosystem status: local mode on Mac",
+                                ru: "Статус экосистемы: локальный режим на Mac",
+                                th: "สถานะระบบนิเวศ: โหมดในเครื่องบน Mac"
+                            )
+                    )
+                    .font(.system(size: 12))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                }
+
+                Spacer(minLength: 8)
+
+                Text(badgeTitle)
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundStyle(badgeColor)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(badgeColor.opacity(0.16)))
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+
+            Text(detailText)
+                .font(.system(size: 12.5))
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let manageURL = URL(string: hasActivePro ? "https://apps.apple.com/account/subscriptions" : "https://kingkemal.github.io/MacRay/") {
+                HStack(spacing: MacRayLayoutMetrics.buttonSpacing) {
+                    Button {
+                        HapticFeedback.light()
+                        NSWorkspace.shared.open(manageURL)
+                    } label: {
+                        Label(
+                            hasActivePro
+                                ? state.tr(en: "Manage Subscription ↗", ru: "Управление подпиской ↗", th: "จัดการการสมัครสมาชิก ↗")
+                                : state.tr(en: "Learn About Ecosystem ↗", ru: "Подробнее об экосистеме ↗", th: "ดูข้อมูลระบบนิเวศ ↗"),
+                            systemImage: hasActivePro ? "creditcard" : "safari"
+                        )
+                    }
+                    .buttonStyle(MacRaySecondaryButtonStyle(size: .compact))
+                }
+            }
+        }
+    }
+
+    private var ecosystemAccountAndSyncCard: some View {
+        let isCloudActive = state.cloudSyncMode == .cloudKitPrivateDB
+        return SettingsCard(
+            title: state.tr(
+                en: "iCloud Ecosystem & Sign in with Apple",
+                ru: "Экосистема iCloud и Sign in with Apple",
+                th: "ระบบซิงค์ iCloud และ Sign in with Apple"
+            ),
+            symbolName: isCloudActive ? "icloud.fill" : "internaldrive.fill",
+            accent: .cyan
+        ) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        switch state.appleAuth.authState {
+                        case .signedIn(let userID, _, _):
+                            Text(state.tr(en: "Apple ID Signed In", ru: "Apple ID подключён", th: "ลงชื่อเข้า Apple ID แล้ว"))
+                                .font(.system(size: 14.5, weight: .semibold))
+                                .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                            Text("ID: \(userID.prefix(10))…")
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                        case .signedOut:
+                            Text(state.tr(en: "Sign in with Apple ID", ru: "Войдите через Apple ID", th: "ลงชื่อเข้าด้วย Apple ID"))
+                                .font(.system(size: 14.5, weight: .semibold))
+                        case .entitlementUnavailable:
+                            Text(
+                                state.tr(
+                                    en: "Local Mode (Personal Signing)",
+                                    ru: "Локальный режим (Personal подпись)",
+                                    th: "โหมดในเครื่อง (Personal Signing)"
+                                )
+                            )
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.orange)
+                        }
+
+                        Text(isCloudActive ? "CloudKit" : state.tr(en: "Local", ru: "Локально", th: "ในเครื่อง"))
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(isCloudActive ? Color.green : Color.orange)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2.5)
+                            .background(Capsule().fill((isCloudActive ? Color.green : Color.orange).opacity(0.15)))
+                    }
+
+                    Text(
+                        state.appleAuth.authState == .entitlementUnavailable
+                            ? state.tr(
+                                en: "Paid Apple Developer Team & provisioning profile required for CloudKit and Sign in with Apple.",
+                                ru: "Для CloudKit и Sign in with Apple требуется платный Apple Developer Team и профиль подписи.",
+                                th: "ต้องใช้บัญชีนักพัฒนา Apple แบบชำระเงินสำหรับ CloudKit และ Sign in with Apple"
+                            )
+                            : state.tr(
+                                en: "Sync dictionary, history, tones, API keys & subscription status with MacRay Mobile.",
+                                ru: "Синхронизация словаря, истории, тонов, API-ключей и подписки с MacRay Mobile.",
+                                th: "ซิงค์พจนานุกรม ประวัติ โทน API Key และสถานะสมาชิกกับ MacRay Mobile"
+                            )
+                    )
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                    if let syncedAt = state.lastEcosystemSyncDate {
+                        let fmt = DateFormatter()
+                        let _ = { fmt.dateFormat = "HH:mm:ss" }()
+                        Text(
+                            state.tr(
+                                en: "Last synced: \(fmt.string(from: syncedAt))",
+                                ru: "Последняя синхронизация: \(fmt.string(from: syncedAt))",
+                                th: "ซิงค์ล่าสุด: \(fmt.string(from: syncedAt))"
+                            )
+                        )
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                if state.appleAuth.isSignedIn {
+                    Button(state.tr(en: "Sign Out", ru: "Выйти", th: "ออกจากระบบ")) {
+                        state.signOutFromApple()
+                    }
+                    .buttonStyle(MacRaySecondaryButtonStyle(size: .compact))
+                } else {
+                    Button {
+                        state.signInWithApple()
+                    } label: {
+                        Label(
+                            state.tr(en: "Sign in with Apple", ru: "Войти с Apple", th: "ลงชื่อเข้าด้วย Apple"),
+                            systemImage: "apple.logo"
+                        )
+                    }
+                    .buttonStyle(MacRayPrimaryButtonStyle(size: .compact))
+                    .disabled(state.appleAuth.authState == .entitlementUnavailable)
+                }
+            }
+
+            SettingsCardDivider()
+
+            HStack {
+                Toggle(isOn: $state.iCloudSyncEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(state.tr(en: "Sync with MacRay Mobile", ru: "Синхронизация с MacRay Mobile", th: "ซิงค์กับ MacRay Mobile"))
+                            .font(.system(size: 13.5, weight: .medium))
+                        Text(
+                            state.tr(
+                                en: "Dictionary (LWW), history, tones & AI keys (excluding local Ollama).",
+                                ru: "Словарь (LWW), история, тоны и ключи ИИ (кроме локального Ollama).",
+                                th: "พจนานุกรม (LWW) ประวัติ โทน และคีย์ AI (ยกเว้น Ollama ในเครื่อง)"
+                            )
+                        )
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    }
+                }
+                .toggleStyle(.switch)
+
+                Spacer(minLength: 10)
+
+                Button {
+                    state.syncEcosystemNow()
+                } label: {
+                    if state.isSyncingCloud {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label(
+                            state.tr(en: "Sync Now", ru: "Синхронизировать", th: "ซิงค์ตอนนี้"),
+                            systemImage: "arrow.triangle.2.circlepath"
+                        )
+                    }
+                }
+                .buttonStyle(MacRaySecondaryButtonStyle(size: .compact))
+                .disabled(state.isSyncingCloud || !state.iCloudSyncEnabled)
+            }
+        }
+    }
+}
+
+// MARK: - Inline Per-App Rules & Personal Dictionary (`Раскладка`)
 
 struct PerAppRulesInlineContent: View {
     @Bindable var state: MacRayAppState
@@ -2105,9 +2184,11 @@ struct PerAppRulesInlineContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(
-                state.localizer.languageCode == "ru"
-                    ? "Отключайте автопереключение для терминалов, IDE и игр. Поля паролей всегда защищены во всех приложениях."
-                    : "Disable Auto-Switch per application (Terminal, Xcode, IDEs, games). Password fields are always protected everywhere."
+                state.tr(
+                    en: "Disable Auto-Switch per application (Terminal, Xcode, IDEs, games). Password fields are always protected everywhere.",
+                    ru: "Отключайте автопереключение для терминалов, IDE и игр. Поля паролей всегда защищены во всех приложениях.",
+                    th: "ปิดการสลับแป้นพิมพ์อัตโนมัติในบางแอป (เช่น Terminal, IDE หรือเกม) ช่องรหัสผ่านได้รับการป้องกันเสมอ"
+                )
             )
             .font(.system(size: 13))
             .foregroundStyle(.secondary)
@@ -2115,11 +2196,14 @@ struct PerAppRulesInlineContent: View {
 
             HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
                 TextField("Bundle ID (e.g. com.jetbrains.intellij)", text: $newBundleID)
-                    .font(.system(size: 14))
+                    .font(.system(size: 13.5))
                     .textFieldStyle(.roundedBorder)
-                TextField(state.localizer.languageCode == "ru" ? "Название приложения" : "App Name", text: $newAppName)
-                    .font(.system(size: 14))
-                    .textFieldStyle(.roundedBorder)
+                TextField(
+                    state.tr(en: "App Name", ru: "Название приложения", th: "ชื่อแอป"),
+                    text: $newAppName
+                )
+                .font(.system(size: 13.5))
+                .textFieldStyle(.roundedBorder)
                 Button(state.t("common.add")) {
                     let bid = newBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
                     let name = newAppName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2133,31 +2217,34 @@ struct PerAppRulesInlineContent: View {
                     newBundleID = ""
                     newAppName = ""
                 }
-                .buttonStyle(PrimaryPillButtonStyle(minWidth: 100, height: MacRayLayoutMetrics.settingsButtonHeight))
+                .buttonStyle(MacRayPrimaryButtonStyle(size: .compact, minWidth: 96))
             }
 
             ForEach($state.settings.appRules) { $rule in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .center, spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(rule.appName).font(.system(size: 14.5, weight: .semibold))
-                            Text(rule.bundleIdentifier).font(.system(size: 13, design: .monospaced)).foregroundStyle(.secondary)
+                            Text(rule.appName).font(.system(size: 14, weight: .semibold))
+                            Text(rule.bundleIdentifier).font(.system(size: 12.5, design: .monospaced)).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Toggle(state.localizer.languageCode == "ru" ? "Отключить автопереключение" : "Disable Auto-Switch", isOn: $rule.disableAutoSwitch)
-                            .toggleStyle(.checkbox)
-                            .font(.system(size: 13.5))
+                        Toggle(
+                            state.tr(en: "Disable Auto-Switch", ru: "Отключить автопереключение", th: "ปิดการสลับอัตโนมัติ"),
+                            isOn: $rule.disableAutoSwitch
+                        )
+                        .toggleStyle(.checkbox)
+                        .font(.system(size: 13))
                         Button(role: .destructive) {
                             HapticFeedback.light()
                             state.settings.appRules.removeAll { $0.bundleIdentifier == rule.bundleIdentifier }
                         } label: {
                             Image(systemName: "trash")
                         }
-                        .buttonStyle(CleanIconButtonStyle(tint: .red, diameter: MacRayLayoutMetrics.settingsButtonHeight))
+                        .buttonStyle(MacRayIconButtonStyle(diameter: MacRayLayoutMetrics.settingsButtonHeight, isDestructive: true))
                     }
                 }
                 .padding(.vertical, 4)
-                Divider()
+                SettingsCardDivider()
             }
         }
     }
@@ -2171,9 +2258,11 @@ struct DictionaryInlineContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(
-                state.localizer.languageCode == "ru"
-                    ? "Слова в локальном словаре исключений никогда не изменяются при автопереключении раскладки. Хранятся только локально в dictionary.json."
-                    : "Words in your local exceptions dictionary are never altered by Auto-Switch. Stored strictly locally in dictionary.json."
+                state.tr(
+                    en: "Words in your local exceptions dictionary are never altered by Auto-Switch and are preserved in translations.",
+                    ru: "Слова в словаре исключений никогда не изменяются при автопереключении раскладки и сохраняются при переводе.",
+                    th: "คำในพจนานุกรมยกเว้นจะไม่ถูกเปลี่ยนโดยระบบสลับแป้นพิมพ์และคงรูปเดิมเมื่อแปลภาษา"
+                )
             )
             .font(.system(size: 13))
             .foregroundStyle(.secondary)
@@ -2181,30 +2270,35 @@ struct DictionaryInlineContent: View {
 
             HStack(alignment: .center, spacing: MacRayLayoutMetrics.buttonSpacing) {
                 TextField(
-                    state.localizer.languageCode == "ru" ? "Новое слово-исключение…" : "New exception word…",
+                    state.tr(en: "New exception word…", ru: "Новое слово-исключение…", th: "เพิ่มคำยกเว้นใหม่…"),
                     text: $newWord
                 )
-                .font(.system(size: 14))
+                .font(.system(size: 13.5))
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(addCurrentWord)
 
                 Button(state.t("common.add"), action: addCurrentWord)
-                    .buttonStyle(PrimaryPillButtonStyle(minWidth: 100, height: MacRayLayoutMetrics.settingsButtonHeight))
+                    .buttonStyle(MacRayPrimaryButtonStyle(size: .compact, minWidth: 96))
             }
 
             if state.customDictionaryWords.isEmpty {
-                Text(state.localizer.languageCode == "ru"
-                     ? "Пока нет пользовательских слов. Нажмите \(state.settings.quickAddDictionaryHotkey.displayString) в любом приложении."
-                     : "No custom words yet. Press \(state.settings.quickAddDictionaryHotkey.displayString) in any app to quick-add.")
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 8)
+                let key = state.settings.quickAddDictionaryHotkey.displayString
+                Text(
+                    state.tr(
+                        en: "No custom words yet. Press \(key) in any app to quick-add.",
+                        ru: "Пока нет пользовательских слов. Нажмите \(key) в любом приложении.",
+                        th: "ยังไม่มีคำที่กำหนดเอง กด \(key) ในแอปใดก็ได้เพื่อเพิ่มอย่างรวดเร็ว"
+                    )
+                )
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+                .padding(.vertical, 6)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
                     ForEach(state.customDictionaryWords, id: \.self) { word in
                         HStack(spacing: 8) {
                             Text(word)
-                                .font(.system(size: 14, design: .monospaced))
+                                .font(.system(size: 13.5, design: .monospaced))
                                 .lineLimit(1)
                             Spacer(minLength: 2)
                             Button {
@@ -2234,46 +2328,49 @@ struct DictionaryInlineContent: View {
     }
 }
 
-// MARK: - 6. About Developer (KMLD MUSIC LAB) — Strictly Clean Public Info
+// MARK: - 6. About Creator & Program (`Об авторе` — Block 8 Clean Brand Redesign)
 
 struct AboutCreatorMacView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
 
-    private var isRU: Bool { state.localizer.languageCode == "ru" }
     private let youtubeURL = URL(string: "https://www.youtube.com/@KMLDMusicLab")
     private let websiteURL = URL(string: "https://kingkemal.github.io/MacRay/")
+    private let githubURL = URL(string: "https://github.com/KingKemal/MacRay")
     private let privacyURL = URL(string: "https://kingkemal.github.io/MacRay/privacy.html")
     private let termsURL = URL(string: "https://kingkemal.github.io/MacRay/terms.html")
 
     var body: some View {
-        // Hero Studio & Creator Identity Card
-        GlassSectionCard(title: nil, symbolName: nil, accent: .cyan) {
-            VStack(spacing: 14) {
+        // 1. Clean Hero Brand Header — ONE prominent avatar/emblem + crisp typography (zero overlapping small badges)
+        SettingsCard(accent: .cyan) {
+            VStack(spacing: 12) {
                 ZStack {
                     Circle()
                         .fill(
                             RadialGradient(
-                                colors: [Color.cyan.opacity(colorScheme == .dark ? 0.28 : 0.18), Color.clear],
+                                colors: [
+                                    Color.cyan.opacity(colorScheme == .dark ? 0.26 : 0.16),
+                                    Color.clear,
+                                ],
                                 center: .center,
-                                startRadius: 24,
-                                endRadius: 68
+                                startRadius: 28,
+                                endRadius: 74
                             )
                         )
-                        .frame(width: 118, height: 118)
+                        .frame(width: 126, height: 126)
 
                     Image("CreatorAvatar")
                         .resizable()
                         .scaledToFill()
-                        .frame(width: 96, height: 96)
+                        .frame(width: 104, height: 104)
                         .clipShape(Circle())
                         .overlay(
                             Circle()
                                 .strokeBorder(
                                     LinearGradient(
                                         colors: [
-                                            Color.white.opacity(colorScheme == .dark ? 0.45 : 0.90),
-                                            Color.cyan.opacity(0.55)
+                                            Color.white.opacity(colorScheme == .dark ? 0.45 : 0.92),
+                                            Color.cyan.opacity(0.58),
                                         ],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
@@ -2281,79 +2378,42 @@ struct AboutCreatorMacView: View {
                                     lineWidth: 2
                                 )
                         )
-                        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 10, x: 0, y: 4)
+                        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.34 : 0.12), radius: 10, x: 0, y: 4)
                 }
 
-                VStack(spacing: 8) {
-                    HStack(spacing: 10) {
-                        Image("MacRayBrandIcon")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 34, height: 34)
-                            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.30 : 0.12), radius: 4, x: 0, y: 2)
-
-                        Image("KMLDLogo")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(height: 30)
-                            .accessibilityLabel("KMLD MUSIC LAB")
-                    }
-
+                VStack(spacing: 5) {
                     Text("KMLD MUSIC LAB")
-                        .font(.system(size: 19, weight: .bold))
-                        .tracking(0.8)
+                        .font(.system(size: 20, weight: .bold))
+                        .tracking(1.0)
                         .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
 
-                    Text(isRU ? "Разработчик MacRay · macOS & iOS" : "Creator of MacRay · macOS & iOS")
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    Text(
+                        state.tr(
+                            en: "Creator of the MacRay Ecosystem · macOS & iOS",
+                            ru: "Разработчик экосистемы MacRay · macOS и iOS",
+                            th: "ผู้พัฒนาระบบนิเวศ MacRay · macOS และ iOS"
+                        )
+                    )
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
         }
 
-        // Official Links Card (YouTube & Project Website)
-        GlassSectionCard(
-            title: isRU ? "Официальные каналы" : "Official Links",
-            symbolName: "globe",
-            accent: .blue
-        ) {
-            VStack(spacing: 10) {
-                if let youtubeURL {
-                    externalLinkRow(
-                        title: isRU ? "YouTube-канал KMLD MUSIC LAB" : "KMLD MUSIC LAB on YouTube",
-                        subtitle: "@KMLDMusicLab",
-                        symbolName: "play.rectangle.fill",
-                        gradientColors: [Color.red, Color(red: 0.78, green: 0.08, blue: 0.14)],
-                        url: youtubeURL
-                    )
-                }
-
-                Divider()
-
-                if let websiteURL {
-                    externalLinkRow(
-                        title: isRU ? "Официальный сайт MacRay" : "Official MacRay Website",
-                        subtitle: isRU ? "Документация, релизы и описание экосистемы" : "Documentation, releases & ecosystem overview",
-                        symbolName: "safari.fill",
-                        gradientColors: [.cyan, .blue],
-                        url: websiteURL
-                    )
-                }
-            }
-        }
-
-        // Local API Keys (BYOK) & Privacy Card
-        GlassSectionCard(
-            title: isRU ? "Локальные ключи (BYOK) и приватность" : "Local API Keys (BYOK) & Privacy",
-            symbolName: "lock.shield.fill",
-            accent: .green
+        // 2. About the Project Card (`О проекте`)
+        SettingsCard(
+            title: state.tr(en: "About the Project", ru: "О проекте", th: "เกี่ยวกับโปรเจกต์"),
+            symbolName: "sparkles",
+            accent: .teal
         ) {
             Text(
-                isRU
-                    ? "Ваши API-ключи хранятся в macOS Keychain, а офлайн-перевод Apple и автопереключение раскладки работают полностью локально на вашем Mac без телеметрии, рекламы и наценок на токены."
-                    : "Your API keys stay in macOS Keychain, while Apple Offline translation and keyboard layout auto-switching run 100% locally on your Mac with zero telemetry, zero ads, and zero token markup."
+                state.tr(
+                    en: "MacRay unites an instant AI & offline translator with a privacy-first keyboard layout auto-switcher in a 120Hz Liquid Glass interface. Powered by the shared MacRayCore engine, your tones, refinements, dictionary, and keys stay consistent across macOS and MacRay Mobile.",
+                    ru: "MacRay объединяет мгновенный ИИ- и офлайн-переводчик с локальным автопереключателем раскладки в 120 Гц интерфейсе Liquid Glass. Общее ядро MacRayCore синхронизирует тоны, доработки, словарь и ключи между macOS и MacRay Mobile.",
+                    th: "MacRay ผสานนักแปลภาษา AI และออฟไลน์เข้ากับตัวสลับผังแป้นพิมพ์อัตโนมัติในดีไซน์ Liquid Glass 120Hz โดยใช้แกนกลาง MacRayCore ร่วมกันระหว่าง macOS และ MacRay Mobile"
+                )
             )
             .font(.system(size: 13))
             .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
@@ -2361,119 +2421,199 @@ struct AboutCreatorMacView: View {
             .fixedSize(horizontal: false, vertical: true)
         }
 
-        // Version & Legal Card
-        GlassSectionCard(
-            title: isRU ? "Версия и правовая информация" : "Version & Legal",
+        // 3. Official Channels Card (`Официальные каналы`)
+        SettingsCard(
+            title: state.tr(en: "Official Channels", ru: "Официальные каналы", th: "ช่องทางอย่างเป็นทางการ"),
+            symbolName: "globe",
+            accent: .blue
+        ) {
+            VStack(spacing: 10) {
+                if let youtubeURL {
+                    channelButtonRow(
+                        title: state.tr(
+                            en: "KMLD MUSIC LAB on YouTube",
+                            ru: "YouTube-канал KMLD MUSIC LAB",
+                            th: "ช่อง YouTube ของ KMLD MUSIC LAB"
+                        ),
+                        subtitle: "@KMLDMusicLab",
+                        actionLabel: state.tr(en: "Open ↗", ru: "Открыть ↗", th: "เปิด ↗"),
+                        symbolName: "play.rectangle.fill",
+                        gradientColors: [Color.red, Color(red: 0.78, green: 0.08, blue: 0.14)],
+                        url: youtubeURL
+                    )
+                }
+
+                SettingsCardDivider()
+
+                if let websiteURL {
+                    channelButtonRow(
+                        title: state.tr(
+                            en: "Official MacRay Website",
+                            ru: "Официальный сайт MacRay",
+                            th: "เว็บไซต์ทางการของ MacRay"
+                        ),
+                        subtitle: state.tr(
+                            en: "kingkemal.github.io/MacRay — releases, demo & ecosystem guide",
+                            ru: "kingkemal.github.io/MacRay — релизы, демо и обзор экосистемы",
+                            th: "kingkemal.github.io/MacRay — รีลีส เดโม และคู่มือระบบนิเวศ"
+                        ),
+                        actionLabel: state.tr(en: "Visit ↗", ru: "Перейти ↗", th: "เยี่ยมชม ↗"),
+                        symbolName: "safari.fill",
+                        gradientColors: [.cyan, .blue],
+                        url: websiteURL
+                    )
+                }
+
+                if let githubURL {
+                    SettingsCardDivider()
+
+                    channelButtonRow(
+                        title: state.tr(
+                            en: "GitHub Repository & Releases",
+                            ru: "Репозиторий и релизы на GitHub",
+                            th: "ซอร์สโค้ดและรีลีสบน GitHub"
+                        ),
+                        subtitle: "github.com/KingKemal/MacRay",
+                        actionLabel: "GitHub ↗",
+                        symbolName: "chevron.left.forwardslash.chevron.right",
+                        gradientColors: [Color(red: 0.22, green: 0.25, blue: 0.32), Color(red: 0.12, green: 0.14, blue: 0.20)],
+                        url: githubURL
+                    )
+                }
+            }
+        }
+
+        // 4. Privacy & Local Keys (BYOK) Card (`Приватность и локальные ключи (BYOK)`)
+        SettingsCard(
+            title: state.tr(
+                en: "Privacy & Local Keys (BYOK)",
+                ru: "Приватность и локальные ключи (BYOK)",
+                th: "ความเป็นส่วนตัวและคีย์ในเครื่อง (BYOK)"
+            ),
+            symbolName: "lock.shield.fill",
+            accent: .green
+        ) {
+            Text(
+                state.tr(
+                    en: "Your API keys stay encrypted in macOS Keychain. Apple Offline translation, Apple Intelligence, and keyboard layout auto-switching run 100% locally on your Mac with zero telemetry, zero ads, and zero token markup.",
+                    ru: "Ваши API-ключи защищены в связке ключей macOS Keychain. Системный перевод Apple Offline, Apple Intelligence и автопереключение раскладки работают полностью локально на вашем Mac — без телеметрии, рекламы и наценок на токены.",
+                    th: "API Key ของคุณถูกเข้ารหัสไว้ใน macOS Keychain ส่วนการแปล Apple Offline, Apple Intelligence และการสลับแป้นพิมพ์ทำงานในเครื่อง 100% โดยไม่มีโฆษณาและไม่เก็บข้อมูลการใช้งาน"
+                )
+            )
+            .font(.system(size: 13))
+            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+            .lineSpacing(2.5)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+
+        // 5. Version & Legal Card (`Версия и правовая информация`)
+        SettingsCard(
+            title: state.tr(
+                en: "Version & Legal Information",
+                ru: "Версия и правовая информация",
+                th: "เวอร์ชันและข้อมูลทางกฎหมาย"
+            ),
             symbolName: "doc.text.fill",
             accent: .secondary
         ) {
-            VStack(spacing: 10) {
-                HStack {
-                    Label(isRU ? "Версия приложения" : "App Version", systemImage: "app.badge.checkmark")
-                        .font(.system(size: 13.5, weight: .medium))
-                    Spacer()
-                    Text("MacRay v\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild)) · macOS arm64")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                }
-
-                Divider()
-
-                HStack(spacing: MacRayLayoutMetrics.buttonSpacing) {
-                    if let privacyURL {
-                        Button {
-                            HapticFeedback.light()
-                            NSWorkspace.shared.open(privacyURL)
-                        } label: {
-                            Label(isRU ? "Политика конфиденциальности ↗" : "Privacy Policy ↗", systemImage: "hand.raised.fill")
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                        }
-                        .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-                    }
-
-                    if let termsURL {
-                        Button {
-                            HapticFeedback.light()
-                            NSWorkspace.shared.open(termsURL)
-                        } label: {
-                            Label(isRU ? "Условия использования ↗" : "Terms of Use ↗", systemImage: "doc.plaintext")
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                        }
-                        .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-                    }
-                }
-
-                HStack(spacing: MacRayLayoutMetrics.buttonSpacing) {
-                    Button {
-                        HapticFeedback.light()
-                        state.openErrorLogFolder()
-                    } label: {
-                        Label(isRU ? "Папка логов" : "Logs Folder", systemImage: "folder")
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                    }
-                    .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-
-                    Button {
-                        HapticFeedback.light()
-                        state.copyErrorReportToClipboard()
-                    } label: {
-                        Label(isRU ? "Скопировать диагностику" : "Copy Diagnostics", systemImage: "doc.on.clipboard")
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                    }
-                    .buttonStyle(CleanBorderedButtonStyle(fullWidth: true, height: MacRayLayoutMetrics.settingsButtonHeight))
-                }
-
-                Text("© 2026 KMLD MUSIC LAB. All rights reserved.")
-                    .font(.system(size: 11.5, weight: .medium))
+            HStack {
+                Label(
+                    state.tr(en: "App Version", ru: "Версия приложения", th: "เวอร์ชันแอป"),
+                    systemImage: "app.badge.checkmark"
+                )
+                .font(.system(size: 13.5, weight: .medium))
+                Spacer()
+                Text("MacRay v\(AppUpdateConfig.currentVersion) (\(AppUpdateConfig.currentBuild)) · macOS arm64")
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, 2)
             }
+
+            SettingsCardDivider()
+
+            Text(
+                state.tr(
+                    en: "Open-source acknowledgements: Accessibility selection replacement incorporates portions adapted under the MIT License.",
+                    ru: "Открытые компоненты: модуль безопасной подстановки выделения включает фрагменты, адаптированные по лицензии MIT.",
+                    th: "กิตติกรรมประกาศโอเพนซอร์ส: โมดูลแทนที่ข้อความที่เลือกบางส่วนดัดแปลงภายใต้สัญญาอนุญาต MIT"
+                )
+            )
+            .font(.system(size: 12))
+            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+            .fixedSize(horizontal: false, vertical: true)
+
+            SettingsCardDivider()
+
+            HStack(spacing: MacRayLayoutMetrics.buttonSpacing) {
+                if let privacyURL {
+                    Button {
+                        HapticFeedback.light()
+                        NSWorkspace.shared.open(privacyURL)
+                    } label: {
+                        Label(
+                            state.tr(en: "Privacy Policy ↗", ru: "Политика конфиденциальности ↗", th: "นโยบายความเป็นส่วนตัว ↗"),
+                            systemImage: "hand.raised.fill"
+                        )
+                    }
+                    .buttonStyle(MacRaySecondaryButtonStyle(size: .compact, fullWidth: true))
+                }
+
+                if let termsURL {
+                    Button {
+                        HapticFeedback.light()
+                        NSWorkspace.shared.open(termsURL)
+                    } label: {
+                        Label(
+                            state.tr(en: "Terms of Use ↗", ru: "Условия использования ↗", th: "ข้อกำหนดการใช้งาน ↗"),
+                            systemImage: "doc.plaintext"
+                        )
+                    }
+                    .buttonStyle(MacRaySecondaryButtonStyle(size: .compact, fullWidth: true))
+                }
+            }
+
+            Text("© 2026 KMLD MUSIC LAB. All rights reserved.")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.top, 2)
         }
     }
 
-    private func externalLinkRow(
+    private func channelButtonRow(
         title: String,
         subtitle: String,
+        actionLabel: String,
         symbolName: String,
         gradientColors: [Color],
         url: URL
     ) -> some View {
-        Button {
-            HapticFeedback.light()
-            NSWorkspace.shared.open(url)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: symbolName)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                    )
+        HStack(spacing: 12) {
+            Image(systemName: symbolName)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                )
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                    Text(subtitle)
-                        .font(.system(size: 12))
-                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                }
-
-                Spacer()
-
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                    .lineLimit(1)
             }
-            .contentShape(Rectangle())
+
+            Spacer(minLength: 8)
+
+            Button(actionLabel) {
+                HapticFeedback.light()
+                NSWorkspace.shared.open(url)
+            }
+            .buttonStyle(MacRaySecondaryButtonStyle(size: .compact))
         }
-        .buttonStyle(.plain)
     }
 }

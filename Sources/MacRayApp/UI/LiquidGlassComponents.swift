@@ -17,6 +17,13 @@ public enum MacRayLayoutMetrics {
     public static let buttonSpacing: CGFloat = 10
     public static let languageTabHeight: CGFloat = 28
     public static let languageTabCornerRadius: CGFloat = 14
+    public static let toneSegmentHeight: CGFloat = ToneStripLayoutPolicy.segmentHeight
+    public static let toneTrackHorizontalPadding: CGFloat = ToneStripLayoutPolicy.trackHorizontalPadding
+    public static let toneTrackVerticalPadding: CGFloat = ToneStripLayoutPolicy.trackVerticalPadding
+    public static let toneStripHeight: CGFloat = ToneStripLayoutPolicy.trackHeight
+    public static let toneSegmentSpacing: CGFloat = ToneStripLayoutPolicy.segmentSpacing
+    public static let toneSegmentHorizontalPadding: CGFloat = ToneStripLayoutPolicy.segmentHorizontalPadding
+    public static let inlineChipHeight: CGFloat = 26
     public static let windowHeaderHeight: CGFloat = 46
     public static let languageBarHeight: CGFloat = 46
     public static let bottomToolbarHeight: CGFloat = 58
@@ -122,7 +129,8 @@ public struct PrimaryPillButtonStyle: ButtonStyle {
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        TactilePrimaryButtonStyle(fullWidth: fullWidth, minWidth: minWidth, height: height)
+        let size: MacRayButtonControlSize = height <= 30 ? .inline : (height <= 33 ? .compact : .regular)
+        MacRayPrimaryButtonStyle(size: size, fullWidth: fullWidth, minWidth: minWidth)
             .makeBody(configuration: configuration)
     }
 }
@@ -147,8 +155,14 @@ public struct CleanBorderedButtonStyle: ButtonStyle {
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        TactileSecondaryButtonStyle(tint: tintColor, fullWidth: fullWidth, minWidth: minWidth, height: height)
-            .makeBody(configuration: configuration)
+        let size: MacRayButtonControlSize = height <= 30 ? .inline : (height <= 33 ? .compact : .regular)
+        if tintColor == .red {
+            MacRayDestructiveButtonStyle(size: size, fullWidth: fullWidth, minWidth: minWidth)
+                .makeBody(configuration: configuration)
+        } else {
+            MacRaySecondaryButtonStyle(size: size, tint: tintColor, fullWidth: fullWidth, minWidth: minWidth)
+                .makeBody(configuration: configuration)
+        }
     }
 }
 
@@ -163,7 +177,7 @@ public struct CleanIconButtonStyle: ButtonStyle {
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        TactileIconButtonStyle(tint: tintColor, diameter: diameter)
+        MacRayIconButtonStyle(diameter: diameter, isDestructive: tintColor == .red)
             .makeBody(configuration: configuration)
     }
 }
@@ -185,7 +199,7 @@ public struct TopBarIconButtonStyle: ButtonStyle {
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        TactileTopBarIconButtonStyle(width: width, isActive: isActive)
+        MacRayIconButtonStyle(diameter: width, isActive: isActive)
             .makeBody(configuration: configuration)
     }
 }
@@ -256,7 +270,8 @@ public struct DescribedPicker<SelectionValue: Hashable, Content: View>: View {
                 }
                 .labelsHidden()
                 .font(.system(size: 14))
-                .frame(maxWidth: 280)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: 320, alignment: .trailing)
             }
             Text(description)
                 .font(.system(size: 13))

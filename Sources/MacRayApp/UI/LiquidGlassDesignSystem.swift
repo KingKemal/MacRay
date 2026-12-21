@@ -611,6 +611,8 @@ private struct ApplePrimaryGlassButtonBody: View {
         configuration.label
             .font(.system(size: height <= 30 ? 13 : 13.5, weight: .semibold))
             .lineLimit(1)
+            .minimumScaleFactor(fullWidth ? 0.84 : 1.0)
+            .allowsTightening(true)
             .fixedSize(horizontal: !fullWidth, vertical: true)
             .foregroundStyle(Color.white.opacity(isEnabled ? 1.0 : 0.76))
             .padding(.horizontal, MacRayLayoutMetrics.buttonHorizontalPadding)
@@ -703,6 +705,8 @@ private struct AppleSecondaryGlassButtonBody: View {
         configuration.label
             .font(.system(size: height <= 30 ? 13 : 13.5, weight: .medium))
             .lineLimit(1)
+            .minimumScaleFactor(fullWidth ? 0.84 : 1.0)
+            .allowsTightening(true)
             .fixedSize(horizontal: !fullWidth, vertical: true)
             .foregroundStyle(
                 (tintColor ?? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))

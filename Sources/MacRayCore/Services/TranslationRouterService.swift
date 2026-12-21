@@ -436,27 +436,44 @@ public actor TranslationRouterService {
         text: String,
         baseURL: String,
         model: String,
+        languageCode: String = "en",
         now: Date = Date()
     ) -> (allowed: Bool, fallbackReason: String?, shortHint: String?) {
         let remaining = cooldownRemainingSeconds(for: providerKey, now: now)
         if remaining > 0 {
             let secs = Int(ceil(remaining))
-            return (
-                false,
-                "\(providerDisplayName) rate-limit cooldown active (\(secs)s remaining) — using Apple Offline",
-                "\(providerDisplayName) 429 · Offline"
+            let reason = MacRayLocalizer.tr(
+                languageCode: languageCode,
+                en: "\(providerDisplayName) rate-limit cooldown active (\(secs)s remaining) — using Apple Offline",
+                ru: "Пауза лимита \(providerDisplayName) (осталось \(secs) с) — используется Apple Offline",
+                th: "\(providerDisplayName) ติดจำกัดความถี่ (พักอีก \(secs) วินาที) — ใช้ Apple Offline"
             )
+            let short = MacRayLocalizer.tr(
+                languageCode: languageCode,
+                en: "\(providerDisplayName) 429 · Offline",
+                ru: "\(providerDisplayName) лимит · Offline",
+                th: "\(providerDisplayName) 429 · ออฟไลน์"
+            )
+            return (false, reason, short)
         }
         if OpenAICompatibleTranslationService.exceedsProviderPayloadLimit(
             text: text,
             baseURL: baseURL,
             model: model
         ) {
-            return (
-                false,
-                "\(providerDisplayName) payload guard triggered (\(text.count) chars exceeds safe TPM limit) — using Apple Offline",
-                "\(providerDisplayName) 413 · Offline"
+            let reason = MacRayLocalizer.tr(
+                languageCode: languageCode,
+                en: "\(providerDisplayName) payload guard triggered (\(text.count) chars exceeds safe TPM limit) — using Apple Offline",
+                ru: "Защита лимита объёма \(providerDisplayName) (\(text.count) симв. превышает лимит запроса) — используется Apple Offline",
+                th: "ข้อความยาวเกินขีดจำกัด \(providerDisplayName) (\(text.count) ตัวอักษร) — ใช้ Apple Offline"
             )
+            let short = MacRayLocalizer.tr(
+                languageCode: languageCode,
+                en: "\(providerDisplayName) 413 · Offline",
+                ru: "\(providerDisplayName) объём · Offline",
+                th: "\(providerDisplayName) 413 · ออฟไลน์"
+            )
+            return (false, reason, short)
         }
         return (true, nil, nil)
     }
@@ -495,6 +512,7 @@ public actor TranslationRouterService {
         statusCode: Int?,
         serverMessage: String,
         retryAfterSeconds: TimeInterval? = nil,
+        languageCode: String = "en",
         now: Date = Date()
     ) -> (fallbackReason: String, shortHint: String) {
         let cleanMsg = ErrorLogService.redactSensitiveTokens(serverMessage)
@@ -507,37 +525,91 @@ public actor TranslationRouterService {
                 now: now
             )
             return (
-                "\(providerDisplayName) HTTP 429 (cooldown \(secs)s): \(cleanMsg)",
-                "\(providerDisplayName) 429 · Offline"
+                MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "\(providerDisplayName) HTTP 429 (cooldown \(secs)s): \(cleanMsg)",
+                    ru: "\(providerDisplayName) HTTP 429 (пауза \(secs) с): лимит запросов",
+                    th: "\(providerDisplayName) HTTP 429 (พัก \(secs) วินาที): เกินขีดจำกัดคำขอ"
+                ),
+                MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "\(providerDisplayName) 429 · Offline",
+                    ru: "\(providerDisplayName) лимит · Offline",
+                    th: "\(providerDisplayName) 429 · ออฟไลน์"
+                )
             )
         }
         if statusCode == 413 {
             return (
-                "\(providerDisplayName) HTTP 413 (request too large): \(cleanMsg)",
-                "\(providerDisplayName) 413 · Offline"
+                MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "\(providerDisplayName) HTTP 413 (request too large): \(cleanMsg)",
+                    ru: "\(providerDisplayName) HTTP 413: превышен допустимый размер текста",
+                    th: "\(providerDisplayName) HTTP 413: ข้อความยาวเกินขีดจำกัด"
+                ),
+                MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "\(providerDisplayName) 413 · Offline",
+                    ru: "\(providerDisplayName) объём · Offline",
+                    th: "\(providerDisplayName) 413 · ออฟไลน์"
+                )
+            )
+        }
+        if statusCode == 404 {
+            return (
+                MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "\(providerDisplayName) HTTP 404: model not found (\(cleanMsg))",
+                    ru: "\(providerDisplayName) HTTP 404: выбранная модель не найдена",
+                    th: "\(providerDisplayName) HTTP 404: ไม่พบโมเดลที่เลือก"
+                ),
+                "\(providerDisplayName) HTTP 404"
             )
         }
         if statusCode == 401 || statusCode == 403 || lower.contains("invalid_api_key") || lower.contains("api_key_invalid") {
             providerAuthErrorKeys.insert(providerKey)
+            let code = statusCode ?? 401
             return (
-                "\(providerDisplayName) HTTP \(statusCode ?? 401): \(cleanMsg)",
-                "\(providerDisplayName) HTTP \(statusCode ?? 401)"
+                MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "\(providerDisplayName) HTTP \(code): \(cleanMsg)",
+                    ru: "\(providerDisplayName) HTTP \(code): ошибка ключа или доступа к API",
+                    th: "\(providerDisplayName) HTTP \(code): คีย์ไม่ถูกต้องหรือไม่มีสิทธิ์เข้าถึง API"
+                ),
+                "\(providerDisplayName) HTTP \(code)"
             )
         }
         if let statusCode, [500, 502, 503, 504].contains(statusCode) {
             let until = now.addingTimeInterval(Self.serverTransientCooldownSeconds)
             providerCooldownUntil[providerKey] = max(providerCooldownUntil[providerKey] ?? .distantPast, until)
+            let secs = Int(Self.serverTransientCooldownSeconds)
             return (
-                "\(providerDisplayName) HTTP \(statusCode) (cooldown \(Int(Self.serverTransientCooldownSeconds))s): \(cleanMsg)",
+                MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "\(providerDisplayName) HTTP \(statusCode) (cooldown \(secs)s): \(cleanMsg)",
+                    ru: "\(providerDisplayName) HTTP \(statusCode) (пауза \(secs) с): временная ошибка сервера",
+                    th: "\(providerDisplayName) HTTP \(statusCode) (พัก \(secs) วินาที): เซิร์ฟเวอร์ขัดข้องชั่วคราว"
+                ),
                 "\(providerDisplayName) HTTP \(statusCode)"
             )
         }
         if lower.contains("timed out") || lower.contains("timeout") {
             let until = now.addingTimeInterval(Self.timeoutCooldownSeconds)
             providerCooldownUntil[providerKey] = max(providerCooldownUntil[providerKey] ?? .distantPast, until)
+            let secs = Int(Self.timeoutCooldownSeconds)
             return (
-                "\(providerDisplayName) timeout (cooldown \(Int(Self.timeoutCooldownSeconds))s): \(cleanMsg)",
-                "\(providerDisplayName) timeout"
+                MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "\(providerDisplayName) timeout (cooldown \(secs)s): \(cleanMsg)",
+                    ru: "\(providerDisplayName) таймаут ответа (пауза \(secs) с)",
+                    th: "\(providerDisplayName) หมดเวลาเชื่อมต่อ (พัก \(secs) วินาที)"
+                ),
+                MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "\(providerDisplayName) timeout",
+                    ru: "\(providerDisplayName) таймаут",
+                    th: "\(providerDisplayName) หมดเวลา"
+                )
             )
         }
         if let statusCode {
@@ -547,8 +619,18 @@ public actor TranslationRouterService {
             )
         }
         return (
-            "\(providerDisplayName) offline: \(cleanMsg)",
-            "\(providerDisplayName) offline"
+            MacRayLocalizer.tr(
+                languageCode: languageCode,
+                en: "\(providerDisplayName) offline: \(cleanMsg)",
+                ru: "\(providerDisplayName) недоступен: резервный режим",
+                th: "\(providerDisplayName) ออฟไลน์: ใช้ระบบสำรอง"
+            ),
+            MacRayLocalizer.tr(
+                languageCode: languageCode,
+                en: "\(providerDisplayName) offline",
+                ru: "\(providerDisplayName) офлайн",
+                th: "\(providerDisplayName) ออฟไลน์"
+            )
         )
     }
 
@@ -729,13 +811,24 @@ public actor TranslationRouterService {
             }
             if let earliest = cooldowns.min(by: { $0.1 < $1.1 }) {
                 let detail = cooldowns.map { "\($0.0.shortPillName) \($0.1)s" }.joined(separator: ", ")
-                let shortHint = isRU ? "Пауза ИИ (\(earliest.1) с) · Offline" : "AI cooldown (\(earliest.1)s) · Offline"
+                let shortHint = MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "AI cooldown (\(earliest.1)s) · Offline",
+                    ru: "Пауза ИИ (\(earliest.1) с) · Offline",
+                    th: "พัก AI (\(earliest.1) วินาที) · ออฟไลน์"
+                )
+                let localizedDetail = MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "All AI providers on cooldown (\(detail)) — using Apple Offline",
+                    ru: "Все ИИ-провайдеры на паузе (\(detail)) — используется Apple Offline",
+                    th: "ผู้ให้บริการ AI ทั้งหมดอยู่ระหว่างพัก (\(detail)) — ใช้ Apple Offline"
+                )
                 return CascadeExecutionOutcome(
                     translatedText: nil,
                     usedProvider: nil,
                     engineSource: .appleOffline,
                     fallbackShortHint: shortHint,
-                    fallbackDetail: "All AI providers on cooldown (\(detail)) — using Apple Offline",
+                    fallbackDetail: localizedDetail,
                     updatedVerificationStates: updatedStates
                 )
             }
@@ -771,11 +864,21 @@ public actor TranslationRouterService {
                 baseURL: item.baseURL,
                 model: item.model
             ) {
-                let reason = "\(item.provider.shortPillName) HTTP 413 guard (\(userText.count) chars)"
+                let reason = MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "\(item.provider.shortPillName) payload guard (\(userText.count) chars)",
+                    ru: "Защита объёма \(item.provider.shortPillName) (\(userText.count) симв.)",
+                    th: "ข้อความเกินขีดจำกัด \(item.provider.shortPillName) (\(userText.count) ตัวอักษร)"
+                )
                 failureReasons.append(reason)
-                firstShortHint = firstShortHint ?? "\(item.provider.shortPillName) 413 · Offline"
+                firstShortHint = firstShortHint ?? MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "\(item.provider.shortPillName) 413 · Offline",
+                    ru: "\(item.provider.shortPillName) объём · Offline",
+                    th: "\(item.provider.shortPillName) 413 · ออฟไลน์"
+                )
                 if firstSkipped == nil {
-                    firstSkipped = (item.provider, isRU ? "объём" : "size")
+                    firstSkipped = (item.provider, MacRayLocalizer.tr(languageCode: languageCode, en: "size", ru: "объём", th: "ขนาด"))
                 }
                 continue
             }
@@ -797,9 +900,12 @@ public actor TranslationRouterService {
                     if let skipped = firstSkipped, skipped.provider != item.provider {
                         didFallbackAI = true
                         shortHint = "\(skipped.provider.shortPillName) → \(item.provider.shortPillName)"
-                        detail = isRU
-                            ? "Резервный переход: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(item.provider.shortPillName)"
-                            : "Auto-fallback: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(item.provider.shortPillName)"
+                        detail = MacRayLocalizer.tr(
+                            languageCode: languageCode,
+                            en: "Auto-fallback: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(item.provider.shortPillName)",
+                            ru: "Резервный переход: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(item.provider.shortPillName)",
+                            th: "สลับอัตโนมัติ: \(skipped.provider.shortPillName) (\(skipped.reason)) → \(item.provider.shortPillName)"
+                        )
                     }
                     return CascadeExecutionOutcome(
                         translatedText: out,
@@ -829,16 +935,18 @@ public actor TranslationRouterService {
                     statusCode: code,
                     serverMessage: providerErr.serverMessage,
                     retryAfterSeconds: providerErr.retryAfterSeconds,
+                    languageCode: languageCode,
                     now: Date()
                 )
                 failureReasons.append(recorded.fallbackReason)
                 firstShortHint = firstShortHint ?? recorded.shortHint
                 if firstSkipped == nil {
                     let reasonTag: String = {
-                        if code == 429 { return isRU ? "лимит" : "limit" }
-                        if code == 413 { return isRU ? "объём" : "size" }
-                        if code == 401 || code == 403 { return isRU ? "ключ" : "auth" }
-                        return isRU ? "сбой" : "error"
+                        if code == 429 { return MacRayLocalizer.tr(languageCode: languageCode, en: "limit", ru: "лимит", th: "จำกัดความถี่") }
+                        if code == 413 { return MacRayLocalizer.tr(languageCode: languageCode, en: "size", ru: "объём", th: "ขนาด") }
+                        if code == 401 || code == 403 { return MacRayLocalizer.tr(languageCode: languageCode, en: "auth", ru: "ключ", th: "คีย์") }
+                        if code == 404 { return MacRayLocalizer.tr(languageCode: languageCode, en: "model", ru: "модель", th: "โมเดล") }
+                        return MacRayLocalizer.tr(languageCode: languageCode, en: "error", ru: "сбой", th: "ขัดข้อง")
                     }()
                     firstSkipped = (item.provider, reasonTag)
                 }
@@ -848,8 +956,8 @@ public actor TranslationRouterService {
                         translatedText: nil,
                         usedProvider: nil,
                         engineSource: .appleOffline,
-                        fallbackShortHint: isRU ? "Нет сети · Offline" : "Offline network",
-                        fallbackDetail: "Network offline — using Apple Offline",
+                        fallbackShortHint: MacRayLocalizer.tr(languageCode: languageCode, en: "Offline network", ru: "Нет сети · Offline", th: "ออฟไลน์"),
+                        fallbackDetail: MacRayLocalizer.tr(languageCode: languageCode, en: "Network offline — using Apple Offline", ru: "Нет подключения к сети — используется Apple Offline", th: "ไม่มีอินเทอร์เน็ต — ใช้ Apple Offline"),
                         updatedVerificationStates: updatedStates,
                         isOfflineNetwork: true
                     )
@@ -859,12 +967,13 @@ public actor TranslationRouterService {
                     providerDisplayName: item.provider.shortPillName,
                     statusCode: nil,
                     serverMessage: error.localizedDescription,
+                    languageCode: languageCode,
                     now: Date()
                 )
                 failureReasons.append(recorded.fallbackReason)
                 firstShortHint = firstShortHint ?? recorded.shortHint
                 if firstSkipped == nil {
-                    firstSkipped = (item.provider, isRU ? "сбой" : "error")
+                    firstSkipped = (item.provider, MacRayLocalizer.tr(languageCode: languageCode, en: "error", ru: "сбой", th: "ขัดข้อง"))
                 }
             }
         }
@@ -884,14 +993,18 @@ public actor TranslationRouterService {
         _ config: CascadeProviderConfig,
         languageCode: String
     ) async -> ProviderKeyVerificationResult {
-        let isRU = languageCode.hasPrefix("ru")
         let key = Self.providerKey(for: config.provider)
 
         if config.provider.requiresAPIKey, (config.apiKey?.isEmpty ?? true) {
             return ProviderKeyVerificationResult(
                 isValid: false,
                 verificationState: .untested,
-                message: isRU ? "Введите API-ключ для \(config.provider.displayName)" : "Enter an API key for \(config.provider.displayName)"
+                message: MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "Enter an API key for \(config.provider.displayName)",
+                    ru: "Введите API-ключ для \(config.provider.displayName)",
+                    th: "กรุณากรอก API Key สำหรับ \(config.provider.displayName)"
+                )
             )
         }
 
@@ -906,7 +1019,12 @@ public actor TranslationRouterService {
                     timeoutSeconds: 12
                 )
                 clearProviderCooldown(key)
-                let msg = isRU ? "✓ Ключ работает (\(res.modelUsed))" : "✓ Key works (\(res.modelUsed))"
+                let msg = MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "✓ Key works (\(res.modelUsed))",
+                    ru: "✓ Ключ работает (\(res.modelUsed))",
+                    th: "✓ คีย์พร้อมใช้งาน (\(res.modelUsed))"
+                )
                 return ProviderKeyVerificationResult(
                     isValid: true,
                     verificationState: .verified,
@@ -923,7 +1041,12 @@ public actor TranslationRouterService {
                     timeoutSeconds: 12
                 )
                 clearProviderCooldown(key)
-                let msg = isRU ? "✓ Ключ работает (\(config.model))" : "✓ Key works (\(config.model))"
+                let msg = MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "✓ Key works (\(config.model))",
+                    ru: "✓ Ключ работает (\(config.model))",
+                    th: "✓ คีย์พร้อมใช้งาน (\(config.model))"
+                )
                 return ProviderKeyVerificationResult(
                     isValid: true,
                     verificationState: .verified,
@@ -938,13 +1061,17 @@ public actor TranslationRouterService {
                 providerDisplayName: config.provider.shortPillName,
                 statusCode: code,
                 serverMessage: providerErr.serverMessage,
-                retryAfterSeconds: providerErr.retryAfterSeconds
+                retryAfterSeconds: providerErr.retryAfterSeconds,
+                languageCode: languageCode
             )
             if code == 429 {
                 let rem = remainingCooldownSeconds(for: config.provider)
-                let msg = isRU
-                    ? "Лимит запросов — пауза \(rem) с (ключ принят, попробуйте позже)"
-                    : "Rate limited — cooldown \(rem)s (try again shortly)"
+                let msg = MacRayLocalizer.tr(
+                    languageCode: languageCode,
+                    en: "Rate limited — cooldown \(rem)s (try again shortly)",
+                    ru: "Лимит запросов — пауза \(rem) с (ключ принят, попробуйте позже)",
+                    th: "เกินขีดจำกัดคำขอ — พัก \(rem) วินาที (ลองใหม่ในอีกสักครู่)"
+                )
                 return ProviderKeyVerificationResult(
                     isValid: false,
                     verificationState: config.verificationState,
@@ -971,7 +1098,12 @@ public actor TranslationRouterService {
                 return ProviderKeyVerificationResult(
                     isValid: false,
                     verificationState: config.verificationState,
-                    message: isRU ? "Нет подключения к интернету" : "No internet connection"
+                    message: MacRayLocalizer.tr(
+                        languageCode: languageCode,
+                        en: "No internet connection",
+                        ru: "Нет подключения к интернету",
+                        th: "ไม่มีการเชื่อมต่ออินเทอร์เน็ต"
+                    )
                 )
             }
             let lower = error.localizedDescription.lowercased()
@@ -980,13 +1112,19 @@ public actor TranslationRouterService {
                     providerKey: key,
                     providerDisplayName: config.provider.shortPillName,
                     statusCode: nil,
-                    serverMessage: error.localizedDescription
+                    serverMessage: error.localizedDescription,
+                    languageCode: languageCode
                 )
                 let rem = remainingCooldownSeconds(for: config.provider)
                 return ProviderKeyVerificationResult(
                     isValid: false,
                     verificationState: config.verificationState,
-                    message: isRU ? "Таймаут ответа — пауза \(rem) с" : "Request timed out — cooldown \(rem)s",
+                    message: MacRayLocalizer.tr(
+                        languageCode: languageCode,
+                        en: "Request timed out — cooldown \(rem)s",
+                        ru: "Таймаут ответа — пауза \(rem) с",
+                        th: "หมดเวลาเชื่อมต่อ — พัก \(rem) วินาที"
+                    ),
                     cooldownSeconds: rem
                 )
             }

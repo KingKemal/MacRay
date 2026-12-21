@@ -227,10 +227,14 @@ public final class InlineSelectionReplacer {
         }
 
         let before = pasteboard.changeCount
-        savedItems = snapshotClipboard()
-        guard pasteboard.changeCount == before else {
-            savedItems = []
-            return .clipboardBusy
+        let alreadyOwnsCurrentPasteboard = (ownedChangeCount != nil && ownedChangeCount == before && !savedItems.isEmpty)
+        if !alreadyOwnsCurrentPasteboard {
+            let freshSnapshot = snapshotClipboard()
+            guard pasteboard.changeCount == before else {
+                savedItems = []
+                return .clipboardBusy
+            }
+            savedItems = freshSnapshot
         }
 
         restoreGeneration += 1
@@ -272,13 +276,76 @@ public final class InlineSelectionReplacer {
 
         if activateTargetApp,
            let runningApp = NSRunningApplication(processIdentifier: target.pid),
-           !runningApp.isTerminated,
-           NSWorkspace.shared.frontmostApplication?.processIdentifier != target.pid {
-            _ = runningApp.activate(options: [])
-            try? await Task.sleep(nanoseconds: 85_000_000)
+           !runningApp.isTerminated {
+            if NSWorkspace.shared.frontmostApplication?.processIdentifier != target.pid {
+                _ = runningApp.activate(options: [])
+                try? await Task.sleep(nanoseconds: 85_000_000)
+            } else {
+                // If a non-activating inline panel momentarily held key focus (`customPromptRow`),
+                // yield briefly if AX focus has not yet settled back onto `target.pid`.
+                let current = captureSelection(ignoreOwnProcess: false)
+                if current?.pid != target.pid {
+                    _ = runningApp.activate(options: [])
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                }
+            }
         }
 
         return replaceSelection(with: newText, target: target)
+    }
+
+    /// Checks whether the originally captured Accessibility selection target is still alive, focused on the
+    /// same window, outside any password field, and still holding a non-empty text selection.
+    public func isTargetSelectionStillActive(_ target: SelectionTarget) -> Bool {
+        if secureInputGuard.currentSnapshot().isProtectedPasswordContext {
+            return false
+        }
+        guard let runningApp = NSRunningApplication(processIdentifier: target.pid),
+              !runningApp.isTerminated else {
+            return false
+        }
+        guard AXIsProcessTrusted() else {
+            return true
+        }
+
+        var focusedRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(
+            AXUIElementCreateSystemWide(),
+            kAXFocusedUIElementAttribute as CFString,
+            &focusedRef
+        ) == .success,
+           let focusedRef,
+           CFGetTypeID(focusedRef) == AXUIElementGetTypeID() {
+            let focusedElement = unsafeDowncast(focusedRef, to: AXUIElement.self)
+            if isPasswordElement(focusedElement) {
+                return false
+            }
+            var focusedPID: pid_t = 0
+            if AXUIElementGetPid(focusedElement, &focusedPID) == .success {
+                if focusedPID == ProcessInfo.processInfo.processIdentifier {
+                    // User is interacting with MacRay's own inline prompt or menu; keep popup open.
+                    return true
+                }
+                if focusedPID != target.pid {
+                    return false
+                }
+            }
+            var windowRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(focusedElement, kAXWindowAttribute as CFString, &windowRef) == .success,
+               let windowRef,
+               CFGetTypeID(windowRef) == AXUIElementGetTypeID() {
+                let currentWindow = unsafeDowncast(windowRef, to: AXUIElement.self)
+                if !CFEqual(currentWindow, target.window) {
+                    return false
+                }
+            }
+        }
+
+        guard let (selectedText, _) = readSelection(in: target.element),
+              !selectedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return false
+        }
+        return true
     }
 
     private func restoreClipboardIfOwned(generation: Int) {
@@ -389,14 +456,18 @@ public final class InlineSelectionReplacer {
     }
 
     private func snapshotClipboard() -> [[NSPasteboard.PasteboardType: Data]] {
-        (pasteboard.pasteboardItems ?? []).map { item in
+        let transientSet = Set(Self.transientTypes)
+        return (pasteboard.pasteboardItems ?? []).compactMap { item in
+            if item.types.contains(where: { transientSet.contains($0) }) {
+                return nil
+            }
             var map: [NSPasteboard.PasteboardType: Data] = [:]
             for type in item.types {
                 let raw = type.rawValue
                 if raw.hasPrefix("dyn.") || raw.localizedCaseInsensitiveContains("promise") { continue }
                 if let data = item.data(forType: type) { map[type] = data }
             }
-            return map
+            return map.isEmpty ? nil : map
         }
     }
 }

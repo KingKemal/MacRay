@@ -380,13 +380,9 @@ final class EventTapCallbackBridge: @unchecked Sendable {
             binding.keyCode == keyCode && binding.modifiers == modifiers
         }
         if matches(config.convertWordHotkey) { return .convertLastWordOrSelection }
-        if config.postFactumSymbolFixEnabled && matches(config.symbolFixHotkey) { return .postFactumSymbolFix }
         if config.caseCyclerEnabled && matches(config.caseCycleHotkey) { return .cycleSelectionCase }
         if matches(config.quickAddDictionaryHotkey) { return .quickAddWordToDictionary }
         if matches(config.inlineBarHotkey) { return .openInlineSelectionBar }
-        if matches(config.inlineReadHotkey) { return .openInlineReadMode }
-        if matches(config.inlineFixHotkey) { return .runInlineFixAction }
-        if matches(config.inlineShorterHotkey) { return .runInlineShorterAction }
         if matches(config.translateHotkey) { return .openTranslatorPopover }
         return nil
     }

@@ -30,8 +30,10 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     private var currentContentSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
     private var userPreferredBaselineSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
     private var preExpandSize: NSSize = StatusBarPopoverController.defaultTranslatorSize
+    private var preSettingsSize: NSSize?
     private var savedFloatingPanelOrigin: NSPoint?
-    private var isProgrammaticResize: Bool = false
+    private var programmaticResizeDepth: Int = 0
+    private var isProgrammaticResize: Bool { programmaticResizeDepth > 0 }
     private var isUserActivelyResizing: Bool = false
     private var currentThemeMode: MacRayThemeMode = .system
     private var currentSystemIsDark: Bool = MacRayAppState.readSystemIsDarkMode()
@@ -43,8 +45,13 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     private var isTransitioningPresentationMode: Bool = false
     private var isExplicitClose: Bool = false
     private var wasDetachedBeforeExpand: Bool = false
+    private var presentationGeneration: UInt64 = 0
+    private var lastLoggedAutoSize: NSSize?
+    private var autoSizeLogDebounceTask: Task<Void, Never>?
     nonisolated(unsafe) private var themeObserver: NSObjectProtocol?
     nonisolated(unsafe) private var resignActiveObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var workspaceActivateObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var workspaceSpaceObserver: NSObjectProtocol?
     nonisolated(unsafe) private var outsideClickMonitor: Any?
 
     private override init() {
@@ -58,6 +65,29 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
 
         resignActiveObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleAppDidResignActive()
+            }
+        }
+
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        workspaceActivateObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard let activatedPID = app?.processIdentifier, activatedPID != ownPID else { return }
+            MainActor.assumeIsolated {
+                self?.handleAppDidResignActive()
+            }
+        }
+
+        workspaceSpaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
@@ -82,6 +112,12 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     deinit {
         if let resignActiveObserver {
             NotificationCenter.default.removeObserver(resignActiveObserver)
+        }
+        if let workspaceActivateObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceActivateObserver)
+        }
+        if let workspaceSpaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceSpaceObserver)
         }
         if let themeObserver {
             DistributedNotificationCenter.default().removeObserver(themeObserver)
@@ -129,11 +165,17 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         layer.add(fade, forKey: "macray.themeCrossfade")
     }
 
-    /// Synchronizes AppKit `NSAppearance` across `NSApp`, popover, floating panel, and secondary windows
-    /// in a single transaction without geometry relayouts or expensive shadow invalidation.
+    private enum StatusBarIconBadgeState: Equatable {
+        case active
+        case paused
+        case needsAttention
+    }
+
+    /// Synchronizes AppKit `NSAppearance` across MacRay's own popover, floating panel, and inline overlay
+    /// WITHOUT overriding `NSApp.appearance` or `statusItem.button.appearance` — so macOS's system Menu Bar
+    /// always tints the template status-bar icon with full native contrast on both light and dark wallpapers.
     private func refreshPopoverAppearanceImmediately(animated: Bool = false) {
         let concrete = concreteNSAppearance(for: currentThemeMode, systemIsDark: currentSystemIsDark)
-        let targetAppAppearance: NSAppearance? = (currentThemeMode == .system) ? nil : concrete
 
         let appearanceChanged = (lastAppliedAppearanceName != concrete?.name)
         let modeChanged = (lastAppliedThemeMode != currentThemeMode)
@@ -149,9 +191,12 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             applyFadeTransitionIfVisible(to: floatingPanel?.contentView)
         }
 
-        if NSApp.appearance?.name != targetAppAppearance?.name {
-            NSApp.appearance = targetAppAppearance
+        // Crucial: keep NSApp.appearance and statusItem.button.appearance `nil` so NSStatusBar
+        // never paints pale `.darkAqua` white template ink on top of a light macOS menu bar!
+        if NSApp.appearance != nil {
+            NSApp.appearance = nil
         }
+        statusItem?.button?.appearance = nil
 
         if popover.appearance?.name != concrete?.name {
             popover.appearance = concrete
@@ -178,7 +223,11 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
                 panel.contentView?.needsDisplay = true
             }
         }
-        for window in NSApp.windows where window !== floatingPanel && window !== popover.contentViewController?.view.window {
+        let statusBarWindow = statusItem?.button?.window
+        for window in NSApp.windows where window !== floatingPanel
+            && window !== popover.contentViewController?.view.window
+            && window !== statusBarWindow
+            && !String(describing: type(of: window)).contains("StatusBar") {
             if window.appearance?.name != concrete?.name {
                 window.appearance = concrete
             }
@@ -233,15 +282,22 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         refreshStatusItem(from: state)
     }
 
-    private func makeRootHostingController(state: MacRayAppState) -> NSHostingController<MenuBarPopoverView> {
+    private func makeRootHostingController(state: MacRayAppState, cornerRadius: CGFloat = 0) -> NSHostingController<MenuBarPopoverView> {
         let rootView = MenuBarPopoverView(state: state)
         let hostingController = NSHostingController(rootView: rootView)
         hostingController.view.wantsLayer = true
         hostingController.view.layer?.backgroundColor = NSColor.clear.cgColor
+        if cornerRadius > 0 {
+            hostingController.view.layer?.cornerRadius = cornerRadius
+            hostingController.view.layer?.masksToBounds = true
+        }
         return hostingController
     }
 
     private func ensureHostingController(state: MacRayAppState) {
+        if !(floatingPanel?.isVisible ?? false), floatingPanel?.contentViewController != nil {
+            floatingPanel?.contentViewController = nil
+        }
         if popover.contentViewController == nil {
             popover.contentViewController = makeRootHostingController(state: state)
             popover.contentSize = currentContentSize
@@ -250,93 +306,128 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
 
     public func refreshStatusItem(from state: MacRayAppState) {
         guard let button = statusItem?.button else { return }
+        button.appearance = nil
         button.appearsDisabled = false
         button.alphaValue = 1.0
+        button.contentTintColor = nil
         button.font = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .bold)
 
         let image: NSImage
+        let tooltip: String
         if state.isInSecurePasswordField {
             let sym = NSImage(systemSymbolName: "lock.shield.fill", accessibilityDescription: "MacRay Protected")
             let cfg = NSImage.SymbolConfiguration(pointSize: 14, weight: .bold)
-            image = sym?.withSymbolConfiguration(cfg) ?? Self.makeCrispStatusBarTemplateIcon(showAttentionDot: false)
+            image = sym?.withSymbolConfiguration(cfg) ?? Self.makeCrispStatusBarTemplateIcon(badgeState: .paused)
             image.isTemplate = true
+            tooltip = state.t("menubar.status.secure")
+        } else if !state.permissions.accessibilityGranted || (!state.isEventTapRunning && state.settings.isMasterEnabled) {
+            image = Self.makeCrispStatusBarTemplateIcon(badgeState: .needsAttention)
+            tooltip = state.t("menubar.status.noAccess")
+        } else if !state.settings.isMasterEnabled {
+            image = Self.makeCrispStatusBarTemplateIcon(badgeState: .paused)
+            tooltip = state.t("menubar.status.paused")
         } else {
-            let needsAttention = !state.permissions.accessibilityGranted || !state.isEventTapRunning
-            image = Self.makeCrispStatusBarTemplateIcon(showAttentionDot: needsAttention)
+            image = Self.makeCrispStatusBarTemplateIcon(badgeState: .active)
+            tooltip = state.t("menubar.status.active")
         }
 
         button.image = image
+        button.toolTip = tooltip
         button.imageScaling = .scaleProportionallyDown
         button.imagePosition = state.settings.showLayoutBadgeInMenuBar ? .imageLeading : .imageOnly
         button.title = state.settings.showLayoutBadgeInMenuBar ? " \(state.activeLayoutBadge)" : ""
     }
 
-    /// Loads `StatusBarTranslateTemplate` (`18×18 pt` `@1x`/`@2x`, `isTemplate = true`) from Assets.xcassets
-    /// (with an identical vector two-bubbles + `⇄` fallback for headless test targets) so macOS renders
-    /// crisp dark ink on light menu bars and crisp white ink on dark menu bars without washout or blur.
-    private static func makeCrispStatusBarTemplateIcon(showAttentionDot: Bool) -> NSImage {
+    /// Renders a pure vector `18×18 pt` macOS template icon (`isTemplate = true`) using 100% opaque
+    /// `NSColor.black` strokes (`1.55 pt`) and `.clear` alpha cutouts (zero white or translucent gray fills),
+    /// guaranteeing razor-sharp dark ink on light/translucent menu bars and crisp white ink on dark menu bars.
+    private static func makeCrispStatusBarTemplateIcon(badgeState: StatusBarIconBadgeState) -> NSImage {
         let size = NSSize(width: 18, height: 18)
-        let baseAsset = NSImage(named: "StatusBarTranslateTemplate")
-        if let baseAsset, !showAttentionDot {
-            let copy = (baseAsset.copy() as? NSImage) ?? baseAsset
-            copy.size = size
-            copy.isTemplate = true
-            return copy
-        }
+        let img = NSImage(size: size, flipped: true) { _ in
+            guard let cg = NSGraphicsContext.current?.cgContext else { return false }
+            let stroke: CGFloat = 1.55
 
-        let img = NSImage(size: size, flipped: true) { rect in
-            if let baseAsset {
-                baseAsset.draw(in: rect)
-            } else {
-                NSColor.black.setStroke()
-                let stroke: CGFloat = 1.3
-                let backRect = NSRect(x: 1.5, y: 1.8, width: 9.7, height: 7.9)
-                let backBody = NSBezierPath(roundedRect: backRect, xRadius: 2.3, yRadius: 2.3)
-                backBody.lineWidth = stroke
-                backBody.stroke()
+            // 1. Back dialogue bubble (top-left)
+            NSColor.black.setStroke()
+            let backRect = NSRect(x: 1.4, y: 1.8, width: 9.8, height: 8.0)
+            let backBody = NSBezierPath(roundedRect: backRect, xRadius: 2.4, yRadius: 2.4)
+            backBody.lineWidth = stroke
+            backBody.stroke()
 
-                let frontRect = NSRect(x: 5.8, y: 6.1, width: 10.8, height: 8.6)
-                let frontBody = NSBezierPath(roundedRect: frontRect, xRadius: 2.4, yRadius: 2.4)
-                NSGraphicsContext.current?.cgContext.saveGState()
-                NSGraphicsContext.current?.cgContext.setBlendMode(.clear)
-                frontBody.fill()
-                frontBody.lineWidth = stroke * 1.5
-                frontBody.stroke()
-                NSGraphicsContext.current?.cgContext.restoreGState()
+            let backTail = NSBezierPath()
+            backTail.move(to: NSPoint(x: 3.1, y: 9.6))
+            backTail.line(to: NSPoint(x: 2.3, y: 11.7))
+            backTail.line(to: NSPoint(x: 4.9, y: 9.8))
+            backTail.close()
+            NSColor.black.setFill()
+            backTail.fill()
 
-                NSColor.black.setStroke()
-                frontBody.lineWidth = stroke
-                frontBody.stroke()
+            // 2. Clean alpha gap cutout around front bubble (never white fill — pure transparency for template mask)
+            let frontRect = NSRect(x: 5.5, y: 5.8, width: 11.1, height: 9.1)
+            let frontBody = NSBezierPath(roundedRect: frontRect, xRadius: 2.5, yRadius: 2.5)
+            cg.saveGState()
+            cg.setBlendMode(.clear)
+            let haloBody = NSBezierPath(roundedRect: frontRect.insetBy(dx: -1.15, dy: -1.15), xRadius: 3.2, yRadius: 3.2)
+            haloBody.fill()
+            cg.restoreGState()
 
-                let cx = frontRect.midX
-                let cy = frontRect.midY
-                let half: CGFloat = 2.8
-                let dy: CGFloat = 1.55
-                let arrows = NSBezierPath()
-                arrows.lineWidth = 1.15
-                arrows.lineCapStyle = .round
-                arrows.lineJoinStyle = .round
-                arrows.move(to: NSPoint(x: cx - half, y: cy - dy))
-                arrows.line(to: NSPoint(x: cx + half, y: cy - dy))
-                arrows.move(to: NSPoint(x: cx + half - 1.3, y: cy - dy - 1.1))
-                arrows.line(to: NSPoint(x: cx + half, y: cy - dy))
-                arrows.line(to: NSPoint(x: cx + half - 1.3, y: cy - dy + 1.1))
+            // 3. Front translation bubble + tail
+            NSColor.black.setStroke()
+            frontBody.lineWidth = stroke
+            frontBody.stroke()
 
-                arrows.move(to: NSPoint(x: cx + half, y: cy + dy))
-                arrows.line(to: NSPoint(x: cx - half, y: cy + dy))
-                arrows.move(to: NSPoint(x: cx - half + 1.3, y: cy + dy - 1.1))
-                arrows.line(to: NSPoint(x: cx - half, y: cy + dy))
-                arrows.line(to: NSPoint(x: cx - half + 1.3, y: cy + dy + 1.1))
-                arrows.stroke()
-            }
+            let frontTail = NSBezierPath()
+            frontTail.move(to: NSPoint(x: 13.0, y: 14.8))
+            frontTail.line(to: NSPoint(x: 15.2, y: 16.8))
+            frontTail.line(to: NSPoint(x: 15.0, y: 14.6))
+            frontTail.close()
+            NSColor.black.setFill()
+            frontTail.fill()
 
-            if showAttentionDot {
-                let dotRect = NSRect(x: 13.4, y: 1.2, width: 3.6, height: 3.6)
-                NSGraphicsContext.current?.cgContext.setBlendMode(.clear)
-                NSBezierPath(ovalIn: dotRect.insetBy(dx: -0.9, dy: -0.9)).fill()
-                NSGraphicsContext.current?.cgContext.setBlendMode(.normal)
+            // 4. Crisp bidirectional exchange arrows (⇄) inside front bubble
+            let cx = frontRect.midX
+            let cy = frontRect.midY
+            let half: CGFloat = 2.95
+            let dy: CGFloat = 1.65
+            let arrows = NSBezierPath()
+            arrows.lineWidth = 1.35
+            arrows.lineCapStyle = .round
+            arrows.lineJoinStyle = .round
+
+            arrows.move(to: NSPoint(x: cx - half, y: cy - dy))
+            arrows.line(to: NSPoint(x: cx + half, y: cy - dy))
+            arrows.move(to: NSPoint(x: cx + half - 1.35, y: cy - dy - 1.15))
+            arrows.line(to: NSPoint(x: cx + half, y: cy - dy))
+            arrows.line(to: NSPoint(x: cx + half - 1.35, y: cy - dy + 1.15))
+
+            arrows.move(to: NSPoint(x: cx + half, y: cy + dy))
+            arrows.line(to: NSPoint(x: cx - half, y: cy + dy))
+            arrows.move(to: NSPoint(x: cx - half + 1.35, y: cy + dy - 1.15))
+            arrows.line(to: NSPoint(x: cx - half, y: cy + dy))
+            arrows.line(to: NSPoint(x: cx - half + 1.35, y: cy + dy + 1.15))
+            arrows.stroke()
+
+            // 5. Optional high-contrast status badge (attention dot or pause bars) with alpha halo
+            switch badgeState {
+            case .active:
+                break
+            case .needsAttention:
+                let dotRect = NSRect(x: 13.1, y: 1.0, width: 3.9, height: 3.9)
+                cg.saveGState()
+                cg.setBlendMode(.clear)
+                NSBezierPath(ovalIn: dotRect.insetBy(dx: -1.1, dy: -1.1)).fill()
+                cg.restoreGState()
                 NSColor.black.setFill()
                 NSBezierPath(ovalIn: dotRect).fill()
+            case .paused:
+                let badgeBox = NSRect(x: 12.2, y: 0.7, width: 5.0, height: 4.8)
+                cg.saveGState()
+                cg.setBlendMode(.clear)
+                NSBezierPath(roundedRect: badgeBox.insetBy(dx: -0.9, dy: -0.9), xRadius: 1.5, yRadius: 1.5).fill()
+                cg.restoreGState()
+                NSColor.black.setFill()
+                NSBezierPath(roundedRect: NSRect(x: 12.7, y: 1.0, width: 1.45, height: 4.2), xRadius: 0.6, yRadius: 0.6).fill()
+                NSBezierPath(roundedRect: NSRect(x: 15.1, y: 1.0, width: 1.45, height: 4.2), xRadius: 0.6, yRadius: 0.6).fill()
             }
             return true
         }
@@ -362,16 +453,16 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     }
 
     private func presentStatusItemContextMenu(state: MacRayAppState) {
-        let isRU = state.localizer.languageCode == "ru"
         let menu = NSMenu()
         let trKey = state.settings.translateHotkey.displayString
         let barKey = state.settings.inlineBarHotkey.displayString
-        let readKey = state.settings.inlineReadHotkey.displayString
-        let fixKey = state.settings.inlineFixHotkey.displayString
-        let shorterKey = state.settings.inlineShorterHotkey.displayString
 
         let openItem = NSMenuItem(
-            title: isRU ? "Открыть переводчик (\(trKey))" : "Open Translator (\(trKey))",
+            title: state.tr(
+                en: "Open Translator (\(trKey))",
+                ru: "Открыть переводчик (\(trKey))",
+                th: "เปิดหน้าต่างแปลภาษา (\(trKey))"
+            ),
             action: #selector(handleMenuOpenTranslator),
             keyEquivalent: ""
         )
@@ -379,7 +470,11 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         menu.addItem(openItem)
 
         let inlineBarItem = NSMenuItem(
-            title: isRU ? "Инлайн-панель у выделения (\(barKey))" : "Inline Bar at Selection (\(barKey))",
+            title: state.tr(
+                en: "Inline Bar & Replace (\(barKey))",
+                ru: "Инлайн-панель у выделения (\(barKey))",
+                th: "แถบแปลข้างข้อความที่เลือก (\(barKey))"
+            ),
             action: #selector(handleMenuShowInlineBar),
             keyEquivalent: ""
         )
@@ -387,43 +482,33 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         menu.addItem(inlineBarItem)
 
         let inlineReadItem = NSMenuItem(
-            title: isRU ? "Чтение и обратный перевод (\(readKey))" : "Reading & Back-Translation (\(readKey))",
+            title: state.tr(
+                en: "Reading & Back-Translation",
+                ru: "Чтение и обратный перевод",
+                th: "โหมดอ่านและแปลย้อนกลับ"
+            ),
             action: #selector(handleMenuShowInlineRead),
             keyEquivalent: ""
         )
         inlineReadItem.target = self
         menu.addItem(inlineReadItem)
 
-        let inlineFixItem = NSMenuItem(
-            title: isRU ? "Грамотнее / исправить (\(fixKey))" : "Fix & Polish Selection (\(fixKey))",
-            action: #selector(handleMenuInlineFix),
-            keyEquivalent: ""
-        )
-        inlineFixItem.target = self
-        menu.addItem(inlineFixItem)
-
-        let inlineShorterItem = NSMenuItem(
-            title: isRU ? "Сделать короче (\(shorterKey))" : "Shorten Selection (\(shorterKey))",
-            action: #selector(handleMenuInlineShorter),
-            keyEquivalent: ""
-        )
-        inlineShorterItem.target = self
-        menu.addItem(inlineShorterItem)
-
-        let inlineItem = NSMenuItem(
-            title: isRU ? "Перевести и заменить выделение" : "Translate & Replace Selection",
-            action: #selector(handleMenuInlineReplace),
-            keyEquivalent: ""
-        )
-        inlineItem.target = self
-        menu.addItem(inlineItem)
-
         menu.addItem(.separator())
 
-        let settingsItem = NSMenuItem(
-            title: isRU ? "Настройки…" : "Settings…",
-            action: #selector(handleMenuOpenSettings),
+        let toggleEngineItem = NSMenuItem(
+            title: state.settings.isMasterEnabled
+                ? state.tr(en: "Pause Auto-Switch", ru: "Приостановить автопереключение", th: "พักการสลับภาษาอัตโนมัติ")
+                : state.tr(en: "Resume Auto-Switch", ru: "Возобновить автопереключение", th: "เปิดการสลับภาษาอัตโนมัติ"),
+            action: #selector(handleMenuToggleEngine),
             keyEquivalent: ""
+        )
+        toggleEngineItem.target = self
+        menu.addItem(toggleEngineItem)
+
+        let settingsItem = NSMenuItem(
+            title: "\(state.t("menubar.action.openSettingsShort"))…",
+            action: #selector(handleMenuOpenSettings),
+            keyEquivalent: ","
         )
         settingsItem.target = self
         menu.addItem(settingsItem)
@@ -431,7 +516,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(
-            title: isRU ? "Выйти из MacRay" : "Quit MacRay",
+            title: state.t("menubar.action.quit"),
             action: #selector(handleMenuQuitApp),
             keyEquivalent: "q"
         )
@@ -441,6 +526,12 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         if let button = statusItem?.button {
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
         }
+    }
+
+    @objc private func handleMenuToggleEngine() {
+        guard let state = appState else { return }
+        state.settings.isMasterEnabled.toggle()
+        state.persistSettings()
     }
 
     @objc private func handleMenuOpenTranslator() {
@@ -458,25 +549,13 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         state.showInlineSelectionBar(mode: .reading, autoBackTranslate: true)
     }
 
-    @objc private func handleMenuInlineFix() {
-        guard let state = appState else { return }
-        state.showInlineSelectionBar(mode: .translateAndAct, initialRefinement: .fix)
-    }
-
-    @objc private func handleMenuInlineShorter() {
-        guard let state = appState else { return }
-        state.showInlineSelectionBar(mode: .translateAndAct, initialRefinement: .shorter)
-    }
-
-    @objc private func handleMenuInlineReplace() {
-        guard let state = appState else { return }
-        state.translateAndReplaceSelectionInline()
-    }
-
     @objc private func handleMenuOpenSettings() {
         guard let state = appState else { return }
+        if state.settings.hasCompletedOnboarding {
+            state.showOnboarding = false
+        }
         state.isShowingSettingsInWindow = true
-        showPopover(state: state)
+        showPopover(state: state, preserveSettingsView: true)
     }
 
     @objc private func handleMenuQuitApp() {
@@ -487,44 +566,92 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         if isShown {
             closePopover()
         } else {
-            showPopover(state: state)
+            showPopover(state: state, preserveSettingsView: false)
         }
     }
 
-    /// Closes an unpinned anchored popover (and exits Settings) when MacRay loses focus to another app,
-    /// while allowing an unpinned detached/expanded window (`floatingPanel`) to drop naturally behind active apps.
+    private func beginProgrammaticResize() {
+        programmaticResizeDepth += 1
+    }
+
+    private func endProgrammaticResize() {
+        programmaticResizeDepth = max(0, programmaticResizeDepth - 1)
+    }
+
+    /// Coordinates clean focus release and dismissal when MacRay loses active status (`didResignActive`,
+    /// `NSWorkspace.didActivateApplicationNotification` for external apps, Space switch, or outside click):
+    /// - Unpinned (`!isTranslatorPinned`): resets `isShowingSettingsInWindow = false`, restores `.transient`,
+    ///   closes any shown `NSPopover`, and hides any unpinned `floatingPanel` without ghost animations.
+    /// - Pinned (`isTranslatorPinned`): keeps the window visible on screen while resigning key-window status
+    ///   so MacRay never steals keyboard focus from the newly active external app.
     public func handleAppDidResignActive() {
-        guard !isTransitioningPresentationMode, NSApp.modalWindow == nil, let state = appState else { return }
-        if !state.isTranslatorPinned {
-            if state.isShowingSettingsInWindow {
-                state.isShowingSettingsInWindow = false
-            }
+        guard let state = appState else { return }
+        let decision = TranslatorWindowFocusPolicy.evaluateDeactivation(
+            isPinned: state.isTranslatorPinned,
+            hasModalWindow: NSApp.modalWindow != nil,
+            isTransitioningPresentation: isTransitioningPresentationMode,
+            isShowingSettingsInWindow: state.isShowingSettingsInWindow,
+            isPopoverShown: popover.isShown,
+            isFloatingPanelVisible: floatingPanel?.isVisible == true
+        )
+
+        if decision.shouldResignKeyWithoutClosing {
             syncPopoverBehavior(for: state)
-            if popover.isShown {
-                removeOutsideClickMonitor()
-                popover.close()
-                state.isPopoverContentExpanded = false
+            if let panel = floatingPanel, panel.isKeyWindow {
+                panel.resignKey()
             }
-            if let panel = floatingPanel, panel.isVisible {
-                applyFloatingPanelLevel(panel, pinned: false)
+            if let popWin = popover.contentViewController?.view.window, popWin.isKeyWindow {
+                popWin.resignKey()
             }
+            return
         }
+
+        guard decision.shouldResetSettings || decision.shouldClosePopover || decision.shouldHideFloatingPanel || decision.useTransientPopoverBehavior else {
+            return
+        }
+
+        if decision.shouldClosePopover || decision.shouldHideFloatingPanel {
+            presentationGeneration &+= 1
+            removeOutsideClickMonitor()
+            isClosingWithAnimation = false
+            isExplicitClose = true
+        }
+
+        if decision.shouldClosePopover {
+            popover.behavior = .transient
+            popover.close()
+        }
+
+        if decision.shouldHideFloatingPanel, let panel = floatingPanel {
+            savedFloatingPanelOrigin = panel.frame.origin
+            applyFloatingPanelLevel(panel, pinned: false)
+            panel.orderOut(nil)
+        }
+
+        isExplicitClose = false
+
+        if decision.shouldClosePopover || decision.shouldHideFloatingPanel {
+            state.isPopoverContentExpanded = false
+        }
+
+        if decision.shouldResetSettings && state.isShowingSettingsInWindow {
+            state.isShowingSettingsInWindow = false
+        }
+        if !state.isTranslatorPinned && state.settings.hasCompletedOnboarding && state.showOnboarding {
+            state.showOnboarding = false
+        }
+
+        syncPopoverBehavior(for: state)
     }
 
-    /// Holds the anchored popover open ONLY when explicitly pinned (`📌`), when an in-app modal file panel
-    /// (`NSOpenPanel` / `NSSavePanel`) is active, or while streaming while MacRay is focused.
-    /// Unpinned popovers close cleanly on focus loss (their text remains preserved in `MacRayAppState`).
+    /// Holds the anchored popover open ONLY when explicitly pinned (`📌`) or when an in-app modal file panel
+    /// (`NSOpenPanel` / `NSSavePanel`) is active. Unpinned popovers always remain `.transient` so clicking
+    /// into another app closes them cleanly while preserving typed text in `MacRayAppState`.
     public func shouldHoldPopoverOpen(for state: MacRayAppState) -> Bool {
-        if state.isTranslatorPinned {
-            return true
-        }
-        if NSApp.modalWindow != nil {
-            return true
-        }
-        if (state.isTranslatingInPopover || state.isStreamingAI) && NSApp.isActive {
-            return true
-        }
-        return false
+        TranslatorWindowFocusPolicy.shouldHoldPopoverOpen(
+            isPinned: state.isTranslatorPinned,
+            hasModalWindow: NSApp.modalWindow != nil
+        )
     }
 
     public func syncPopoverBehavior(for state: MacRayAppState) {
@@ -532,36 +659,43 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         if let panel = floatingPanel {
             applyFloatingPanelLevel(panel, pinned: state.isTranslatorPinned)
         }
+        if isShown && !state.isTranslatorPinned {
+            if outsideClickMonitor == nil {
+                installOutsideClickMonitor()
+            }
+        } else if state.isTranslatorPinned || !isShown {
+            removeOutsideClickMonitor()
+        }
     }
 
     private func applyFloatingPanelLevel(_ panel: FloatingTranslatorPanel, pinned: Bool) {
         panel.isFloatingPanel = pinned
         panel.level = pinned ? .floating : .normal
+        panel.collectionBehavior = pinned
+            ? [.canJoinAllSpaces, .fullScreenAuxiliary]
+            : [.moveToActiveSpace, .fullScreenAuxiliary]
     }
 
     private func installOutsideClickMonitor() {
         removeOutsideClickMonitor()
-        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self,
-                      self.popover.isShown,
+                      self.isShown,
                       !self.isTransitioningPresentationMode,
                       NSApp.modalWindow == nil,
                       let state = self.appState,
                       !state.isTranslatorPinned else { return }
                 let mouse = NSEvent.mouseLocation
-                if let popWin = self.popover.contentViewController?.view.window, popWin.frame.contains(mouse) {
-                    return
-                }
                 if let btnWin = self.statusItem?.button?.window, btnWin.frame.contains(mouse) {
                     return
                 }
-                if state.isShowingSettingsInWindow {
-                    state.isShowingSettingsInWindow = false
+                if NSApp.windows.contains(where: { $0.isVisible && $0.frame.contains(mouse) }) {
+                    return
                 }
-                self.removeOutsideClickMonitor()
-                self.popover.close()
-                state.isPopoverContentExpanded = false
+                self.handleAppDidResignActive()
             }
         }
     }
@@ -573,18 +707,83 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         }
     }
 
-    public func showPopover(state: MacRayAppState) {
+    /// Synchronizes window/popover dimensions when entering or leaving Settings/Onboarding, without running
+    /// ghost animations on closed windows or clobbering `⌘⇧F` expanded reading dimensions.
+    public func syncSizeForContentMode(state: MacRayAppState, animated: Bool = true) {
+        let isSettingsOrOnboarding = state.isShowingSettingsInWindow || state.showOnboarding
+        let activeSize = currentSize
+        let resolved = TranslatorWindowFocusPolicy.resolveContentModeSize(
+            isSettingsOrOnboarding: isSettingsOrOnboarding,
+            isExpandedReadingMode: state.isExpandedReadingMode,
+            currentSize: CGSize(width: activeSize.width, height: activeSize.height),
+            baselineSize: CGSize(width: userPreferredBaselineSize.width, height: userPreferredBaselineSize.height),
+            preSettingsSize: preSettingsSize.map { CGSize(width: $0.width, height: $0.height) },
+            languageCode: state.localizer.languageCode
+        )
+        preSettingsSize = resolved.updatedPreSettingsSize.map { NSSize(width: $0.width, height: $0.height) }
+        let targetNSSize = NSSize(width: resolved.targetSize.width, height: resolved.targetSize.height)
+
+        guard isShown && !isClosingWithAnimation else {
+            currentContentSize = clampSize(targetNSSize)
+            return
+        }
+
+        let shouldAnimate = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        updatePopoverSize(targetNSSize, animated: shouldAnimate)
+        if !isSettingsOrOnboarding && !state.isExpandedReadingMode {
+            adjustAutoSizeIfNeeded(
+                sourceText: state.translatorSourceText,
+                outputText: state.translatorOutputText,
+                isSettingsOrOnboarding: false,
+                isExpandedReadingMode: false
+            )
+        }
+    }
+
+    public func showPopover(
+        state: MacRayAppState,
+        preserveSettingsView: Bool = false,
+        activateApp: Bool = true
+    ) {
         if statusItem == nil {
             install(state: state)
         }
 
+        if InlineSelectionBarController.shared.isVisible {
+            InlineSelectionBarController.shared.dismiss()
+        }
+
+        let wasShown = isShown
+        let resolvedSettings = TranslatorWindowFocusPolicy.resolvedSettingsVisibilityOnOpen(
+            currentlyShown: wasShown,
+            preserveSettingsView: preserveSettingsView,
+            currentSettingsFlag: state.isShowingSettingsInWindow
+        )
+        if state.isShowingSettingsInWindow != resolvedSettings {
+            state.isShowingSettingsInWindow = resolvedSettings
+        }
+
+        let isSettingsOrOnboarding = state.isShowingSettingsInWindow || state.showOnboarding
+        let resolved = TranslatorWindowFocusPolicy.resolveContentModeSize(
+            isSettingsOrOnboarding: isSettingsOrOnboarding,
+            isExpandedReadingMode: state.isExpandedReadingMode,
+            currentSize: CGSize(width: currentContentSize.width, height: currentContentSize.height),
+            baselineSize: CGSize(width: userPreferredBaselineSize.width, height: userPreferredBaselineSize.height),
+            preSettingsSize: preSettingsSize.map { CGSize(width: $0.width, height: $0.height) },
+            languageCode: state.localizer.languageCode
+        )
+        preSettingsSize = resolved.updatedPreSettingsSize.map { NSSize(width: $0.width, height: $0.height) }
+        currentContentSize = NSSize(width: resolved.targetSize.width, height: resolved.targetSize.height)
+
         if state.isFloatingPanelDetached || state.isExpandedReadingMode {
-            showFloatingPanel(state: state, targetSize: currentContentSize)
+            showFloatingPanel(state: state, targetSize: currentContentSize, activateApp: activateApp)
             return
         }
 
         ensureHostingController(state: state)
         guard let button = statusItem?.button else { return }
+        presentationGeneration &+= 1
+        let gen = presentationGeneration
         isClosingWithAnimation = false
         isExplicitClose = false
         let clamped = clampSize(currentContentSize, for: button.window?.screen)
@@ -593,34 +792,91 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         syncPopoverBehavior(for: state)
 
         if !popover.isShown {
-            state.isShowingSettingsInWindow = false
             state.isPopoverContentExpanded = false
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            NSApp.activate(ignoringOtherApps: true)
-            popover.contentViewController?.view.window?.makeKey()
-            installOutsideClickMonitor()
-            Task { @MainActor in
+            if activateApp {
+                NSApp.activate()
+                popover.contentViewController?.view.window?.makeKey()
+            }
+            if !state.isTranslatorPinned {
+                installOutsideClickMonitor()
+            }
+            if !isSettingsOrOnboarding {
+                adjustAutoSizeIfNeeded(
+                    sourceText: state.translatorSourceText,
+                    outputText: state.translatorOutputText,
+                    isSettingsOrOnboarding: false,
+                    isExpandedReadingMode: false
+                )
+            }
+            Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: 12_000_000)
-                withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
+                guard let self, self.presentationGeneration == gen, self.popover.isShown else { return }
+                withAnimation(MacRayMotion.panelSpring) {
                     state.isPopoverContentExpanded = true
                 }
             }
         } else {
-            NSApp.activate(ignoringOtherApps: true)
-            popover.contentViewController?.view.window?.makeKey()
-            installOutsideClickMonitor()
+            if activateApp {
+                NSApp.activate()
+                popover.contentViewController?.view.window?.makeKey()
+            }
+            if !state.isTranslatorPinned {
+                installOutsideClickMonitor()
+            }
+        }
+    }
+
+    /// Immediately closes any visible popover or floating panel without the 155ms fade delay,
+    /// used when handing off directly to the non-activating inline selection popup.
+    public func closePopoverImmediate() {
+        removeOutsideClickMonitor()
+        presentationGeneration &+= 1
+        isClosingWithAnimation = false
+        isExplicitClose = true
+        if let panel = floatingPanel, panel.isVisible {
+            savedFloatingPanelOrigin = panel.frame.origin
+            panel.orderOut(nil)
+            panel.contentViewController = nil
+        }
+        if popover.isShown {
+            popover.close()
+        }
+        popover.contentViewController = nil
+        isExplicitClose = false
+        if let state = appState {
+            state.isPopoverContentExpanded = false
+            if state.isShowingSettingsInWindow {
+                state.isShowingSettingsInWindow = false
+            }
         }
     }
 
     public func closePopover() {
         removeOutsideClickMonitor()
+        presentationGeneration &+= 1
+        let gen = presentationGeneration
+
         if let panel = floatingPanel, panel.isVisible {
             savedFloatingPanelOrigin = panel.frame.origin
             panel.orderOut(nil)
-            appState?.isPopoverContentExpanded = false
+            if let state = appState {
+                state.isPopoverContentExpanded = false
+                if state.isShowingSettingsInWindow {
+                    state.isShowingSettingsInWindow = false
+                }
+            }
             return
         }
-        guard popover.isShown, !isClosingWithAnimation else { return }
+
+        guard popover.isShown else {
+            if let state = appState, state.isShowingSettingsInWindow {
+                state.isShowingSettingsInWindow = false
+            }
+            return
+        }
+        guard !isClosingWithAnimation else { return }
+
         isClosingWithAnimation = true
         isExplicitClose = true
         if let state = appState {
@@ -630,10 +886,13 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         }
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 155_000_000)
-            guard let self else { return }
+            guard let self, self.presentationGeneration == gen, self.isClosingWithAnimation else { return }
             self.popover.close()
             self.isClosingWithAnimation = false
             self.isExplicitClose = false
+            if let state = self.appState, state.isShowingSettingsInWindow {
+                state.isShowingSettingsInWindow = false
+            }
         }
     }
 
@@ -645,27 +904,38 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             syncPopoverBehavior(for: state)
         } else {
             popover.behavior = pinned ? .applicationDefined : .transient
+            if pinned {
+                removeOutsideClickMonitor()
+            }
         }
         logWindowEvent("pin=\(pinned) mode=\(isFloatingPanelVisible ? "floatingPanel" : "popover") size=\(formatSize(currentSize))")
     }
 
-    public func setFloatingDetached(_ detached: Bool, state: MacRayAppState) {
+    public func setFloatingDetached(_ detached: Bool, state: MacRayAppState, preserveSettingsView: Bool = true) {
         state.isFloatingPanelDetached = detached
         if detached {
             isTransitioningPresentationMode = true
+            removeOutsideClickMonitor()
             if popover.isShown {
                 popover.close()
             }
-            showFloatingPanel(state: state, targetSize: currentContentSize)
+            popover.contentViewController = nil
+            showFloatingPanel(state: state, targetSize: currentContentSize, activateApp: true)
             isTransitioningPresentationMode = false
         } else {
+            isTransitioningPresentationMode = true
+            removeOutsideClickMonitor()
             if let panel = floatingPanel {
-                savedFloatingPanelOrigin = panel.frame.origin
+                if panel.isVisible {
+                    savedFloatingPanelOrigin = panel.frame.origin
+                }
                 panel.orderOut(nil)
+                panel.contentViewController = nil
             }
             state.isExpandedReadingMode = false
             currentContentSize = clampSize(currentContentSize)
-            showPopover(state: state)
+            showPopover(state: state, preserveSettingsView: preserveSettingsView, activateApp: true)
+            isTransitioningPresentationMode = false
         }
         logWindowEvent("detached=\(detached) size=\(formatSize(currentContentSize))")
     }
@@ -676,43 +946,90 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         state.isExpandedReadingMode = targetExpanded
         if targetExpanded {
             wasDetachedBeforeExpand = state.isFloatingPanelDetached
-            preExpandSize = currentContentSize
-            let visible = activeScreenVisibleFrame(for: floatingPanel?.screen)
+            let trueTranslatorBase = preSettingsSize ?? (
+                (state.isShowingSettingsInWindow || state.showOnboarding)
+                    ? userPreferredBaselineSize
+                    : currentContentSize
+            )
+            preExpandSize = trueTranslatorBase
+            let visible = activeScreenVisibleFrame(for: floatingPanel?.screen ?? statusItem?.button?.window?.screen)
             let expandedSize = NSSize(
                 width: min(Self.maxSize.width, max(820, round(visible.width * 0.82))),
                 height: min(Self.maxSize.height, max(540, round(visible.height * 0.84)))
             )
             state.isFloatingPanelDetached = true
             isTransitioningPresentationMode = true
+            removeOutsideClickMonitor()
             if popover.isShown {
-                removeOutsideClickMonitor()
                 popover.close()
             }
-            showFloatingPanel(state: state, targetSize: expandedSize, forceCenter: true)
+            popover.contentViewController = nil
+            showFloatingPanel(state: state, targetSize: expandedSize, forceCenter: true, activateApp: true)
             isTransitioningPresentationMode = false
             logWindowEvent("expandToggle expanded=true from=\(formatSize(previousSize)) to=\(formatSize(expandedSize))")
         } else {
-            let compactSize = preExpandSize.width >= Self.minSize.width ? preExpandSize : Self.defaultTranslatorSize
-            if !wasDetachedBeforeExpand {
-                currentContentSize = clampSize(compactSize)
-                setFloatingDetached(false, state: state)
+            let baseCompact = preExpandSize.width >= Self.minSize.width ? preExpandSize : Self.defaultTranslatorSize
+            let isSettingsOrOnboarding = state.isShowingSettingsInWindow || state.showOnboarding
+            let targetSize: NSSize
+            if isSettingsOrOnboarding {
+                let minSettings = TranslatorWindowFocusPolicy.minimumSettingsSize(forLanguageCode: state.localizer.languageCode)
+                preSettingsSize = baseCompact
+                targetSize = NSSize(
+                    width: max(baseCompact.width, minSettings.width),
+                    height: max(baseCompact.height, minSettings.height)
+                )
             } else {
-                updatePopoverSize(compactSize, animated: true)
+                preSettingsSize = nil
+                targetSize = baseCompact
+            }
+            if !wasDetachedBeforeExpand {
+                currentContentSize = clampSize(targetSize)
+                setFloatingDetached(false, state: state, preserveSettingsView: true)
+            } else {
+                let shouldAnimate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                updatePopoverSize(targetSize, animated: shouldAnimate)
                 if let panel = floatingPanel, panel.isVisible {
-                    positionPanel(panel, size: compactSize, forceCenter: true, animated: true)
+                    positionPanel(panel, size: targetSize, forceCenter: true, animated: shouldAnimate)
+                }
+                if !isSettingsOrOnboarding {
+                    adjustAutoSizeIfNeeded(
+                        sourceText: state.translatorSourceText,
+                        outputText: state.translatorOutputText,
+                        isSettingsOrOnboarding: false,
+                        isExpandedReadingMode: false
+                    )
                 }
             }
-            logWindowEvent("expandToggle expanded=false from=\(formatSize(previousSize)) to=\(formatSize(compactSize))")
+            logWindowEvent("expandToggle expanded=false from=\(formatSize(previousSize)) to=\(formatSize(targetSize))")
         }
     }
 
-    private func showFloatingPanel(state: MacRayAppState, targetSize: NSSize, forceCenter: Bool = false) {
+    private func showFloatingPanel(
+        state: MacRayAppState,
+        targetSize: NSSize,
+        forceCenter: Bool = false,
+        activateApp: Bool = true
+    ) {
+        if popover.isShown {
+            isTransitioningPresentationMode = true
+            popover.close()
+            isTransitioningPresentationMode = false
+        }
+        popover.contentViewController = nil
+
+        presentationGeneration &+= 1
+        isClosingWithAnimation = false
+        isExplicitClose = false
+
         let clamped = clampSize(targetSize, for: floatingPanel?.screen)
         currentContentSize = clamped
         state.isPopoverContentExpanded = true
 
         let panel: FloatingTranslatorPanel
         if let existing = floatingPanel {
+            if existing.contentViewController == nil {
+                existing.contentViewController = makeRootHostingController(state: state, cornerRadius: 16)
+            }
             panel = existing
         } else {
             let p = FloatingTranslatorPanel(
@@ -731,29 +1048,37 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             p.hidesOnDeactivate = false
             p.isReleasedWhenClosed = false
             applyFloatingPanelLevel(p, pinned: state.isTranslatorPinned)
-            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             p.isOpaque = false
             p.backgroundColor = .clear
             p.hasShadow = true
             p.minSize = Self.minSize
             p.maxSize = Self.maxSize
             p.delegate = self
-            let hosting = makeRootHostingController(state: state)
-            hosting.view.wantsLayer = true
-            hosting.view.layer?.cornerRadius = 16
-            hosting.view.layer?.masksToBounds = true
-            hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
-            p.contentViewController = hosting
+            p.contentViewController = makeRootHostingController(state: state, cornerRadius: 16)
             floatingPanel = p
             panel = p
         }
 
         panel.appearance = concreteNSAppearance(for: currentThemeMode, systemIsDark: currentSystemIsDark)
         applyFloatingPanelLevel(panel, pinned: state.isTranslatorPinned)
-        positionPanel(panel, size: clamped, forceCenter: forceCenter, animated: panel.isVisible)
+        positionPanel(
+            panel,
+            size: clamped,
+            forceCenter: forceCenter,
+            animated: panel.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        )
         panel.invalidateShadow()
-        NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
+        if activateApp {
+            NSApp.activate()
+            panel.makeKeyAndOrderFront(nil)
+        } else {
+            panel.orderFront(nil)
+        }
+        if !state.isTranslatorPinned {
+            installOutsideClickMonitor()
+        } else {
+            removeOutsideClickMonitor()
+        }
     }
 
     private func activeScreenVisibleFrame(for preferredScreen: NSScreen? = nil) -> NSRect {
@@ -792,10 +1117,24 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             )
         }
         let targetFrame = clampedFrameOnScreen(NSRect(origin: preferredOrigin, size: size), screen: screen)
-        isProgrammaticResize = true
-        panel.setFrame(targetFrame, display: true, animate: animated)
-        panel.invalidateShadow()
-        isProgrammaticResize = false
+        if animated {
+            beginProgrammaticResize()
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.22
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
+                panel.animator().setFrame(targetFrame, display: true)
+            } completionHandler: { [weak self, weak panel] in
+                Task { @MainActor in
+                    panel?.invalidateShadow()
+                    self?.endProgrammaticResize()
+                }
+            }
+        } else {
+            beginProgrammaticResize()
+            panel.setFrame(targetFrame, display: true, animate: false)
+            panel.invalidateShadow()
+            endProgrammaticResize()
+        }
     }
 
     public func beginInteractiveResize() {
@@ -821,9 +1160,9 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             frame.size = clamped
             frame.origin.y = topEdgeY - clamped.height
             let safeFrame = clampedFrameOnScreen(frame, screen: panel.screen)
-            isProgrammaticResize = true
+            beginProgrammaticResize()
             panel.setFrame(safeFrame, display: true, animate: false)
-            isProgrammaticResize = false
+            endProgrammaticResize()
             savedFloatingPanelOrigin = safeFrame.origin
             return
         }
@@ -858,6 +1197,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     public func resetToCompactSize(animated: Bool = true) {
         let previousSize = currentSize
         userPreferredBaselineSize = Self.defaultTranslatorSize
+        preSettingsSize = nil
         updatePopoverSize(Self.defaultTranslatorSize, animated: animated)
         logWindowEvent("resetToCompact from=\(formatSize(previousSize)) to=\(formatSize(Self.defaultTranslatorSize)) animated=\(animated)")
     }
@@ -880,15 +1220,51 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             baselineSize: CGSize(width: userPreferredBaselineSize.width, height: userPreferredBaselineSize.height),
             visibleScreenSize: visibleSize
         )
-        let previousSize = currentSize
-        let target = NSSize(
+        let previousSize = currentContentSize
+        let rawTarget = NSSize(
             width: allowShrink ? recommended.width : max(previousSize.width, recommended.width),
             height: allowShrink ? recommended.height : max(previousSize.height, recommended.height)
         )
+        let target = clampSize(rawTarget, for: activeScreen)
         if abs(previousSize.width - target.width) > 14 || abs(previousSize.height - target.height) > 16 {
-            let shouldAnimate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            let shouldAnimate = isShown && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             updatePopoverSize(target, animated: shouldAnimate)
-            logWindowEvent("autoSize srcChars=\(sourceText.count) outChars=\(outputText.count) from=\(formatSize(previousSize)) to=\(formatSize(target))")
+            scheduleDebouncedAutoSizeLog(
+                srcChars: sourceText.count,
+                outChars: outputText.count,
+                fromSize: previousSize,
+                toSize: target
+            )
+        }
+    }
+
+    private func scheduleDebouncedAutoSizeLog(
+        srcChars: Int,
+        outChars: Int,
+        fromSize: NSSize,
+        toSize: NSSize
+    ) {
+        guard isShown else { return }
+        let candidateCG = CGSize(width: toSize.width, height: toSize.height)
+        guard TranslatorWindowSizer.shouldEmitSettledAutoSizeLog(
+            lastLogged: lastLoggedAutoSize.map { CGSize(width: $0.width, height: $0.height) },
+            candidate: candidateCG
+        ) else {
+            return
+        }
+        let originSize = lastLoggedAutoSize ?? fromSize
+        autoSizeLogDebounceTask?.cancel()
+        autoSizeLogDebounceTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 320_000_000)
+            guard !Task.isCancelled, let self else { return }
+            guard TranslatorWindowSizer.shouldEmitSettledAutoSizeLog(
+                lastLogged: self.lastLoggedAutoSize.map { CGSize(width: $0.width, height: $0.height) },
+                candidate: candidateCG
+            ) else {
+                return
+            }
+            self.lastLoggedAutoSize = toSize
+            self.logWindowEvent("autoSize srcChars=\(srcChars) outChars=\(outChars) from=\(self.formatSize(originSize)) to=\(self.formatSize(toSize))")
         }
     }
 
@@ -912,25 +1288,28 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
             frame.size = clamped
             frame.origin.y -= deltaH
             let safeFrame = clampedFrameOnScreen(frame, screen: panel.screen)
-            isProgrammaticResize = true
             if animated {
+                beginProgrammaticResize()
                 NSAnimationContext.runAnimationGroup { context in
                     context.duration = 0.24
                     context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1.0, 0.36, 1.0)
                     panel.animator().setFrame(safeFrame, display: true)
-                } completionHandler: { [weak panel] in
+                } completionHandler: { [weak self, weak panel] in
                     Task { @MainActor in
                         panel?.invalidateShadow()
+                        self?.endProgrammaticResize()
                     }
                 }
             } else {
+                beginProgrammaticResize()
                 panel.setFrame(safeFrame, display: true, animate: false)
                 panel.invalidateShadow()
+                endProgrammaticResize()
             }
-            isProgrammaticResize = false
             savedFloatingPanelOrigin = safeFrame.origin
             return
         }
+        guard popover.isShown else { return }
         if animated {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.24
@@ -964,7 +1343,7 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         guard !isTransitioningPresentationMode else { return }
         if !(floatingPanel?.isVisible ?? false) {
             appState?.isPopoverContentExpanded = false
-            if appState?.isTranslatorPinned == false {
+            if appState?.isShowingSettingsInWindow == true {
                 appState?.isShowingSettingsInWindow = false
             }
         }
@@ -976,10 +1355,14 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
     }
 
     public func windowWillClose(_ notification: Notification) {
+        removeOutsideClickMonitor()
         if let panel = floatingPanel {
             savedFloatingPanelOrigin = panel.frame.origin
         }
         appState?.isPopoverContentExpanded = false
+        if appState?.isShowingSettingsInWindow == true {
+            appState?.isShowingSettingsInWindow = false
+        }
     }
 
     public func windowDidMove(_ notification: Notification) {
@@ -992,15 +1375,16 @@ public final class StatusBarPopoverController: NSObject, NSPopoverDelegate, NSWi
         if let panel = floatingPanel, panel.isVisible {
             let safeFrame = clampedFrameOnScreen(panel.frame, screen: panel.screen)
             if safeFrame != panel.frame {
-                isProgrammaticResize = true
+                beginProgrammaticResize()
                 panel.setFrame(safeFrame, display: true, animate: false)
-                isProgrammaticResize = false
+                endProgrammaticResize()
             }
             currentContentSize = panel.contentLayoutRect.size
             if !isProgrammaticResize {
                 let isEmpty = (appState?.translatorSourceText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
                     && (appState?.translatorOutputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-                if isEmpty || appState?.isExpandedReadingMode == false {
+                let inSettingsOrOnboarding = (appState?.isShowingSettingsInWindow == true) || (appState?.showOnboarding == true)
+                if !inSettingsOrOnboarding && (isEmpty || appState?.isExpandedReadingMode == false) {
                     userPreferredBaselineSize = currentContentSize
                 }
             }

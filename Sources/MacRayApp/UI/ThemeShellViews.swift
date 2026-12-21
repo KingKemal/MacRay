@@ -4,7 +4,8 @@ import MacRayDesktopKit
 import SwiftUI
 
 /// In-window Settings view rendered seamlessly inside the exact same popover or floating panel
-/// as the translator, with animated category pills and a top-right `×` close button returning to Translator.
+/// as the translator, with 6 dynamically sized category pills, unified destructive Quit footer,
+/// and a top-right `×` close button.
 public struct InWindowSettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Bindable var state: MacRayAppState
@@ -28,11 +29,33 @@ public struct InWindowSettingsView: View {
             Rectangle().fill(hairlineColor).frame(height: 0.5)
             settingsFooterBar
         }
+        .environment(\.locale, Locale(identifier: state.localizer.languageCode))
         .environment(\.layoutDirection, state.localizer.isRightToLeft ? .rightToLeft : .leftToRight)
     }
 
+    private var settingsTabPillTrack: some View {
+        LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
+            HStack(alignment: .center, spacing: 3) {
+                ForEach(SettingsSection.allCases) { section in
+                    SettingsCategoryPill(
+                        title: state.t(section.titleKey),
+                        symbolName: section.symbolName,
+                        isSelected: state.selectedSection == section,
+                        namespace: sectionTabNamespace
+                    ) {
+                        HapticFeedback.light()
+                        withAnimation(MacRayMotion.selectionSpring) {
+                            state.selectedSection = section
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private var settingsHeaderBar: some View {
-        HStack(alignment: .center, spacing: 8) {
+        let langCode = state.localizer.languageCode
+        return HStack(alignment: .center, spacing: 8) {
             Button {
                 HapticFeedback.light()
                 onClose()
@@ -40,33 +63,28 @@ public struct InWindowSettingsView: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 12.5, weight: .semibold))
             }
-            .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
+            .buttonStyle(MacRayIconButtonStyle(diameter: MacRayLayoutMetrics.utilityButtonSize))
             .keyboardShortcut(.escape, modifiers: [])
-            .help(state.localizer.languageCode == "ru" ? "Вернуться к переводчику (Esc)" : "Back to Translator (Esc)")
+            .help(
+                state.tr(
+                    en: "Back to Translator (Esc)",
+                    ru: "Вернуться к переводчику (Esc)",
+                    th: "กลับไปหน้าแปลภาษา (Esc)"
+                )
+            )
 
             Spacer(minLength: 4)
 
-            // Centered Apple Liquid Glass tab bar with 5 cleanly structured tabs
-            ScrollView(.horizontal, showsIndicators: false) {
-                LiquidGlassPillTrack(horizontalPadding: 3, verticalPadding: 3) {
-                    HStack(alignment: .center, spacing: 3) {
-                        ForEach(SettingsSection.allCases) { section in
-                            SettingsCategoryPill(
-                                title: shortSectionTitle(for: section),
-                                symbolName: section.symbolName,
-                                isSelected: state.selectedSection == section,
-                                namespace: sectionTabNamespace
-                            ) {
-                                HapticFeedback.light()
-                                withAnimation(MacRayMotion.selectionSpring) {
-                                    state.selectedSection = section
-                                }
-                            }
-                        }
-                    }
+            // Dynamic single-line 6-tab bar (horizontal ScrollView used only as an ultra-narrow screen fallback)
+            ViewThatFits(in: .horizontal) {
+                settingsTabPillTrack
+                    .fixedSize(horizontal: true, vertical: true)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    settingsTabPillTrack
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: 4)
 
@@ -78,11 +96,18 @@ public struct InWindowSettingsView: View {
                 } label: {
                     Image(systemName: state.settings.themeMode.symbolName)
                 }
-                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize, isActive: state.settings.themeMode != .system))
+                .buttonStyle(
+                    MacRayIconButtonStyle(
+                        diameter: MacRayLayoutMetrics.utilityButtonSize,
+                        isActive: state.settings.themeMode != .system
+                    )
+                )
                 .help(
-                    state.localizer.languageCode == "ru"
-                        ? "Тема: \(state.settings.themeMode.localizedTitle(languageCode: "ru")) (нажмите для смены)"
-                        : "Theme: \(state.settings.themeMode.localizedTitle(languageCode: "en")) (click to switch)"
+                    state.tr(
+                        en: "Theme: \(state.settings.themeMode.localizedTitle(languageCode: langCode)) (click to switch)",
+                        ru: "Тема: \(state.settings.themeMode.localizedTitle(languageCode: langCode)) (нажмите для смены)",
+                        th: "ธีม: \(state.settings.themeMode.localizedTitle(languageCode: langCode)) (คลิกเพื่อสลับ)"
+                    )
                 )
 
                 Button {
@@ -92,14 +117,15 @@ public struct InWindowSettingsView: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .semibold))
                 }
-                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
-                .help(state.localizer.languageCode == "ru" ? "Закрыть окно" : "Close window")
+                .buttonStyle(MacRayIconButtonStyle(diameter: MacRayLayoutMetrics.utilityButtonSize))
+                .help(state.tr(en: "Close window", ru: "Закрыть окно", th: "ปิดหน้าต่าง"))
             }
         }
         .padding(.horizontal, MacRayLayoutMetrics.horizontalMargin)
         .frame(height: MacRayLayoutMetrics.topBarHeight)
     }
 
+    /// Unified Settings footer shown consistently across all 6 Settings tabs (`Завершить MacRay` / `Quit MacRay`).
     private var settingsFooterBar: some View {
         HStack(alignment: .center, spacing: 10) {
             HStack(spacing: 6) {
@@ -110,6 +136,7 @@ public struct InWindowSettingsView: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
             Spacer(minLength: 10)
@@ -119,41 +146,11 @@ public struct InWindowSettingsView: View {
                 NSApplication.shared.terminate(nil)
             } label: {
                 Text(state.t("menubar.action.quit"))
-                    .lineLimit(1)
             }
-            .buttonStyle(CleanBorderedButtonStyle(tint: .red, height: MacRayLayoutMetrics.settingsButtonHeight))
+            .buttonStyle(MacRayDestructiveButtonStyle(size: .compact))
         }
         .padding(.horizontal, 14)
         .frame(height: 54)
-    }
-
-    private func shortSectionTitle(for section: SettingsSection) -> String {
-        let lang = state.localizer.languageCode
-        if lang == "ru" {
-            switch section {
-            case .translator: return "Перевод и ИИ"
-            case .switcher: return "Раскладка"
-            case .general: return "Интерфейс"
-            case .syncAndLogs: return "Логи и синк"
-            case .support: return "О проекте"
-            }
-        }
-        if lang == "th" {
-            switch section {
-            case .translator: return "แปลและ AI"
-            case .switcher: return "แป้นพิมพ์"
-            case .general: return "หน้าต่าง"
-            case .syncAndLogs: return "ซิงค์และล็อก"
-            case .support: return "เกี่ยวกับ"
-            }
-        }
-        switch section {
-        case .translator: return "AI & Translate"
-        case .switcher: return "Layout"
-        case .general: return "Interface"
-        case .syncAndLogs: return "Sync & Logs"
-        case .support: return "About"
-        }
     }
 }
 
@@ -171,11 +168,11 @@ private struct SettingsCategoryPill: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: symbolName)
-                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
                 Text(title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                    .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
                     .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: true)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .foregroundStyle(
                 isSelected
@@ -184,8 +181,9 @@ private struct SettingsCategoryPill: View {
                         ? AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme)
                         : AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
             )
-            .padding(.horizontal, 11)
+            .padding(.horizontal, 10)
             .frame(height: MacRayLayoutMetrics.languageTabHeight, alignment: .center)
+            .fixedSize(horizontal: true, vertical: false)
             .background {
                 if isSelected {
                     TactileActivePillBackground()
@@ -214,10 +212,6 @@ public struct OnboardingWizardView: View {
 
     public init(state: MacRayAppState) {
         self.state = state
-    }
-
-    private var isRU: Bool {
-        state.localizer.languageCode == "ru"
     }
 
     public var body: some View {
@@ -249,8 +243,14 @@ public struct OnboardingWizardView: View {
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .semibold))
                 }
-                .buttonStyle(TopBarIconButtonStyle(width: MacRayLayoutMetrics.utilityButtonSize))
-                .help(isRU ? "Завершить и закрыть мастер" : "Finish & close wizard")
+                .buttonStyle(MacRayIconButtonStyle(diameter: MacRayLayoutMetrics.utilityButtonSize))
+                .help(
+                    state.tr(
+                        en: "Finish & close setup wizard",
+                        ru: "Завершить и закрыть мастер настройки",
+                        th: "เสร็จสิ้นและปิดตัวช่วยตั้งค่า"
+                    )
+                )
             }
             .padding(.horizontal, 16)
             .padding(.top, 14)
@@ -280,7 +280,7 @@ public struct OnboardingWizardView: View {
                             step -= 1
                         }
                     }
-                    .buttonStyle(CleanBorderedButtonStyle(minWidth: 120))
+                    .buttonStyle(MacRaySecondaryButtonStyle(size: .regular, minWidth: 120))
                 }
 
                 Spacer()
@@ -292,20 +292,21 @@ public struct OnboardingWizardView: View {
                             step += 1
                         }
                     }
-                    .buttonStyle(PrimaryPillButtonStyle(minWidth: 130))
+                    .buttonStyle(MacRayPrimaryButtonStyle(size: .regular, minWidth: 130))
                 } else {
                     Button(state.t("onboarding.button.finish")) {
                         withAnimation(MacRayMotion.panelSpring) {
                             state.completeOnboarding()
                         }
                     }
-                    .buttonStyle(PrimaryPillButtonStyle(minWidth: 160))
+                    .buttonStyle(MacRayPrimaryButtonStyle(size: .regular, minWidth: 170))
                 }
             }
             .padding(.horizontal, 20)
             .frame(height: MacRayLayoutMetrics.bottomToolbarHeight)
         }
         .background(LiquidGlassPopoverCanvas())
+        .environment(\.locale, Locale(identifier: state.localizer.languageCode))
         .onAppear {
             state.refreshPermissions()
             Task {
@@ -315,7 +316,15 @@ public struct OnboardingWizardView: View {
     }
 
     private var onboardingStep1LanguagesAndStyle: some View {
-        GlassSectionCard {
+        let langCode = state.localizer.languageCode
+        let styleOptions = MacRayTranslationStyle.allCases.map {
+            MacRaySegmentedOption(value: $0, title: $0.localizedTitle(languageCode: langCode))
+        }
+        let themeOptions = MacRayThemeMode.allCases.map {
+            MacRaySegmentedOption(value: $0, title: $0.localizedTitle(languageCode: langCode), symbolName: $0.symbolName)
+        }
+
+        return SettingsCard {
             VStack(alignment: .leading, spacing: 13) {
                 HStack(spacing: 14) {
                     Image("MacRayBrandIcon")
@@ -326,12 +335,14 @@ public struct OnboardingWizardView: View {
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("\(state.t("onboarding.step1.title")) v\(AppUpdateConfig.currentVersion)")
-                            .font(.system(size: 18.5, weight: .bold))
+                            .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
                         Text(
-                            isRU
-                                ? "Выберите родной и целевой языки, стиль перевода по умолчанию и тему оформления."
-                                : "Choose your native and target languages, default translation tone, and appearance."
+                            state.tr(
+                                en: "Choose your native and target languages, default translation tone, and appearance.",
+                                ru: "Выберите родной и целевой языки, тон перевода по умолчанию и тему оформления.",
+                                th: "เลือกภาษาหลัก ภาษาปลายทาง โทนคำแปลเริ่มต้น และธีมของแอป"
+                            )
                         )
                         .font(.system(size: 13))
                         .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
@@ -340,12 +351,16 @@ public struct OnboardingWizardView: View {
                     }
                 }
 
-                Divider()
+                SettingsCardDivider()
 
-                HStack(spacing: 12) {
+                HStack(spacing: 14) {
                     DescribedPicker(
-                        title: isRU ? "Родной язык (раскладка)" : "Native Language",
-                        description: isRU ? "Основной язык общения и переключения." : "Primary language for typing & bidirectional flip.",
+                        title: state.tr(en: "Native Language", ru: "Родной язык (раскладка)", th: "ภาษาหลัก (แป้นพิมพ์)"),
+                        description: state.tr(
+                            en: "Primary language for typing & bidirectional flip.",
+                            ru: "Основной язык общения и двустороннего переключения.",
+                            th: "ภาษาหลักสำหรับการพิมพ์และการสลับสองทาง"
+                        ),
                         selection: $state.settings.secondaryLanguageCode
                     ) {
                         ForEach(layoutLanguages, id: \.self) { code in
@@ -354,9 +369,16 @@ public struct OnboardingWizardView: View {
                     }
 
                     DescribedPicker(
-                        title: isRU ? "Целевой язык перевода" : "Target Translation Language",
-                        description: isRU ? "Язык перевода по умолчанию." : "Default destination language.",
-                        selection: $state.settings.translationTargetLanguage
+                        title: state.tr(en: "Target Language", ru: "Целевой язык перевода", th: "ภาษาปลายทาง"),
+                        description: state.tr(
+                            en: "Default destination language.",
+                            ru: "Язык перевода по умолчанию.",
+                            th: "ภาษาปลายทางเริ่มต้นสำหรับคำแปล"
+                        ),
+                        selection: Binding(
+                            get: { state.settings.translationTargetLanguage },
+                            set: { state.selectTranslatorTargetLanguage($0) }
+                        )
                     ) {
                         ForEach(TranslatorLanguageOption.allSupported) { option in
                             Text(option.menuDisplayTitle).tag(option.code)
@@ -364,20 +386,26 @@ public struct OnboardingWizardView: View {
                     }
                 }
 
-                Divider()
+                SettingsCardDivider()
 
-                HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(isRU ? "Стиль перевода по умолчанию" : "Default Translation Style")
+                        Text(state.tr(en: "Default Translation Tone", ru: "Тон перевода по умолчанию", th: "โทนคำแปลเริ่มต้น"))
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                        Text(isRU ? "Применяется при запуске и запоминается для каждого приложения." : "Used by default and remembered per application.")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                        Text(
+                            state.tr(
+                                en: "Used by default and remembered per application.",
+                                ru: "Применяется при запуске и запоминается для каждого приложения.",
+                                th: "ใช้เป็นค่าเริ่มต้นและจดจำแยกตามแอปพลิเคชัน"
+                            )
+                        )
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
                     }
-                    Spacer()
-                    Picker(
-                        "",
+
+                    MacRaySegmentedControl(
+                        options: styleOptions,
                         selection: Binding(
                             get: { state.settings.selectedTranslationStyle },
                             set: { style in
@@ -385,49 +413,37 @@ public struct OnboardingWizardView: View {
                                 state.selectedToneID = style.rawValue
                                 state.persistSettings()
                             }
-                        )
-                    ) {
-                        ForEach(MacRayTranslationStyle.allCases) { style in
-                            Text(style.localizedTitle(languageCode: state.localizer.languageCode)).tag(style)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 280)
+                        ),
+                        expandEqually: true,
+                        height: MacRayLayoutMetrics.toneSegmentHeight
+                    )
+                    .frame(maxWidth: .infinity)
                 }
 
-                Divider()
+                SettingsCardDivider()
 
-                HStack(alignment: .center, spacing: 12) {
+                HStack(alignment: .center, spacing: 14) {
                     DescribedPicker(
                         title: state.t("setting.language.title"),
                         description: state.t("setting.language.desc"),
-                        selection: $state.settings.uiLanguageCode
+                        selection: Binding(
+                            get: { state.settings.uiLanguageCode },
+                            set: { state.setUILanguage($0) }
+                        )
                     ) {
-                        ForEach(SupportedLanguage.all) { lang in
-                            Text(lang.code == "system" ? lang.nativeName : "\(lang.nativeName) (\(lang.englishName))")
+                        ForEach(SupportedLanguage.uiOptions) { lang in
+                            Text(lang.code == "system" ? state.t("language.system") : "\(lang.nativeName) (\(lang.englishName))")
                                 .tag(lang.code)
                         }
                     }
 
-                    Picker(
-                        "",
+                    MacRaySegmentedControl(
+                        options: themeOptions,
                         selection: Binding(
                             get: { state.settings.themeMode },
-                            set: { newMode in
-                                withAnimation(MacRayMotion.selectionSpring) {
-                                    state.setThemeMode(newMode)
-                                }
-                            }
+                            set: { state.setThemeMode($0) }
                         )
-                    ) {
-                        ForEach(MacRayThemeMode.allCases) { mode in
-                            Text(mode.localizedTitle(languageCode: state.localizer.languageCode)).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 196)
+                    )
                 }
             }
         }
@@ -436,61 +452,82 @@ public struct OnboardingWizardView: View {
     private var onboardingStep2EnginesCheck: some View {
         let configuredCount = MacRayAIProvider.visibleProviders.filter { state.configuredProviderKeys[$0] == true }.count
         let aiReady = state.appleIntelligenceStatus.isAvailable
+        let langCode = state.localizer.languageCode
 
-        return GlassSectionCard {
-            VStack(alignment: .leading, spacing: 13) {
-                Text(isRU ? "Проверка движков перевода и каскада" : "Translation Engines & Cascade Readiness")
-                    .font(.system(size: 18.5, weight: .bold))
-                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+        return SettingsCard(
+            title: state.tr(
+                en: "Translation Engines & Cascade Readiness",
+                ru: "Проверка движков перевода и каскада",
+                th: "ความพร้อมของเอนจินแปลภาษาและลำดับ AI"
+            ),
+            subtitle: state.tr(
+                en: "MacRay combines your cloud AI cascade, on-device Apple Intelligence, and Apple Offline so translation works anywhere.",
+                ru: "MacRay комбинирует облачный ИИ-каскад, локальный Apple Intelligence и системный Apple Offline — перевод работает всегда.",
+                th: "MacRay ผสานลำดับ AI บนคลาวด์ Apple Intelligence ในเครื่อง และ Apple Offline ให้พร้อมใช้งานเสมอ"
+            ),
+            symbolName: "sparkles",
+            accent: .teal
+        ) {
+            SettingsCardDivider()
 
-                Text(
-                    isRU
-                        ? "MacRay комбинирует облачный ИИ-каскад, локальный Apple Intelligence и системный Apple Offline — перевод работает всегда, даже без сети."
-                        : "MacRay combines your cloud AI cascade, on-device Apple Intelligence, and Apple Offline so translation works anywhere."
-                )
-                .font(.system(size: 13))
-                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                .lineSpacing(2)
+            engineStatusRow(
+                icon: "apple.intelligence",
+                fallbackIcon: "cpu.fill",
+                title: "Apple Intelligence (Foundation Models)",
+                subtitle: aiReady
+                    ? state.tr(
+                        en: "Ready on this Mac — free on-device AI with zero API keys",
+                        ru: "Готов на этом Mac — локальный ИИ без ключей и облака",
+                        th: "พร้อมใช้งานบน Mac เครื่องนี้ — AI ในเครื่องฟรีไม่ต้องใช้ API Key"
+                    )
+                    : state.appleIntelligenceStatus.localizedLabel(languageCode: langCode),
+                badge: aiReady
+                    ? state.tr(en: "Ready ✓", ru: "Готов ✓", th: "พร้อม ✓")
+                    : state.tr(en: "Standby", ru: "Резерв", th: "สำรอง"),
+                tint: aiReady ? .green : .secondary
+            )
 
-                Divider()
+            SettingsCardDivider()
 
-                engineStatusRow(
-                    icon: "apple.intelligence",
-                    fallbackIcon: "cpu.fill",
-                    title: "Apple Intelligence (Foundation Models)",
-                    subtitle: aiReady
-                        ? (isRU ? "Готов на этом Mac — локальный ИИ без ключей и облака" : "Ready on this Mac — free on-device AI with zero API keys")
-                        : (isRU ? "Статус: \(state.appleIntelligenceStatus.rawValue) (используется облачный ИИ или Apple Offline)" : "Status: \(state.appleIntelligenceStatus.rawValue) (falls back to cloud AI or Apple Offline)"),
-                    badge: aiReady ? (isRU ? "Готов ✓" : "Ready ✓") : (isRU ? "Резерв" : "Standby"),
-                    tint: aiReady ? .green : .secondary
-                )
+            engineStatusRow(
+                icon: "sparkles",
+                fallbackIcon: "sparkles",
+                title: state.tr(
+                    en: "Cloud AI Cascade (Groq → Gemini → OpenRouter)",
+                    ru: "Облачный каскад (Groq → Gemini → OpenRouter)",
+                    th: "ลำดับ AI บนคลาวด์ (Groq → Gemini → OpenRouter)"
+                ),
+                subtitle: configuredCount > 0
+                    ? state.tr(
+                        en: "Configured cloud providers: \(configuredCount)",
+                        ru: "Подключено провайдеров с ключами: \(configuredCount)",
+                        th: "เชื่อมต่อผู้ให้บริการคลาวด์แล้ว: \(configuredCount)"
+                    )
+                    : state.tr(
+                        en: "Add free BYOK keys anytime in Settings → Translate & AI for tones & streaming.",
+                        ru: "Ключи можно добавить в Настройках → Перевод и ИИ для стилей и стриминга.",
+                        th: "เพิ่มคีย์ BYOK ฟรีได้ทุกเมื่อใน การตั้งค่า → แปลและ AI"
+                    ),
+                badge: configuredCount > 0
+                    ? "\(configuredCount) API ✓"
+                    : state.tr(en: "Optional", ru: "Опционально", th: "ไม่บังคับ"),
+                tint: configuredCount > 0 ? .cyan : .orange
+            )
 
-                Divider()
+            SettingsCardDivider()
 
-                engineStatusRow(
-                    icon: "sparkles",
-                    fallbackIcon: "sparkles",
-                    title: isRU ? "Облачный каскад (Groq → Gemini → OpenRouter)" : "Cloud AI Cascade (Groq → Gemini → OpenRouter)",
-                    subtitle: configuredCount > 0
-                        ? (isRU ? "Подключено провайдеров с ключами: \(configuredCount)" : "Configured cloud providers: \(configuredCount)")
-                        : (isRU ? "Ключи можно добавить в Настройках → Перевод и ИИ для максимальной скорости и стилей." : "Add free BYOK keys anytime in Settings → AI & Translate for styles & streaming."),
-                    badge: configuredCount > 0 ? "\(configuredCount) API ✓" : (isRU ? "Опционально" : "Optional"),
-                    tint: configuredCount > 0 ? .cyan : .orange
-                )
-
-                Divider()
-
-                engineStatusRow(
-                    icon: "globe",
-                    fallbackIcon: "globe",
-                    title: "Apple Offline Translation",
-                    subtitle: isRU
-                        ? "Встроенный системный перевод macOS — мгновенный офлайн-резерв без интернета."
-                        : "Built-in macOS translation engine — always available offline with zero setup.",
-                    badge: isRU ? "Активен ✓" : "Active ✓",
-                    tint: .green
-                )
-            }
+            engineStatusRow(
+                icon: "globe",
+                fallbackIcon: "globe",
+                title: "Apple Offline Translation",
+                subtitle: state.tr(
+                    en: "Built-in macOS translation engine — always available offline with zero setup.",
+                    ru: "Встроенный системный перевод macOS — мгновенный офлайн-резерв без интернета.",
+                    th: "เอนจินแปลภาษาในตัวของ macOS — พร้อมใช้งานออฟไลน์ทันทีโดยไม่ต้องตั้งค่า"
+                ),
+                badge: state.tr(en: "Active ✓", ru: "Активен ✓", th: "ทำงานอยู่ ✓"),
+                tint: .green
+            )
         }
     }
 
@@ -527,64 +564,67 @@ public struct OnboardingWizardView: View {
                 .padding(.horizontal, 9)
                 .padding(.vertical, 3.5)
                 .background(Capsule().fill(tint.opacity(0.15)))
+                .fixedSize(horizontal: true, vertical: false)
         }
     }
 
     private var onboardingStep3Permissions: some View {
-        GlassSectionCard {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(state.t("onboarding.step2.title"))
-                    .font(.system(size: 18.5, weight: .bold))
-                    .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                Text(state.t("onboarding.step2.subtitle"))
-                    .font(.system(size: 13.5))
-                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
-                    .lineSpacing(2.5)
-                    .fixedSize(horizontal: false, vertical: true)
+        let trKey = state.settings.translateHotkey.displayString
+        let barKey = state.settings.inlineBarHotkey.displayString
+        let convKey = state.settings.convertWordHotkey.displayString
 
-                Divider()
+        return SettingsCard(
+            title: state.t("onboarding.step2.title"),
+            subtitle: state.t("onboarding.step2.subtitle"),
+            symbolName: state.permissions.accessibilityGranted ? "checkmark.shield.fill" : "exclamationmark.triangle.fill",
+            accent: state.permissions.accessibilityGranted ? .green : .orange
+        ) {
+            SettingsCardDivider()
 
-                HStack(alignment: .center, spacing: 12) {
-                    Image(systemName: state.permissions.accessibilityGranted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .font(.system(size: 20))
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: state.permissions.accessibilityGranted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(state.permissions.accessibilityGranted ? .green : .orange)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(state.t("onboarding.perm.accessibility"))
+                        .font(.system(size: 14.5, weight: .medium))
+                        .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
+                    Text(state.permissions.accessibilityGranted ? state.t("onboarding.perm.granted") : state.t("onboarding.perm.needed"))
+                        .font(.system(size: 13))
                         .foregroundStyle(state.permissions.accessibilityGranted ? .green : .orange)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(state.t("onboarding.perm.accessibility"))
-                            .font(.system(size: 14.5, weight: .medium))
-                            .foregroundStyle(AppleLiquidGlassTokens.primaryText(colorScheme: colorScheme))
-                        Text(state.permissions.accessibilityGranted ? state.t("onboarding.perm.granted") : state.t("onboarding.perm.needed"))
-                            .font(.system(size: 13))
-                            .foregroundStyle(state.permissions.accessibilityGranted ? .green : .orange)
-                    }
-                    Spacer()
-                    Button(state.t("onboarding.perm.openSettings")) {
-                        PermissionsService.promptAccessibilityPermission()
-                        PermissionsService.openAccessibilitySettings()
-                    }
-                    .buttonStyle(PrimaryPillButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
                 }
+                Spacer()
+                Button(state.t("onboarding.perm.openSettings")) {
+                    PermissionsService.promptAccessibilityPermission()
+                    PermissionsService.openAccessibilitySettings()
+                }
+                .buttonStyle(MacRayPrimaryButtonStyle(size: .compact))
+            }
 
-                HStack {
-                    Text(
-                        isRU
-                            ? "Шорткаты готовы: \(state.settings.translateHotkey.displayString) переводчик · \(state.settings.inlineBarHotkey.displayString) инлайн-бар · \(state.settings.inlineReadHotkey.displayString) чтение"
-                            : "Shortcuts ready: \(state.settings.translateHotkey.displayString) translator · \(state.settings.inlineBarHotkey.displayString) inline bar · \(state.settings.inlineReadHotkey.displayString) reading"
+            SettingsCardDivider()
+
+            HStack(spacing: 10) {
+                Text(
+                    state.tr(
+                        en: "Core shortcuts: \(trKey) translator · \(barKey) inline bar · \(convKey) layout fix",
+                        ru: "Основные шорткаты: \(trKey) переводчик · \(barKey) инлайн-панель · \(convKey) раскладка",
+                        th: "คีย์ลัดหลัก: \(trKey) แปลภาษา · \(barKey) แถบอินไลน์ · \(convKey) แก้แป้นพิมพ์"
                     )
-                    .font(.system(size: 12))
-                    .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
+                )
+                .font(.system(size: 12))
+                .foregroundStyle(AppleLiquidGlassTokens.secondaryText(colorScheme: colorScheme))
 
-                    Spacer()
-                    Button {
-                        state.refreshPermissions()
-                    } label: {
-                        Label(
-                            isRU ? "Проверить снова" : "Refresh Status",
-                            systemImage: "arrow.clockwise"
-                        )
-                        .lineLimit(1)
-                    }
-                    .buttonStyle(CleanBorderedButtonStyle(height: MacRayLayoutMetrics.settingsButtonHeight))
+                Spacer()
+
+                Button {
+                    state.refreshPermissions()
+                } label: {
+                    Label(
+                        state.tr(en: "Refresh Status", ru: "Проверить снова", th: "ตรวจสอบอีกครั้ง"),
+                        systemImage: "arrow.clockwise"
+                    )
                 }
+                .buttonStyle(MacRaySecondaryButtonStyle(size: .compact))
             }
         }
     }

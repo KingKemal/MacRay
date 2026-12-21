@@ -220,13 +220,20 @@ public actor UpdateService {
 
     /// Checks GitHub Releases using conditional ETag (`If-None-Match` -> `304 Not Modified`) and
     /// persistent rate-limit/network backoff so repeated launches never spam GitHub API or logs.
+    private func resolvedFallbackReleaseInfo() -> ReleaseInfo {
+        if let cached = cache.cachedRelease, SemanticVersion(cached.versionString) >= currentVersion {
+            return cached
+        }
+        return AppUpdateConfig.localFallbackReleaseInfo(forVersion: currentVersion.rawString)
+    }
+
     public func checkForUpdatesDetailed(
         force: Bool,
         lastCheckDate: Date?,
         now: Date = Date()
     ) async -> (result: UpdateCheckResult, latestRelease: ReleaseInfo?) {
         if !force && !shouldPerformAutomaticCheck(lastCheckDate: lastCheckDate, now: now) {
-            return (.skippedRecentlyChecked, cache.cachedRelease)
+            return (.skippedRecentlyChecked, resolvedFallbackReleaseInfo())
         }
 
         // Even on manual click, respect an active GitHub API rate-limit window instead of hammering 403/429
@@ -234,7 +241,7 @@ public actor UpdateService {
            cache.lastFailureKind == "rateLimit",
            let backoffUntil = cache.backoffUntilDate,
            now < backoffUntil {
-            return (.rateLimited(retryAfter: backoffUntil), cache.cachedRelease)
+            return (.rateLimited(retryAfter: backoffUntil), resolvedFallbackReleaseInfo())
         }
 
         cache.lastAttemptDate = now
@@ -277,14 +284,14 @@ public actor UpdateService {
                 cache.backoffUntilDate = retryUntil
                 cache.lastFailureKind = "rateLimit"
                 persistCache()
-                return (.rateLimited(retryAfter: retryUntil), cache.cachedRelease)
+                return (.rateLimited(retryAfter: retryUntil), resolvedFallbackReleaseInfo())
             }
 
             guard (200..<300).contains(http.statusCode) else {
                 cache.backoffUntilDate = now.addingTimeInterval(Self.transientFailureBackoffSeconds)
                 cache.lastFailureKind = "http"
                 persistCache()
-                return (.failed("GitHub API HTTP \(http.statusCode)"), cache.cachedRelease)
+                return (.failed("GitHub API HTTP \(http.statusCode)"), resolvedFallbackReleaseInfo())
             }
 
             let result = Self.evaluateReleasePayload(data: http.data, currentVersion: currentVersion)
@@ -307,7 +314,7 @@ public actor UpdateService {
             cache.backoffUntilDate = now.addingTimeInterval(Self.transientFailureBackoffSeconds)
             cache.lastFailureKind = "network"
             persistCache()
-            return (.failed(error.localizedDescription), cache.cachedRelease)
+            return (.failed(error.localizedDescription), resolvedFallbackReleaseInfo())
         }
     }
 
