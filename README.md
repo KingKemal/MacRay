@@ -1,6 +1,6 @@
-# MacRay v2.4.1 (50)
+# MacRay v2.4.2 (51)
 
-![Version: v2.4.1 (50)](https://img.shields.io/badge/Version-2.4.1%20(50)-007AFF)
+![Version: v2.4.2 (51)](https://img.shields.io/badge/Version-2.4.2%20(51)-007AFF)
 ![Platform: macOS Apple Silicon (arm64)](https://img.shields.io/badge/macOS-Apple%20Silicon%20(arm64)-000000?logo=apple)
 ![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)
 ![Core: MacRayCore](https://img.shields.io/badge/Core-MacRayCore-5E5CE6)
@@ -10,9 +10,9 @@
 
 **MacRay** — быстрое нативное open-source приложение для **macOS (Apple Silicon `arm64`)** от **KMLD MUSIC LAB** с нулевой телеметрией и **0% наценки на BYOK-токены**: локальное автопереключение раскладки клавиатуры (`RU ↔ EN` и системные раскладки), динамический двухколоночный Liquid Glass переводчик в строке меню (`⌥T`), всплывающая инлайн-панель у выделения (`⌥⇧T`) и каскад ИИ-провайдеров с поддержкой **Apple Intelligence** и **Apple Offline**, объединённые с **MacRay Mobile (iOS)** через общее ядро **`MacRayCore`**.
 
-🌐 **Официальный сайт / Website (RU · EN):** [https://kingkemal.github.io/MacRay/](https://kingkemal.github.io/MacRay/) · 📦 **Скачать / Download:** [MacRay-v2.4.1.dmg](https://github.com/KingKemal/MacRay/releases/latest) · 📋 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+🌐 **Официальный сайт / Website (RU · EN):** [https://kingkemal.github.io/MacRay/](https://kingkemal.github.io/MacRay/) · 📦 **Скачать / Download:** [MacRay-v2.4.2.dmg](https://github.com/KingKemal/MacRay/releases/latest) · 📋 **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
-> **English Summary:** **MacRay v2.4.1 (50)** is a fast, zero-telemetry open-source macOS utility for **Apple Silicon (`arm64`)** by **KMLD MUSIC LAB**. It combines on-device keyboard layout auto-switching (`CGEventTap` + Carbon `UCKeyTranslate`) with a 120Hz Liquid Glass Menu Bar translator (`⌥T`), a non-activating floating inline selection bar (`⌥⇧T`), instant live `EN / RU / TH` localization, softened Light (`#F2F4F9`) & Dark (`#161822`) themes, 3 calibrated tones & 3 AI refinements, an automatic AI cascade (`Groq → Gemini → OpenRouter` + on-device **Apple Intelligence** + backups + **Apple Offline**), and shared `MacRayCore` sync with **MacRay Mobile (iOS)**.
+> **English Summary:** **MacRay v2.4.2 (51)** is a fast, zero-telemetry open-source macOS utility for **Apple Silicon (`arm64`)** by **KMLD MUSIC LAB**. It combines on-device keyboard layout auto-switching (`CGEventTap` + Carbon `UCKeyTranslate`) with a 120Hz Liquid Glass Menu Bar translator (`⌥T`), a non-activating floating inline selection bar (`⌥⇧T`), instant live `EN / RU / TH` localization, softened Light (`#F2F4F9`) & Dark (`#161822`) themes, 3 calibrated tones & 3 AI refinements, an automatic AI cascade (`Groq → Gemini → OpenRouter` + on-device **Apple Intelligence** + backups + **Apple Offline**), and shared `MacRayCore` sync with **MacRay Mobile (iOS)**.
 
 ---
 
@@ -43,7 +43,7 @@
 
 ---
 
-## English Overview (`v2.4.1`, Build `50`)
+## English Overview (`v2.4.2`, Build `51`)
 
 - **120Hz Liquid Glass Translator (`⌥T`) & Floating Inline Bar (`⌥⇧T`)**: non-activating inline selection popup with WebKit/Apple Mail Accessibility text-marker support, safe transient clipboard replacement (`⌘↩`), Reading & Back-Translation mode, custom AI instructions, and smooth 120Hz corner/edge window resizing.
 - **Unified Design System & Instant `EN / RU / TH` UI**: 5 unified button styles (`Primary`, `Secondary`, `Destructive`, `Chip / Segmented`, `IconButton`), crisp vector template status bar icon, softened Light & Dark themes, and 6 non-duplicated `SettingsCard` tabs with dynamic locale-aware width.
@@ -54,7 +54,7 @@
 
 ## Установка / Installation
 
-1. Скачайте **`MacRay-v2.4.1.dmg`** из раздела [GitHub Releases](https://github.com/KingKemal/MacRay/releases/latest).
+1. Скачайте **`MacRay-v2.4.2.dmg`** из раздела [GitHub Releases](https://github.com/KingKemal/MacRay/releases/latest).
 2. Перетащите **`MacRay.app`** в папку **`Applications`** (Программы) и запустите.
 3. Выдайте разрешение **Универсальный доступ (Accessibility)** в *Системные настройки → Конфиденциальность и безопасность → Универсальный доступ* (микрофон и камера на macOS **не запрашиваются**).
 4. Начните работать сразу с **Apple Offline / Apple Intelligence** или подключите бесплатные BYOK-ключи (**Groq**, **Google Gemini**, **OpenRouter**) в *Настройки → Перевод и ИИ*.
@@ -63,9 +63,9 @@
 
 ## Сборка из исходников / Build from Source
 
-> Версия 2.4.1 собрана из MacRaySuite. Здесь сохранены исходники предыдущей версии. Для установки используйте [MacRay-v2.4.1.dmg](https://github.com/KingKemal/MacRay/releases/download/v2.4.1/MacRay-v2.4.1.dmg).
+> Версия 2.4.2 собрана из MacRaySuite. Здесь сохранены исходники предыдущей версии. Для установки используйте [MacRay-v2.4.2.dmg](https://github.com/KingKemal/MacRay/releases/download/v2.4.2/MacRay-v2.4.2.dmg).
 >
-> The 2.4.1 binary comes from MacRaySuite. These legacy build instructions and source files correspond to the previous release.
+> The 2.4.2 binary comes from MacRaySuite. These legacy build instructions and source files correspond to the previous release.
 
 Требуется **Apple Silicon Mac (`arm64`)** и Xcode:
 

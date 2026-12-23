@@ -1,16 +1,43 @@
 /**
- * Auto-synchronized with docs/changelog.json (v2.4.1 build 50).
+ * Auto-synchronized with docs/changelog.json (v2.4.2 build 51).
  * Single source of truth for the MacRay bilingual (RU / EN) website changelog & download metadata.
  */
 window.MACRAY_SITE_DATA = {
-  "latestVersion": "2.4.1",
-  "downloadVersion": "2.4.1",
-  "downloadBuild": "50",
-  "latestBuild": "50",
+  "latestVersion": "2.4.2",
+  "downloadVersion": "2.4.2",
+  "downloadBuild": "51",
+  "latestBuild": "51",
   "latestDate": "2026-12-23",
-  "macOSDownloadURL": "https://github.com/KingKemal/MacRay/releases/download/v2.4.1/MacRay-v2.4.1.dmg",
+  "macOSDownloadURL": "https://github.com/KingKemal/MacRay/releases/download/v2.4.2/MacRay-v2.4.2.dmg",
   "releasesURL": "https://github.com/KingKemal/MacRay/releases",
   "releases": [
+    {
+      "version": "2.4.2",
+      "build": "51",
+      "date": "2026-12-23",
+      "tags": [
+        "macOS arm64",
+        "AppKit"
+      ],
+      "i18n": {
+        "ru": {
+          "badge": "Актуальный релиз",
+          "title": "Разворачивание окна перевода",
+          "highlights": [
+            "Исправлен сбой при нажатии «Развернуть» и при переходе из всплывающего окна в отдельное окно перевода.",
+            "При возврате к компактному виду MacRay восстанавливает размер окна без повторного пересчёта его рамки во время изменения размера."
+          ]
+        },
+        "en": {
+          "badge": "Latest Release",
+          "title": "Translator window expansion",
+          "highlights": [
+            "Fixed a crash when expanding the translator from the menu bar into a separate window.",
+            "Returning to compact mode restores the previous window size without nested frame changes."
+          ]
+        }
+      }
+    },
     {
       "version": "2.4.1",
       "build": "50",
@@ -21,7 +48,7 @@ window.MACRAY_SITE_DATA = {
       ],
       "i18n": {
         "ru": {
-          "badge": "Актуальный релиз",
+          "badge": "2.4.1",
           "title": "Переключение раскладки и словарь",
           "highlights": [
             "Если предложение начинается с «С», «И», «И с» или «А я», MacRay ждёт следующего слова и учитывает возможную опечатку при выборе раскладки.",
@@ -32,7 +59,7 @@ window.MACRAY_SITE_DATA = {
           ]
         },
         "en": {
-          "badge": "Latest Release",
+          "badge": "2.4.1",
           "title": "Keyboard switching and dictionary updates",
           "highlights": [
             "For Russian sentence openings such as “С”, “И”, “И с” and “А я”, MacRay checks the following word and considers possible typos before switching layouts.",
