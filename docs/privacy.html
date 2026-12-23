@@ -261,6 +261,10 @@
       color: var(--text-muted);
     }
     .footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+    html[lang="en"] #lang-ru { display: none !important; }
+    html[lang="en"] #lang-en { display: block !important; }
+    html[lang="ru"] #lang-en { display: none !important; }
+    html[lang="ru"] #lang-ru { display: block !important; }
 
     @media (max-width: 600px) {
       .doc-card { padding: 20px; }
@@ -279,7 +283,6 @@
         <div class="pill-switch" role="group" aria-label="Language">
           <button type="button" data-lang-btn="ru">RU</button>
           <button type="button" data-lang-btn="en">EN</button>
-          <button type="button" data-lang-btn="th">TH</button>
         </div>
         <button id="themeToggle" class="btn-secondary" type="button" aria-label="Theme">◐</button>
         <a id="backHomeLink" class="btn-secondary" href="index.html">← <span id="backHomeText">На главную</span></a>
@@ -404,64 +407,6 @@
           </div>
         </footer>
       </article>
-
-      <!-- THAI -->
-      <article id="lang-th" class="doc-card lang-block" hidden>
-        <span class="doc-meta">MacRay (macOS) และ MacRay Mobile (iOS)</span>
-        <h1>นโยบายความเป็นส่วนตัว</h1>
-        <p class="updated">อัปเดตล่าสุด: 21 ธันวาคม 2026 · ผู้พัฒนา: KMLD MUSIC LAB</p>
-
-        <div class="summary-box">
-          <strong>สรุปสำคัญ:</strong> MacRay ไม่มีระบบวิเคราะห์พฤติกรรม ไม่มีโฆษณา ไม่มีตัวติดตาม และไม่ขายข้อมูลผู้ใช้ API Key ของคุณถูกเข้ารหัสไว้ใน Apple Keychain บนอุปกรณ์ การแปลผ่าน Apple Offline และ Apple Intelligence ทำงานในเครื่องทั้งหมด และเมื่อใช้คีย์ BYOK คำขอจะถูกส่งตรงจากอุปกรณ์ของคุณไปยังผู้ให้บริการ AI ที่คุณเลือกโดยไม่ผ่านเซิร์ฟเวอร์ของ MacRay
-        </div>
-
-        <h2>1. ขอบเขตการบังคับใช้</h2>
-        <p>นโยบายความเป็นส่วนตัวฉบับนี้ครอบคลุมแอปพลิเคชัน <strong>MacRay สำหรับ macOS</strong> แอปพลิเคชัน <strong>MacRay Mobile สำหรับ iOS</strong> (รวมถึง Share Extension โหมดสนทนา และพจนานุกรมส่วนตัว) และเว็บไซต์ทางการ <code>https://kingkemal.github.io/MacRay/</code></p>
-
-        <h2>2. ไม่มีการเก็บสถิติ ไม่มีโฆษณา และไม่เก็บข้อมูลส่วนบุคคล</h2>
-        <ul>
-          <li>MacRay <strong>ไม่ใช้</strong> SDK วิเคราะห์ข้อมูล เครือข่ายโฆษณา หรือการติดตามข้ามแอป (ระบุ <code>NSPrivacyTracking = false</code> ใน <code>PrivacyInfo.xcprivacy</code>)</li>
-          <li><strong>KMLD MUSIC LAB</strong> ไม่มีเซิร์ฟเวอร์ที่รวบรวมข้อความ คำแปล พจนานุกรม คลิปบอร์ด หรือ API Key ของคุณ</li>
-          <li>สามารถใช้งานแอปได้โดยไม่ต้องสมัครบัญชีผู้ใช้ของ MacRay</li>
-        </ul>
-
-        <h2>3. การจัดเก็บข้อมูลในเครื่องและ Apple Keychain</h2>
-        <ul>
-          <li><strong>API Key (BYOK)</strong>: เมื่อคุณเชื่อมต่อคีย์ของผู้ให้บริการ AI ภายนอก (Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek ฯลฯ) คีย์จะถูกจัดเก็บไว้ใน <strong>Apple Keychain</strong> บนอุปกรณ์ของคุณเท่านั้น</li>
-          <li><strong>การซิงค์ผ่าน MacRayCore</strong>: การตั้งค่า พจนานุกรม โทนคำแปล และประวัติการแปล (ปิดเป็นค่าเริ่มต้นบน macOS) อยู่ในอุปกรณ์ของคุณ และหากเปิดซิงค์ iCloud ข้อมูลจะซิงค์ภายในพื้นที่ CloudKit / iCloud Keychain ส่วนตัวของคุณเอง</li>
-          <li><strong>การประมวลผลในเครื่อง</strong>: Apple Offline Translation, Apple Intelligence และการตรวจตัวสะกด <code>NSSpellChecker</code> ทำงานในเครื่องโดยไม่ส่งข้อความออกสู่เครือข่าย</li>
-        </ul>
-
-        <h2>4. การส่งคำขอโดยตรงไปยังผู้ให้บริการ AI ที่คุณเลือก (BYOK)</h2>
-        <p>เมื่อคุณเปิดใช้ผู้ให้บริการ AI ภายนอก ข้อความที่ส่งแปลจะถูกส่ง <strong>โดยตรงจากอุปกรณ์ของคุณ</strong> ผ่าน HTTPS ไปยัง API ของผู้ให้บริการนั้นโดยไม่บวกค่าธรรมเนียมโทเคนและไม่ผ่านเซิร์ฟเวอร์ตัวกลางของ MacRay</p>
-
-        <h2>5. สิทธิ์ของระบบ (macOS และ iOS)</h2>
-        <ul>
-          <li><strong>สิทธิ์การช่วยการเข้าถึง (Accessibility) บน macOS</strong>: ใช้ในเครื่องเพื่อสลับผังแป้นพิมพ์อัตโนมัติ (<code>CGEventTap</code>) อ่านข้อความที่เลือก และแทนที่คำแปล โดยระบบจะหยุดทำงานอัตโนมัติในช่องรหัสผ่าน (<code>SecureEventInput</code> / <code>AXSecureTextField</code>)</li>
-          <li><strong>ไมโครโฟนและการรู้จำเสียงบน iOS</strong>: ขอสิทธิ์เฉพาะเมื่อใช้โหมดสนทนาด้วยเสียงใน MacRay Mobile เท่านั้น ส่วนแอปบน macOS ไม่ขอสิทธิ์ไมโครโฟนหรือกล้อง</li>
-        </ul>
-
-        <h2>6. การสมัครสมาชิกผ่าน Apple App Store</h2>
-        <p>การชำระเงิน การต่ออายุอัตโนมัติ และการขอคืนเงินสำหรับ <strong>MacRay Pro</strong> บน iOS ดำเนินการโดย Apple ผ่าน StoreKit และ Apple ID ของคุณโดยตรง โดย KMLD MUSIC LAB ไม่ได้รับข้อมูลบัตรชำระเงินของคุณ</p>
-
-        <h2>7. บันทึกล็อกวินิจฉัยและการตรวจสอบอัปเดต</h2>
-        <ul>
-          <li><strong>ล็อกทางเทคนิค</strong> (<code>~/Library/Logs/MacRay/macray.log</code> บน macOS): บันทึกเฉพาะสถานะทางเทคนิคและรหัสข้อผิดพลาด โดยไม่บันทึกข้อความ คำแปล คลิปบอร์ด รหัสผ่าน หรือ API Key</li>
-          <li><strong>การตรวจสอบอัปเดตบน macOS</strong>: เชื่อมต่อกับ GitHub Releases API แบบสาธารณะโดยไม่ส่งตัวระบุตัวตนส่วนบุคคล</li>
-        </ul>
-
-        <h2>8. การจัดการข้อมูลและการติดต่อ</h2>
-        <p>คุณสามารถลบ API Key ล้างประวัติ พจนานุกรม และล็อกได้ตลอดเวลาในหน้าการตั้งค่า หากมีคำถามเพิ่มเติม สามารถแจ้งผ่าน <a href="https://github.com/KingKemal/MacRay/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a></p>
-
-        <footer>
-          <span>© 2026 KMLD MUSIC LAB</span>
-          <div class="footer-links">
-            <a href="index.html">หน้าแรก</a>
-            <a href="terms.html">ข้อกำหนดการใช้งาน</a>
-            <a href="https://github.com/KingKemal/MacRay/issues" target="_blank" rel="noopener noreferrer">ฝ่ายสนับสนุน</a>
-          </div>
-        </footer>
-      </article>
     </div>
   </main>
 
@@ -496,34 +441,41 @@
           title: 'Privacy Policy — MacRay',
           desc: 'Privacy Policy for MacRay (macOS) and MacRay Mobile (iOS): zero telemetry, zero ads, on-device Apple Keychain BYOK storage, and local offline translation.',
           back: 'Back to Home'
-        },
-        th: {
-          title: 'นโยบายความเป็นส่วนตัว — MacRay',
-          desc: 'นโยบายความเป็นส่วนตัวของ MacRay (macOS) และ MacRay Mobile (iOS): ไม่มีโฆษณาและตัวติดตาม จัดเก็บคีย์ใน Apple Keychain และการแปลออฟไลน์ในเครื่อง',
-          back: 'กลับหน้าแรก'
         }
       };
 
-      function detectInitialLang() {
-        var params = new URLSearchParams(window.location.search);
-        var q = (params.get('lang') || '').toLowerCase();
-        if (q === 'ru' || q === 'en' || q === 'th') return q;
-        try {
-          var saved = localStorage.getItem('macray-lang');
-          if (saved === 'ru' || saved === 'en' || saved === 'th') return saved;
-        } catch (e) {}
-        var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || 'en'];
+      function detectBrowserLang() {
+        var list = (navigator.languages && navigator.languages.length)
+          ? navigator.languages
+          : [navigator.language || navigator.userLanguage || 'en'];
         for (var i = 0; i < list.length; i++) {
           var c = String(list[i] || '').toLowerCase();
           if (c.indexOf('ru') === 0) return 'ru';
-          if (c.indexOf('th') === 0) return 'th';
           if (c.indexOf('en') === 0) return 'en';
         }
         return 'en';
       }
 
-      function setLang(code) {
-        var lang = (code === 'ru' || code === 'th') ? code : 'en';
+      function readSavedLang() {
+        try {
+          var saved = localStorage.getItem('macray-lang');
+          if (saved === 'ru' || saved === 'en') return saved;
+          if (saved) localStorage.removeItem('macray-lang');
+        } catch (e) {}
+        return null;
+      }
+
+      function detectInitialLang() {
+        var params = new URLSearchParams(window.location.search);
+        var q = (params.get('lang') || '').toLowerCase();
+        if (q === 'ru' || q === 'en') return q;
+        var saved = readSavedLang();
+        if (saved) return saved;
+        return detectBrowserLang();
+      }
+
+      function setLang(code, persist) {
+        var lang = (code === 'ru') ? 'ru' : 'en';
         root.lang = lang;
         var meta = metaByLang[lang];
         document.title = meta.title;
@@ -532,25 +484,41 @@
         var backText = document.getElementById('backHomeText');
         if (backText) backText.textContent = meta.back;
 
-        var codes = ['ru', 'en', 'th'];
+        var codes = ['ru', 'en'];
         for (var i = 0; i < codes.length; i++) {
           var block = document.getElementById('lang-' + codes[i]);
           if (block) block.hidden = (codes[i] !== lang);
         }
         var btns = document.querySelectorAll('[data-lang-btn]');
         for (var b = 0; b < btns.length; b++) {
-          btns[b].classList.toggle('active', btns[b].getAttribute('data-lang-btn') === lang);
+          var isActive = btns[b].getAttribute('data-lang-btn') === lang;
+          btns[b].classList.toggle('active', isActive);
+          btns[b].setAttribute('aria-pressed', isActive ? 'true' : 'false');
         }
-        try { localStorage.setItem('macray-lang', lang); } catch (e) {}
+        if (persist) {
+          try { localStorage.setItem('macray-lang', lang); } catch (e) {}
+          try {
+            var url = new URL(window.location.href);
+            if (url.searchParams.has('lang')) {
+              url.searchParams.set('lang', lang);
+              window.history.replaceState(null, '', url.toString());
+            }
+          } catch (e) {}
+        }
       }
 
       var btns = document.querySelectorAll('[data-lang-btn]');
       for (var i = 0; i < btns.length; i++) {
         btns[i].addEventListener('click', function () {
-          setLang(this.getAttribute('data-lang-btn'));
+          setLang(this.getAttribute('data-lang-btn'), true);
         });
       }
-      setLang(detectInitialLang());
+      window.addEventListener('languagechange', function () {
+        if (!readSavedLang()) {
+          setLang(detectBrowserLang(), false);
+        }
+      });
+      setLang(detectInitialLang(), false);
     })();
   </script>
 </body>

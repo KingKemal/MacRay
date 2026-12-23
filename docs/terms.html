@@ -261,6 +261,10 @@
       color: var(--text-muted);
     }
     .footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+    html[lang="en"] #lang-ru { display: none !important; }
+    html[lang="en"] #lang-en { display: block !important; }
+    html[lang="ru"] #lang-en { display: none !important; }
+    html[lang="ru"] #lang-ru { display: block !important; }
 
     @media (max-width: 600px) {
       .doc-card { padding: 20px; }
@@ -279,7 +283,6 @@
         <div class="pill-switch" role="group" aria-label="Language">
           <button type="button" data-lang-btn="ru">RU</button>
           <button type="button" data-lang-btn="en">EN</button>
-          <button type="button" data-lang-btn="th">TH</button>
         </div>
         <button id="themeToggle" class="btn-secondary" type="button" aria-label="Theme">◐</button>
         <a id="backHomeLink" class="btn-secondary" href="index.html">← <span id="backHomeText">На главную</span></a>
@@ -388,56 +391,6 @@
           </div>
         </footer>
       </article>
-
-      <!-- THAI -->
-      <article id="lang-th" class="doc-card lang-block" hidden>
-        <span class="doc-meta">MacRay (macOS) และ MacRay Mobile (iOS)</span>
-        <h1>ข้อกำหนดการใช้งาน</h1>
-        <p class="updated">อัปเดตล่าสุด: 21 ธันวาคม 2026 · ผู้พัฒนา: KMLD MUSIC LAB</p>
-
-        <div class="summary-box">
-          <strong>สรุปการสมัครสมาชิก MacRay Pro (iOS):</strong> สมาชิกแบบต่ออายุอัตโนมัติผ่าน iOS App Store (ราย 1 เดือน และราย 1 ปี) เรียกเก็บเงินผ่าน Apple ID และต่ออายุอัตโนมัติเว้นแต่จะยกเลิกล่วงหน้าอย่างน้อย 24 ชั่วโมงก่อนสิ้นสุดรอบบิลในการตั้งค่า Apple ID สามารถกู้คืนการซื้อได้ในแอป และขอคืนเงินผ่าน Apple ที่ <code>reportaproblem.apple.com</code>
-        </div>
-
-        <h2>1. การยอมรับข้อกำหนดและขอบเขตของแอป</h2>
-        <p>การติดตั้งหรือใช้งาน <strong>MacRay Mobile (iOS)</strong> หรือ <strong>MacRay (macOS)</strong> ถือว่าคุณยอมรับข้อกำหนดการใช้งานฉบับนี้และ <a href="privacy.html">นโยบายความเป็นส่วนตัว</a></p>
-        <ul>
-          <li><strong>MacRay (macOS)</strong> เผยแพร่แบบโอเพนซอร์สฟรีผ่าน GitHub Releases (<code>.dmg</code>) ประกอบด้วยหน้าต่างแปลภาษาในแถบเมนู แถบอินไลน์ข้างข้อความที่เลือก และตัวสลับผังแป้นพิมพ์อัตโนมัติ</li>
-          <li><strong>MacRay Mobile (iOS)</strong> เผยแพร่ผ่าน Apple App Store รองรับการแปลพร้อมโทนคำแปล โหมดสนทนาสองทาง Share Extension วิดเจ็ต และการซิงค์ผ่าน <code>MacRayCore</code></li>
-        </ul>
-
-        <h2>2. โหมดออฟไลน์ฟรีและการสมัครสมาชิก MacRay Pro (iOS)</h2>
-        <ul>
-          <li><strong>การแปลออฟไลน์ฟรี</strong>: การแปลในเครื่องผ่าน Apple Translation สามารถใช้งานได้ฟรี</li>
-          <li><strong>MacRay Pro (iOS)</strong>: ปลดล็อกฟีเจอร์ขั้นสูงบน iOS เช่น ลำดับผู้ให้บริการ AI อัตโนมัติ โทนคำแปล การปรับแต่งข้อความ การแปลย้อนกลับ และการซิงค์ข้อมูล พร้อมรองรับ Apple Family Sharing</li>
-          <li><strong>แผนสมาชิก</strong>: รายเดือน (1 เดือน) และรายปี (1 ปี) โดยราคาตามสกุลเงินท้องถิ่นจะแสดงชัดเจนในแอปและ App Store ก่อนยืนยันการซื้อ</li>
-        </ul>
-
-        <h2>3. การเรียกเก็บเงิน การต่ออายุ การยกเลิก และการขอคืนเงิน</h2>
-        <ul>
-          <li><strong>การต่ออายุอัตโนมัติ</strong>: ระบบจะหักชำระผ่าน Apple ID เมื่อยืนยันการซื้อ และต่ออายุอัตโนมัติเว้นแต่จะปิดการต่ออายุอย่างน้อย <strong>24 ชั่วโมง</strong> ก่อนสิ้นสุดรอบปัจจุบัน</li>
-          <li><strong>การจัดการและยกเลิก</strong>: จัดการได้ตลอดเวลาที่ <em>การตั้งค่า → [Apple ID] → การสมัครสมาชิก → MacRay Pro</em></li>
-          <li><strong>การกู้คืนและขอคืนเงิน</strong>: ใช้ปุ่ม «กู้คืนการซื้อ» ภายในแอปภายใต้ Apple ID เดิม ส่วนการขอคืนเงินดำเนินการโดย Apple โดยตรงที่ <a href="https://reportaproblem.apple.com/" target="_blank" rel="noopener noreferrer">reportaproblem.apple.com</a></li>
-        </ul>
-
-        <h2>4. การใช้ API Key ของคุณเอง (BYOK)</h2>
-        <p>MacRay รองรับการเชื่อมต่อ API Key ของผู้ให้บริการ AI ภายนอก (Groq, Google Gemini, OpenRouter, Mistral AI, OpenAI, DeepSeek, Local Ollama ฯลฯ) โดยไม่บวกค่าธรรมเนียมโทเคน (0% markup) ทั้งนี้การสมัคร MacRay Pro ครอบคลุมเฉพาะฟีเจอร์ซอฟต์แวร์ของแอป ไม่รวมโควตาโทเคนของผู้ให้บริการภายนอก</p>
-
-        <h2>5. สัญญาอนุญาต Apple Standard EULA และข้อจำกัดความรับผิด</h2>
-        <p>การใช้งาน MacRay Mobile จาก Apple App Store อยู่ภายใต้ <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener noreferrer">สัญญาอนุญาตมาตรฐานของ Apple (Apple Standard EULA)</a> แอปให้บริการตามสภาพ («as is») กรุณาตรวจสอบคำแปลอัตโนมัติก่อนนำไปใช้ตัดสินใจด้านกฎหมาย การแพทย์ หรือการเงิน</p>
-
-        <h2>6. การติดต่อและฝ่ายสนับสนุน</h2>
-        <p>ข้อกำหนดฉบับล่าสุดจะเผยแพร่บนหน้านี้เสมอ หากมีข้อสงสัยสามารถติดต่อผ่าน <a href="https://github.com/KingKemal/MacRay/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a></p>
-
-        <footer>
-          <span>© 2026 KMLD MUSIC LAB</span>
-          <div class="footer-links">
-            <a href="index.html">หน้าแรก</a>
-            <a href="privacy.html">นโยบายความเป็นส่วนตัว</a>
-            <a href="https://github.com/KingKemal/MacRay/issues" target="_blank" rel="noopener noreferrer">ฝ่ายสนับสนุน</a>
-          </div>
-        </footer>
-      </article>
     </div>
   </main>
 
@@ -472,34 +425,41 @@
           title: 'Terms of Use — MacRay',
           desc: 'Terms of Use (EULA) for MacRay (macOS) and MacRay Mobile (iOS): MacRay Pro App Store subscription, auto-renewal, 24-hour cancellation, and BYOK.',
           back: 'Back to Home'
-        },
-        th: {
-          title: 'ข้อกำหนดการใช้งาน — MacRay',
-          desc: 'ข้อกำหนดการใช้งานของ MacRay (macOS) และ MacRay Mobile (iOS): การสมัครสมาชิก MacRay Pro การต่ออายุอัตโนมัติ และการใช้คีย์ BYOK',
-          back: 'กลับหน้าแรก'
         }
       };
 
-      function detectInitialLang() {
-        var params = new URLSearchParams(window.location.search);
-        var q = (params.get('lang') || '').toLowerCase();
-        if (q === 'ru' || q === 'en' || q === 'th') return q;
-        try {
-          var saved = localStorage.getItem('macray-lang');
-          if (saved === 'ru' || saved === 'en' || saved === 'th') return saved;
-        } catch (e) {}
-        var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || 'en'];
+      function detectBrowserLang() {
+        var list = (navigator.languages && navigator.languages.length)
+          ? navigator.languages
+          : [navigator.language || navigator.userLanguage || 'en'];
         for (var i = 0; i < list.length; i++) {
           var c = String(list[i] || '').toLowerCase();
           if (c.indexOf('ru') === 0) return 'ru';
-          if (c.indexOf('th') === 0) return 'th';
           if (c.indexOf('en') === 0) return 'en';
         }
         return 'en';
       }
 
-      function setLang(code) {
-        var lang = (code === 'ru' || code === 'th') ? code : 'en';
+      function readSavedLang() {
+        try {
+          var saved = localStorage.getItem('macray-lang');
+          if (saved === 'ru' || saved === 'en') return saved;
+          if (saved) localStorage.removeItem('macray-lang');
+        } catch (e) {}
+        return null;
+      }
+
+      function detectInitialLang() {
+        var params = new URLSearchParams(window.location.search);
+        var q = (params.get('lang') || '').toLowerCase();
+        if (q === 'ru' || q === 'en') return q;
+        var saved = readSavedLang();
+        if (saved) return saved;
+        return detectBrowserLang();
+      }
+
+      function setLang(code, persist) {
+        var lang = (code === 'ru') ? 'ru' : 'en';
         root.lang = lang;
         var meta = metaByLang[lang];
         document.title = meta.title;
@@ -508,25 +468,41 @@
         var backText = document.getElementById('backHomeText');
         if (backText) backText.textContent = meta.back;
 
-        var codes = ['ru', 'en', 'th'];
+        var codes = ['ru', 'en'];
         for (var i = 0; i < codes.length; i++) {
           var block = document.getElementById('lang-' + codes[i]);
           if (block) block.hidden = (codes[i] !== lang);
         }
         var btns = document.querySelectorAll('[data-lang-btn]');
         for (var b = 0; b < btns.length; b++) {
-          btns[b].classList.toggle('active', btns[b].getAttribute('data-lang-btn') === lang);
+          var isActive = btns[b].getAttribute('data-lang-btn') === lang;
+          btns[b].classList.toggle('active', isActive);
+          btns[b].setAttribute('aria-pressed', isActive ? 'true' : 'false');
         }
-        try { localStorage.setItem('macray-lang', lang); } catch (e) {}
+        if (persist) {
+          try { localStorage.setItem('macray-lang', lang); } catch (e) {}
+          try {
+            var url = new URL(window.location.href);
+            if (url.searchParams.has('lang')) {
+              url.searchParams.set('lang', lang);
+              window.history.replaceState(null, '', url.toString());
+            }
+          } catch (e) {}
+        }
       }
 
       var btns = document.querySelectorAll('[data-lang-btn]');
       for (var i = 0; i < btns.length; i++) {
         btns[i].addEventListener('click', function () {
-          setLang(this.getAttribute('data-lang-btn'));
+          setLang(this.getAttribute('data-lang-btn'), true);
         });
       }
-      setLang(detectInitialLang());
+      window.addEventListener('languagechange', function () {
+        if (!readSavedLang()) {
+          setLang(detectBrowserLang(), false);
+        }
+      });
+      setLang(detectInitialLang(), false);
     })();
   </script>
 </body>

@@ -2,6 +2,22 @@
 
 All notable changes to **MacRay** are documented in this file (synchronized with `AppUpdateConfig.swift` and `docs/changelog.json`).
 
+## [2.4.1] (50) — 2026-12-23
+
+### Изменения (RU)
+- Если предложение начинается с «С», «И», «И с» или «А я», MacRay ждёт следующего слова и учитывает возможную опечатку при выборе раскладки.
+- Если до начала замены вы продолжили ввод или перешли в другое приложение, MacRay пропускает запоздалое исправление.
+- После отмены автозамены то же исправление приостанавливается на пять минут в текущем приложении. Ручное преобразование снимает паузу.
+- Исключения учитывают запятые и точки. Удаление исключения на Mac сохраняет перевод того же слова на iPhone.
+- Переводчик учитывает характерные буквы украинского и казахского языков. Mac и iPhone используют общие правила выбора сервисов перевода и обработки ошибок.
+
+### Changes (EN)
+- For Russian sentence openings such as “С”, “И”, “И с” and “А я”, MacRay checks the following word and considers possible typos before switching layouts.
+- MacRay skips a pending correction if you type another character or switch apps before replacement begins.
+- Undo pauses the same correction for five minutes in the current app. Manual conversion clears the pause.
+- Exceptions handle trailing commas and periods. Removing a Mac exception preserves the iPhone translation of the same word.
+- The translator recognizes distinctive Ukrainian and Kazakh letters. Mac and iPhone share provider selection and error handling.
+
 ## [2.4.0] (49) — 2026-12-21
 
 ### Added & Changed (RU)

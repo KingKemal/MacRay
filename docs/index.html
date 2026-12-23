@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MacRay v2.4.0 — Переводчик, инлайн-панель и автопереключение раскладки для macOS и iOS</title>
-  <meta id="metaDescription" name="description" content="MacRay v2.4.0 (49) для macOS (Apple Silicon) и MacRay Mobile для iOS от KMLD MUSIC LAB: Liquid Glass 120 Гц, инлайн-панель у выделения (⌥⇧T), 3 тона, каскад ИИ + Apple Intelligence + Apple Offline, автопереключение раскладки и 0% наценки на BYOK.">
+  <title>MacRay v2.4.1 — Переводчик, инлайн-панель и автопереключение раскладки для macOS и iOS</title>
+  <meta id="metaDescription" name="description" content="MacRay v2.4.1 (50) для macOS (Apple Silicon) и MacRay Mobile для iOS от KMLD MUSIC LAB: Liquid Glass 120 Гц, инлайн-панель у выделения (⌥⇧T), 3 тона, каскад ИИ + Apple Intelligence + Apple Offline, автопереключение раскладки и 0% наценки на BYOK.">
   <meta name="color-scheme" content="light dark">
-  <meta property="og:title" content="MacRay v2.4.0 — macOS &amp; MacRay Mobile (iOS) · KMLD MUSIC LAB">
+  <meta property="og:title" content="MacRay v2.4.1 — macOS &amp; MacRay Mobile (iOS) · KMLD MUSIC LAB">
   <meta property="og:description" content="Единая экосистема MacRayCore для Mac и iPhone: переводчик Liquid Glass 120 Гц, инлайн-панель ⌥⇧T, 3 тона, каскад ИИ + Apple Intelligence + Apple Offline и автопереключение раскладки.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://kingkemal.github.io/MacRay/">
@@ -19,6 +19,30 @@
         if (savedTheme === 'light' || savedTheme === 'dark') {
           document.documentElement.setAttribute('data-theme', savedTheme);
         }
+      } catch (e) {}
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var q = (params.get('lang') || '').toLowerCase();
+        var chosen = (q === 'ru' || q === 'en') ? q : null;
+        if (!chosen) {
+          var savedLang = localStorage.getItem('macray-lang');
+          if (savedLang === 'ru' || savedLang === 'en') {
+            chosen = savedLang;
+          } else if (savedLang) {
+            localStorage.removeItem('macray-lang');
+          }
+        }
+        if (!chosen) {
+          var navLangs = (navigator.languages && navigator.languages.length)
+            ? navigator.languages
+            : [navigator.language || navigator.userLanguage || 'en'];
+          for (var i = 0; i < navLangs.length; i++) {
+            var lc = String(navLangs[i] || '').toLowerCase();
+            if (lc.indexOf('ru') === 0) { chosen = 'ru'; break; }
+            if (lc.indexOf('en') === 0) { chosen = 'en'; break; }
+          }
+        }
+        document.documentElement.lang = chosen || 'en';
       } catch (e) {}
     })();
   </script>
@@ -1198,6 +1222,14 @@
       .mock-lang-bar { grid-template-columns: 1fr; justify-items: center; }
       #navDownloadBtn { display: none; }
     }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1228,10 +1260,9 @@
         <div class="lang-switch" role="group" aria-label="Language">
           <button type="button" data-lang-btn="ru">RU</button>
           <button type="button" data-lang-btn="en">EN</button>
-          <button type="button" data-lang-btn="th">TH</button>
         </div>
         <button id="themeToggle" class="btn btn-secondary btn-icon" type="button" aria-label="Toggle theme">◐</button>
-        <a id="navDownloadBtn" class="btn btn-primary btn-sm" href="https://github.com/KingKemal/MacRay/releases/download/v2.4.0/MacRay-v2.4.0.dmg" data-i18n="nav.download">Скачать .dmg</a>
+        <a id="navDownloadBtn" class="btn btn-primary btn-sm" href="https://github.com/KingKemal/MacRay/releases/download/v2.4.1/MacRay-v2.4.1.dmg" data-i18n="nav.download">Скачать .dmg</a>
       </div>
     </div>
 
@@ -1256,7 +1287,7 @@
         <div class="hero-top">
           <div class="eyebrow">
             <span class="status-dot" aria-hidden="true"></span>
-            <span id="heroVersionEyebrow">MacRay v2.4.0 (49) · macOS &amp; MacRay Mobile (iOS) · KMLD MUSIC LAB</span>
+            <span id="heroVersionEyebrow">MacRay v2.4.1 (50) · macOS &amp; MacRay Mobile (iOS) · KMLD MUSIC LAB</span>
           </div>
 
           <h1 data-i18n="hero.title">Мгновенный перевод, инлайн-панель и раскладка для Mac и iPhone</h1>
@@ -1266,18 +1297,18 @@
           </p>
 
           <div class="hero-cta">
-            <a id="heroDownloadBtn" class="btn btn-primary" href="https://github.com/KingKemal/MacRay/releases/download/v2.4.0/MacRay-v2.4.0.dmg">
+            <a id="heroDownloadBtn" class="btn btn-primary" href="https://github.com/KingKemal/MacRay/releases/download/v2.4.1/MacRay-v2.4.1.dmg">
               <span aria-hidden="true">⬇</span>
-              <span id="heroDownloadLabel">Скачать MacRay v2.4.0 (.dmg)</span>
+              <span id="heroDownloadLabel">Скачать MacRay v2.4.1 (.dmg)</span>
             </a>
-            <a class="btn btn-secondary" href="#changelog" data-i18n="hero.whatsNew">Что нового в v2.4.0</a>
+            <a class="btn btn-secondary" href="#changelog" data-i18n="hero.whatsNew">Что нового в v2.4.1</a>
             <a class="btn btn-secondary" href="#platforms" data-i18n="hero.compare">macOS и iOS</a>
           </div>
 
           <div class="hero-meta">
             <span class="chip"><span class="ok">✓</span> <span data-i18n="hero.chip1">Groq → Gemini → OpenRouter + Apple Intelligence</span></span>
             <span class="chip"><span class="ok">✓</span> <span data-i18n="hero.chip2">Инлайн-панель ⌥⇧T и замена ⌘↩</span></span>
-            <span class="chip"><span class="ok">✓</span> <span data-i18n="hero.chip3">Интерфейс RU · EN · TH без перезапуска</span></span>
+            <span class="chip"><span class="ok">✓</span> <span data-i18n="hero.chip3">16 языков интерфейса без перезапуска</span></span>
             <span class="chip"><span class="ok">✓</span> <span data-i18n="hero.chip4">Ноль телеметрии и рекламы</span></span>
           </div>
         </div>
@@ -1315,16 +1346,16 @@
                 <div class="mock-lang-side">
                   <div class="mock-pill-track">
                     <span class="mock-pill active" id="leftLangActive">Auto · RU</span>
-                    <span class="mock-pill">Русский</span>
-                    <span class="mock-pill">English</span>
+                    <span class="mock-pill" id="leftLangSecond">English</span>
+                    <span class="mock-pill" id="leftLangThird">Deutsch</span>
                   </div>
                 </div>
                 <button id="demoSwapBtn" class="swap-lens" type="button" aria-label="Swap">⇄</button>
                 <div class="mock-lang-side right">
                   <div class="mock-pill-track">
-                    <span class="mock-pill active" id="rightLangActive">ไทย</span>
-                    <span class="mock-pill">Русский</span>
-                    <span class="mock-pill">English</span>
+                    <span class="mock-pill active" id="rightLangActive">English</span>
+                    <span class="mock-pill" id="rightLangSecond">Русский</span>
+                    <span class="mock-pill" id="rightLangThird">Deutsch</span>
                   </div>
                 </div>
               </div>
@@ -1388,7 +1419,7 @@
           <article class="glass-card">
             <div class="platform-header">
               <div class="bento-icon icon-blue" style="margin-bottom:0;" aria-hidden="true">💻</div>
-              <span id="macPlatformBadge" class="platform-badge">macOS v2.4.0 (49) · GitHub Releases (.dmg)</span>
+              <span id="macPlatformBadge" class="platform-badge">macOS v2.4.1 (50) · GitHub Releases (.dmg)</span>
             </div>
             <h3 data-i18n="plat.macTitle">MacRay для macOS (Apple Silicon)</h3>
             <p data-i18n="plat.macDesc">Инструмент в строке меню с чётким шаблонным значком, инлайн-панелью у выделения (⌥⇧T), плавным 120 Гц окном и локальным автопереключением раскладки.</p>
@@ -1396,7 +1427,7 @@
               <li data-i18n="plat.macLi1">Всплывающая инлайн-панель (⌥⇧T): перевод, тоны, доработки, карточка чтения с обратным смыслом и замена выделения (⌘↩) в Mail, браузерах и мессенджерах.</li>
               <li data-i18n="plat.macLi2">Локальное автопереключение раскладки (CGEventTap + UCKeyTranslate) с защитой кода, активного IME и полей паролей + 5 чистых шорткатов с детекцией конфликтов macOS.</li>
               <li data-i18n="plat.macLi3">Каскад Groq → Gemini → OpenRouter + локальный Apple Intelligence + Ollama + Apple Offline, а также память тона по приложениям.</li>
-              <li data-i18n="plat.macLi4">6 структурированных вкладок настроек без дублей и мгновенное переключение интерфейса RU / EN / TH.</li>
+              <li data-i18n="plat.macLi4">6 структурированных вкладок настроек без дублей и мгновенное переключение 16 языков интерфейса.</li>
             </ul>
           </article>
 
@@ -1599,7 +1630,7 @@
         <div class="section-head">
           <span class="section-tag" data-i18n="legal.tag">Правовые документы</span>
           <h2 data-i18n="legal.title">Конфиденциальность и условия использования</h2>
-          <p data-i18n="legal.desc">Полные редакции документов на русском, английском и тайском языках без смешения языков на странице.</p>
+          <p data-i18n="legal.desc">Полные редакции документов на русском и английском языках без смешения языков на странице.</p>
         </div>
 
         <div class="legal-grid">
@@ -1637,7 +1668,8 @@
           <div class="glass-card">
             <div class="step-num">1</div>
             <h3 data-i18n="inst.s1t">Установите пакет</h3>
-            <p data-i18n="inst.s1d">Скачайте MacRay-v2.4.0.dmg из GitHub Releases и перетащите MacRay.app в папку «Программы».</p>
+            <p data-i18n="inst.s1d">Скачайте MacRay-v2.4.1.dmg из GitHub Releases и перетащите MacRay.app в папку «Программы». Подпись Apple Development, без нотаризации Apple.</p>
+            <a href="https://github.com/KingKemal/MacRay/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a>
           </div>
           <div class="glass-card">
             <div class="step-num">2</div>
@@ -1706,23 +1738,26 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="changelog-data.js?v=2.4.0-49"></script>
+  <script src="changelog-data.js?v=2.4.1-50-release"></script>
   <script>
     (function () {
       var root = document.documentElement;
       var siteData = window.MACRAY_SITE_DATA || {
-        latestVersion: '2.4.0',
-        latestBuild: '49',
-        macOSDownloadURL: 'https://github.com/KingKemal/MacRay/releases/download/v2.4.0/MacRay-v2.4.0.dmg',
+        latestVersion: '2.4.1',
+        latestBuild: '50',
+        macOSDownloadURL: 'https://github.com/KingKemal/MacRay/releases/download/v2.4.1/MacRay-v2.4.1.dmg',
         releasesURL: 'https://github.com/KingKemal/MacRay/releases',
         releases: []
       };
 
-      // Complete Trilingual UI Dictionary (RU / EN / TH — Zero Mixed RU/EN Strings)
+      var downloadVersion = siteData.downloadVersion || siteData.latestVersion;
+      var downloadBuild = siteData.downloadBuild || siteData.latestBuild;
+
+      // Complete Bilingual UI Dictionary (RU / EN — Zero Mixed RU/EN Strings)
       var I18N = {
         ru: {
-          metaTitle: 'MacRay v' + siteData.latestVersion + ' — Переводчик, инлайн-панель и раскладка для macOS и iOS',
-          metaDesc: 'MacRay v' + siteData.latestVersion + ' (' + siteData.latestBuild + ') от KMLD MUSIC LAB: переводчик Liquid Glass 120 Гц, инлайн-панель ⌥⇧T, 3 тона, каскад ИИ + Apple Intelligence + Apple Offline и раскладка.',
+          metaTitle: 'MacRay v' + downloadVersion + ' — Переводчик, инлайн-панель и раскладка для macOS и iOS',
+          metaDesc: 'MacRay v' + downloadVersion + ' (' + downloadBuild + ') от KMLD MUSIC LAB: переводчик Liquid Glass 120 Гц, инлайн-панель ⌥⇧T, 3 тона, каскад ИИ + Apple Intelligence + Apple Offline и раскладка.',
           'nav.platforms': 'Платформы',
           'nav.byok': 'Офлайн и BYOK',
           'nav.changelog': 'Релизы',
@@ -1733,12 +1768,12 @@
           'nav.download': 'Скачать .dmg',
           'hero.title': 'Мгновенный перевод, инлайн-панель и раскладка для Mac и iPhone',
           'hero.lead': 'Единая экосистема нативных приложений на общем ядре MacRayCore: двухколоночный переводчик Liquid Glass 120 Гц (⌥T), всплывающая инлайн-панель у выделения (⌥⇧T), 3 выверенных тона, локальное автопереключение раскладки и каскад ИИ + Apple Intelligence + Apple Offline с 0% наценки на BYOK-токены.',
-          'hero.download': 'Скачать MacRay v' + siteData.latestVersion + ' (.dmg)',
+          'hero.download': 'Скачать MacRay v' + downloadVersion + ' (.dmg)',
           'hero.whatsNew': 'Что нового в v' + siteData.latestVersion,
           'hero.compare': 'macOS и iOS',
           'hero.chip1': 'Groq → Gemini → OpenRouter + Apple Intelligence',
           'hero.chip2': 'Инлайн-панель ⌥⇧T и замена ⌘↩',
-          'hero.chip3': 'Интерфейс RU · EN · TH без перезапуска',
+          'hero.chip3': '16 языков интерфейса без перезапуска',
           'hero.chip4': 'Ноль телеметрии и рекламы',
           'demo.tabTranslate': 'Перевод + 3 тона',
           'demo.hint': 'Переключите один из 3 тонов, чип доработки, кнопку ⇄ или нажмите «Копировать»',
@@ -1770,7 +1805,7 @@
           'plat.macLi1': 'Всплывающая инлайн-панель (⌥⇧T): перевод, тоны, доработки, карточка чтения с обратным смыслом и замена выделения (⌘↩) в Mail, браузерах и мессенджерах.',
           'plat.macLi2': 'Локальное автопереключение раскладки (CGEventTap + UCKeyTranslate) с защитой кода, активного IME и полей паролей + 5 чистых шорткатов с детекцией конфликтов macOS.',
           'plat.macLi3': 'Каскад Groq → Gemini → OpenRouter + локальный Apple Intelligence + Ollama + Apple Offline, а также память тона по приложениям.',
-          'plat.macLi4': '6 структурированных вкладок настроек без дублей и мгновенное переключение интерфейса RU / EN / TH.',
+          'plat.macLi4': '6 структурированных вкладок настроек без дублей и мгновенное переключение 16 языков интерфейса.',
           'plat.iosBadge': 'iOS · iPhone (App Store)',
           'plat.iosTitle': 'MacRay Mobile для iOS',
           'plat.iosDesc': 'Мобильный переводчик для переписки, поездок и живых диалогов, построенный на том же ядре MacRayCore и визуальном языке Liquid Glass.',
@@ -1839,7 +1874,7 @@
           'about.li3': 'Открытые релизы macOS, прозрачный changelog и обратная связь через GitHub.',
           'legal.tag': 'Правовые документы',
           'legal.title': 'Конфиденциальность и условия использования',
-          'legal.desc': 'Полные редакции документов на русском, английском и тайском языках без смешения языков на странице.',
+          'legal.desc': 'Полные редакции документов на русском и английском языках без смешения языков на странице.',
           'legal.privTitle': 'Политика конфиденциальности',
           'legal.privDesc': 'Подробно описывает отсутствие трекеров и аналитики, хранение BYOK-ключей в Apple Keychain, локальную работу Apple Offline и системные разрешения macOS и iOS.',
           'legal.openPriv': 'Открыть политику',
@@ -1850,7 +1885,7 @@
           'inst.title': 'Установка и настройка за минуту',
           'inst.desc': 'Для MacRay на macOS требуется Mac с чипом Apple Silicon (arm64). Для MacRay Mobile — iPhone.',
           'inst.s1t': 'Установите пакет',
-          'inst.s1d': 'Скачайте MacRay-v' + siteData.latestVersion + '.dmg из GitHub Releases и перетащите MacRay.app в папку «Программы».',
+          'inst.s1d': 'Скачайте MacRay-v' + downloadVersion + '.dmg из GitHub Releases и перетащите MacRay.app в папку «Программы». Подпись Apple Development, без нотаризации Apple.',
           'inst.s2t': 'Универсальный доступ',
           'inst.s2d': 'Включите MacRay в Системных настройках → Универсальный доступ для работы раскладки и замены выделения.',
           'inst.s3t': 'Офлайн или BYOK',
@@ -1872,8 +1907,8 @@
           'footer.copy': '© 2026 KMLD MUSIC LAB · MacRay (macOS) и MacRay Mobile (iOS)'
         },
         en: {
-          metaTitle: 'MacRay v' + siteData.latestVersion + ' — Translator, Inline Selection Bar & Layout Switcher for macOS & iOS',
-          metaDesc: 'MacRay v' + siteData.latestVersion + ' (' + siteData.latestBuild + ') by KMLD MUSIC LAB: 120Hz Liquid Glass translator, floating inline bar (⌥⇧T), 3 tones, AI cascade + Apple Intelligence + Apple Offline, layout auto-switcher, and 0% BYOK markup.',
+          metaTitle: 'MacRay v' + downloadVersion + ' — Translator, Inline Selection Bar & Layout Switcher for macOS & iOS',
+          metaDesc: 'MacRay v' + downloadVersion + ' (' + downloadBuild + ') by KMLD MUSIC LAB: 120Hz Liquid Glass translator, floating inline bar (⌥⇧T), 3 tones, AI cascade + Apple Intelligence + Apple Offline, layout auto-switcher, and 0% BYOK markup.',
           'nav.platforms': 'Platforms',
           'nav.byok': 'Offline & BYOK',
           'nav.changelog': 'Changelog',
@@ -1884,12 +1919,12 @@
           'nav.download': 'Download .dmg',
           'hero.title': 'Instant Translation, Inline Bar & Smart Layout Switcher for Mac & iPhone',
           'hero.lead': 'A unified native app ecosystem built on shared MacRayCore: 120Hz two-column Liquid Glass translator (⌥T), non-activating floating inline selection bar (⌥⇧T), 3 calibrated tones, on-device keyboard layout auto-switching, and an AI cascade + Apple Intelligence + Apple Offline with 0% BYOK token markup.',
-          'hero.download': 'Download MacRay v' + siteData.latestVersion + ' (.dmg)',
+          'hero.download': 'Download MacRay v' + downloadVersion + ' (.dmg)',
           'hero.whatsNew': "What's New in v" + siteData.latestVersion,
           'hero.compare': 'macOS & iOS',
           'hero.chip1': 'Groq → Gemini → OpenRouter + Apple Intelligence',
           'hero.chip2': 'Floating Inline Bar ⌥⇧T & Replace ⌘↩',
-          'hero.chip3': 'Live EN · RU · TH UI without restart',
+          'hero.chip3': '16 live UI languages without restart',
           'hero.chip4': 'Zero telemetry & zero ads',
           'demo.tabTranslate': 'Translate + 3 Tones',
           'demo.hint': 'Try switching between the 3 tones, clean refinement chips, ⇄ swap, or Copy',
@@ -1921,7 +1956,7 @@
           'plat.macLi1': 'Floating Inline Bar (⌥⇧T): translate, switch tones, refine, verify back-translation, and Replace (⌘↩) directly in Mail, browsers, and messengers without losing focus.',
           'plat.macLi2': 'On-device keyboard layout auto-switching (CGEventTap + UCKeyTranslate) protecting code, active IME composition, and password fields + 5 clean global shortcuts.',
           'plat.macLi3': 'Groq → Gemini → OpenRouter cascade + on-device Apple Intelligence + Ollama + Apple Offline, with per-application tone memory.',
-          'plat.macLi4': '6 clean non-duplicated SettingsCard tabs and instant live EN / RU / TH interface switching.',
+          'plat.macLi4': '6 clean non-duplicated SettingsCard tabs and instant live switching across 16 UI languages.',
           'plat.iosBadge': 'iOS · iPhone (App Store)',
           'plat.iosTitle': 'MacRay Mobile for iOS',
           'plat.iosDesc': 'Native iPhone translator for messaging, travel, and live conversations, built on the same MacRayCore engine and Liquid Glass visual language.',
@@ -1990,7 +2025,7 @@
           'about.li3': 'Open macOS releases, factual changelog, and public issue tracking on GitHub.',
           'legal.tag': 'Legal Documentation',
           'legal.title': 'Privacy Policy & Terms of Use',
-          'legal.desc': 'Complete legal documents available in English, Russian, and Thai without mixed-language clutter.',
+          'legal.desc': 'Complete legal documents available in Russian and English without mixed-language clutter.',
           'legal.privTitle': 'Privacy Policy',
           'legal.privDesc': 'Covers zero analytics and ad trackers, Apple Keychain BYOK storage, on-device Apple Offline processing, and macOS/iOS permissions.',
           'legal.openPriv': 'Read Privacy Policy',
@@ -2001,7 +2036,7 @@
           'inst.title': 'Up and Running in One Minute',
           'inst.desc': 'MacRay for macOS requires an Apple Silicon Mac (arm64). MacRay Mobile runs on iPhone.',
           'inst.s1t': 'Install the DMG',
-          'inst.s1d': 'Download MacRay-v' + siteData.latestVersion + '.dmg from GitHub Releases and drag MacRay.app into Applications.',
+          'inst.s1d': 'Download MacRay-v' + downloadVersion + '.dmg from GitHub Releases and drag MacRay.app into Applications. Signed with Apple Development, without Apple notarization.',
           'inst.s2t': 'Grant Accessibility',
           'inst.s2d': 'Enable MacRay in System Settings → Accessibility for layout auto-switching and inline selection replace.',
           'inst.s3t': 'Offline or BYOK',
@@ -2021,157 +2056,6 @@
           'sup.faq3': 'How do I cancel MacRay Pro on iOS? In iPhone Settings → Apple ID → Subscriptions at least 24 hours before renewal.',
           'sup.faq4': 'How are App Store refunds handled? Directly by Apple at reportaproblem.apple.com.',
           'footer.copy': '© 2026 KMLD MUSIC LAB · MacRay (macOS) & MacRay Mobile (iOS)'
-        },
-        th: {
-          metaTitle: 'MacRay v' + siteData.latestVersion + ' — นักแปลภาษา แถบอินไลน์ และตัวสลับแป้นพิมพ์สำหรับ macOS และ iOS',
-          metaDesc: 'MacRay v' + siteData.latestVersion + ' (' + siteData.latestBuild + ') โดย KMLD MUSIC LAB: นักแปลภาษา Liquid Glass 120Hz แถบอินไลน์ (⌥⇧T) โทนคำแปล 3 รูปแบบ ลำดับ AI + Apple Intelligence + Apple Offline และสลับแป้นพิมพ์อัตโนมัติ',
-          'nav.platforms': 'แพลตฟอร์ม',
-          'nav.byok': 'ออฟไลน์ & BYOK',
-          'nav.changelog': 'บันทึกรีลีส',
-          'nav.about': 'เกี่ยวกับ',
-          'nav.legal': 'กฎหมาย',
-          'nav.install': 'ติดตั้ง',
-          'nav.support': 'คำถามที่พบบ่อย',
-          'nav.download': 'ดาวน์โหลด .dmg',
-          'hero.title': 'แปลภาษาทันใจ แถบอินไลน์ และสลับผังแป้นพิมพ์สำหรับ Mac และ iPhone',
-          'hero.lead': 'ระบบนิเวศแอปเนทีฟบนแกนกลาง MacRayCore ร่วมกัน: หน้าต่างแปลภาษาสองคอลัมน์ Liquid Glass 120Hz (⌥T) แถบลอยข้างข้อความที่เลือก (⌥⇧T) โทนคำแปล 3 รูปแบบ สลับผังแป้นพิมพ์ในเครื่อง และลำดับ AI + Apple Intelligence + Apple Offline โดยไม่บวกค่าโทเคน (0% BYOK markup)',
-          'hero.download': 'ดาวน์โหลด MacRay v' + siteData.latestVersion + ' (.dmg)',
-          'hero.whatsNew': 'มีอะไรใหม่ใน v' + siteData.latestVersion,
-          'hero.compare': 'macOS และ iOS',
-          'hero.chip1': 'Groq → Gemini → OpenRouter + Apple Intelligence',
-          'hero.chip2': 'แถบอินไลน์ ⌥⇧T และแทนที่ทันที ⌘↩',
-          'hero.chip3': 'สลับภาษาเมนู RU · EN · TH ทันที',
-          'hero.chip4': 'ไม่มีโฆษณาและไม่เก็บข้อมูล',
-          'demo.tabTranslate': 'แปลภาษา + 3 โทน',
-          'demo.hint': 'ลองสลับโทนคำแปลทั้ง 3 แบบ ปุ่มปรับแต่ง ปุ่มสลับ ⇄ หรือกด «คัดลอก»',
-          'demo.toneCasual': 'กันเอง',
-          'demo.toneNeutral': 'ปกติ',
-          'demo.tonePolite': 'สุภาพ',
-          'demo.refShorter': 'สั้นลง',
-          'demo.refSimpler': 'ง่ายขึ้น',
-          'demo.refSmarter': 'สละสลวย',
-          'demo.btnPaste': 'วาง',
-          'demo.btnTranslate': 'แปลภาษา',
-          'demo.btnCopy': 'คัดลอก',
-          'demo.btnCopied': 'คัดลอกแล้ว ✓',
-          'demo.btnReplace': 'แทนที่ ⌘↩',
-          'demo.leftSpell': '⌥T · ตรวจตัวสะกด macOS',
-          'demo.leftSwapped': '⇄ สลับทิศทางภาษาแล้ว',
-          'demo.leftAutoSwitch': '⚡ สลับผังแป้นพิมพ์หลังเคาะวรรค',
-          'demo.rightFixed': '✓ แก้ไขทันทีโดยไม่หน่วง',
-          'demo.toneBadge': '✦ Groq · โทน: ',
-          'demo.refBadge': '✦ Groq · ปรับแต่ง: ',
-          'demo.toastCopied': 'คัดลอกลงคลิปบอร์ดแล้ว',
-          'demo.toastPasted': 'วางข้อความจากคลิปบอร์ดแล้ว (เดโม)',
-          'demo.toastReplaced': 'แทนที่ข้อความที่เลือกในแอปปัจจุบันแล้ว (⌘↩)',
-          'plat.tag': 'แกนกลาง MacRayCore ร่วมกัน',
-          'plat.title': 'MacRay สำหรับ macOS และ MacRay Mobile สำหรับ iOS',
-          'plat.desc': 'สองแอปเนทีฟที่ใช้ระบบลำดับ AI โทนคำแปล 3 รูปแบบ การซิงค์พจนานุกรมและคีย์ผ่าน iCloud และดีไซน์ Liquid Glass ร่วมกัน',
-          'plat.macTitle': 'MacRay สำหรับ macOS (Apple Silicon)',
-          'plat.macDesc': 'ผู้ช่วยบนแถบเมนูพร้อมไอคอนเวกเตอร์คมชัด แถบอินไลน์ข้างข้อความที่เลือก (⌥⇧T) หน้าต่าง 120Hz และระบบสลับแป้นพิมพ์ในเครื่อง',
-          'plat.macLi1': 'แถบอินไลน์ลอยตัว (⌥⇧T): แปล เลือกโทน ปรับแต่ง ตรวจความหมายย้อนกลับ และแทนที่ (⌘↩) ใน Mail เบราว์เซอร์ และแอปแชตโดยไม่แย่งโฟกัส',
-          'plat.macLi2': 'สลับผังแป้นพิมพ์อัตโนมัติในเครื่อง (CGEventTap + UCKeyTranslate) ปกป้องโค้ด การพิมพ์ IME และช่องรหัสผ่าน พร้อมคีย์ลัดหลัก 5 ชุด',
-          'plat.macLi3': 'ลำดับ Groq → Gemini → OpenRouter + Apple Intelligence ในเครื่อง + Ollama + Apple Offline พร้อมจดจำโทนแยกตามแอป',
-          'plat.macLi4': 'หน้าตั้งค่า SettingsCard 6 หมวดไร้ส่วนซ้ำซ้อน และสลับภาษาเมนู RU / EN / TH ได้ทันที',
-          'plat.iosBadge': 'iOS · iPhone (App Store)',
-          'plat.iosTitle': 'MacRay Mobile สำหรับ iOS',
-          'plat.iosDesc': 'นักแปลภาษาบน iPhone สำหรับการแชต การเดินทาง และการสนทนาจริง พัฒนาบนแกน MacRayCore เดียวกัน',
-          'plat.iosLi1': 'โทนคำแปล 3 รูปแบบตรงกัน (กันเอง / ปกติ / สุภาพ) ปุ่มปรับแต่งด่วน และการตรวจคำแปลย้อนกลับ',
-          'plat.iosLi2': 'โหมดสนทนาด้วยเสียงสองทางสำหรับการพูดคุยโต้ตอบแบบเรียลไทม์',
-          'plat.iosLi3': 'Share Extension แปลข้อความที่เลือกจากทุกแอป พร้อมวิดเจ็ตและปุ่มลัดใน Control Center',
-          'plat.iosLi4': 'ซิงค์พจนานุกรม (LWW) ประวัติ โทน API Key ใน iCloud Keychain และสถานะ MacRay Pro ร่วมกับ Mac',
-          'pro.tag': 'ระบบนิเวศและการเข้าถึง',
-          'pro.title': 'เชื่อมต่อ Mac + iPhone อย่างโปร่งใสโดยไม่บวกค่าโทเคน 0%',
-          'pro.desc': 'MacRay สำหรับ macOS เปิดให้ดาวน์โหลดฟรีแบบโอเพนซอร์สผ่าน GitHub Releases (.dmg) ส่วนบน MacRay Mobile สำหรับ iOS การแปลออฟไลน์ใช้งานได้ฟรี และการสมัคร MacRay Pro ใน App Store จะปลดล็อกฟีเจอร์ขั้นสูงบนมือถือพร้อมซิงค์สถานะ Pro ผ่าน Apple ID และ CloudKit',
-          'pro.c1': 'CKSyncEngine + พจนานุกรม LWW',
-          'pro.c2': 'ซิงค์คีย์ผ่าน iCloud Keychain',
-          'pro.c3': 'รองรับ Apple Family Sharing',
-          'pro.c4': 'ค่าธรรมเนียมโทเคน 0%',
-          'pro.boxTitle': 'เงื่อนไข App Store ที่โปร่งใส',
-          'pro.box1': '• แสดงราคาสกุลเงินท้องถิ่นชัดเจนก่อนยืนยันการซื้อ',
-          'pro.box2': '• ยกเลิกการต่ออายุอัตโนมัติได้ตลอดเวลาอย่างน้อย 24 ชม. ก่อนครบรอบในการตั้งค่า Apple ID',
-          'pro.box3': '• การกู้คืนการซื้อและขอคืนเงินดำเนินการโดย Apple โดยตรง',
-          'tbl.colFeature': 'ความสามารถ',
-          'tbl.r1f': 'ช่องทางดาวน์โหลด',
-          'tbl.r1m': 'โอเพนซอร์สฟรี (.dmg บน GitHub)',
-          'tbl.r1i': 'App Store (ออฟไลน์ฟรี + MacRay Pro)',
-          'tbl.r2f': 'แปลออฟไลน์และ AI ในเครื่อง',
-          'tbl.r2m': '✓ Apple Offline + Apple Intelligence ในเครื่อง',
-          'tbl.r2i': '✓ Apple Offline + Apple Intelligence ในเครื่อง',
-          'tbl.r3f': 'ลำดับคลาวด์ BYOK (ไม่บวกค่าโทเคน)',
-          'tbl.r4f': 'โทนและการปรับแต่งคำแปล',
-          'tbl.r4m': '✓ 3 โทน + 3 ปุ่มปรับแต่ง + จำโทนตามแอป',
-          'tbl.r4i': '✓ 3 โทน + 3 ปุ่มปรับแต่ง + แปลย้อนกลับ',
-          'tbl.r5f': 'จุดเด่นเฉพาะแพลตฟอร์ม',
-          'tbl.r5m': 'แถบอินไลน์ ⌥⇧T, แทนที่ ⌘↩, สลับแป้นพิมพ์ CGEventTap, 5 คีย์ลัด',
-          'tbl.r5i': 'โหมดสนทนาเสียงสองทาง, Share Extension, วิดเจ็ต',
-          'byok.tag': 'สถาปัตยกรรมเพื่อความเป็นส่วนตัว',
-          'byok.title': 'โหมดออฟไลน์ในเครื่องและคีย์ BYOK โดยตรงไม่ผ่านตัวกลาง',
-          'byok.desc': 'MacRay ไม่ขายต่อโทเคนและไม่ส่งข้อความของคุณผ่านเซิร์ฟเวอร์ตัวกลาง เลือกแปลในเครื่อง 100% หรือเชื่อมต่อ API Key ของคุณโดยตรง',
-          'byok.offTitle': 'Apple Offline และ Apple Intelligence บนอุปกรณ์',
-          'byok.offDesc': 'Apple Translation และ Apple Intelligence (FoundationModels) ประมวลผลบนชิป Apple Silicon โดยตรงโดยไม่ต้องใช้คีย์หรือคลาวด์',
-          'byok.offLi1': 'ใช้งานได้บนเครื่องบิน ขณะโรมมิ่ง หรือเมื่อไม่มีอินเทอร์เน็ต',
-          'byok.offLi2': 'เป็นระบบสำรองอัตโนมัติทันทีเมื่อคลาวด์ติดขีดจำกัด API',
-          'byok.offLi3': 'รักษาย่อหน้าและการขึ้นบรรทัดใหม่ในข้อความยาวอย่างแม่นยำ',
-          'byok.keyTitle': 'ลำดับผู้ให้บริการ BYOK ค่าธรรมเนียม 0%',
-          'byok.keyDesc': 'เชื่อมต่อ API Key ฟรีหรือคีย์ส่วนตัวได้โดยตรง เมื่อติด HTTP 429 หรือหมดเวลา ระบบจะสลับไปยังผู้ให้บริการถัดไปอัตโนมัติ',
-          'byok.keyLi1': 'เข้ารหัสและจัดเก็บคีย์ไว้ใน Apple Keychain บนอุปกรณ์ของคุณเท่านั้น',
-          'byok.keyLi2': 'ส่งคำขอ HTTPS จากเครื่องของคุณไปยังผู้ให้บริการที่เลือกโดยตรง',
-          'byok.c1Title': 'ไร้โฆษณาและตัวติดตาม',
-          'byok.c1Desc': 'PrivacyInfo.xcprivacy ระบุ NSPrivacyTracking = false และไม่เก็บข้อมูลส่วนตัวใดๆ',
-          'byok.c2Title': 'ปกป้องรหัสผ่านและ IME',
-          'byok.c2Desc': 'หยุดสลับแป้นพิมพ์และปิดแถบอินไลน์อัตโนมัติในช่องรหัสผ่านและขณะพิมพ์ IME',
-          'byok.c3Title': 'ล็อกเทคนิคไร้ข้อความส่วนตัว',
-          'byok.c3Desc': 'ไฟล์ macray.log บันทึกเฉพาะค่าทางเทคนิคและซ่อนโทเคนหรือคีย์ทั้งหมด',
-          'chg.tag': 'ข้อมูลเวอร์ชันแหล่งเดียว',
-          'chg.title': 'ประวัติการอัปเดต MacRay',
-          'chg.desc': 'รายการเปลี่ยนแปลงจริงที่ซิงค์ตรงกันระหว่างแอป CHANGELOG.md และ docs/changelog.json',
-          'chg.showAll': 'แสดงทุกเวอร์ชัน',
-          'chg.collapse': 'ย่อเวอร์ชันก่อนหน้า',
-          'chg.allGitHub': 'ดูรีลีสทั้งหมดบน GitHub ↗',
-          'chg.buildWord': 'บิลด์',
-          'about.tag': 'สตูดิโอและทีมพัฒนา',
-          'about.title': 'เกี่ยวกับโปรเจกต์ — KMLD MUSIC LAB',
-          'about.desc': 'MacRay พัฒนาโดยสตูดิโออิสระ KMLD MUSIC LAB เพื่อเป็นเครื่องมือจัดการภาษาที่รวดเร็ว สะอาดตา และเคารพความเป็นส่วนตัวบน Mac และ iPhone',
-          'about.role': 'ผู้พัฒนาระบบนิเวศ MacRay · macOS และ iOS',
-          'about.cardTitle': 'วิศวกรรมเนทีฟที่เรียบง่ายไร้สิ่งรบกวน',
-          'about.cardDesc': 'นักแปลภาษาและตัวแก้ผังแป้นพิมพ์ควรตอบสนองทันที ไม่แย่งโฟกัสหน้าต่าง และไม่เก็บค่าหัวคิวโทเคน ทั้งสองแอปพัฒนาด้วย Swift 6, SwiftUI และ AppKit บนแกนกลาง MacRayCore',
-          'about.li1': 'ความลื่นไหลระดับ 120Hz ProMotion พร้อมธีมสว่างนุ่มตา (#F2F4F9) และธีมมืด (#161822)',
-          'about.li2': 'เป็นส่วนตัวตั้งแต่เริ่มต้น: จัดเก็บคีย์ใน Apple Keychain ประมวลผลแป้นพิมพ์ในเครื่อง และไร้การติดตาม',
-          'about.li3': 'เผยแพร่รีลีส macOS แบบเปิดเผย พร้อมรับฟังข้อเสนอแนะผ่าน GitHub',
-          'legal.tag': 'เอกสารทางกฎหมาย',
-          'legal.title': 'นโยบายความเป็นส่วนตัวและข้อกำหนดการใช้งาน',
-          'legal.desc': 'เอกสารฉบับสมบูรณ์ในภาษาไทย อังกฤษ และรัสเซีย โดยไม่ปะปนหลายภาษาในหน้าเดียว',
-          'legal.privTitle': 'นโยบายความเป็นส่วนตัว',
-          'legal.privDesc': 'อธิบายการไม่ใช้ตัวติดตาม การเก็บคีย์ BYOK ใน Apple Keychain การแปลออฟไลน์ในเครื่อง และสิทธิ์ของระบบบน macOS และ iOS',
-          'legal.openPriv': 'อ่านนโยบายความเป็นส่วนตัว',
-          'legal.termsTitle': 'ข้อกำหนดการใช้งาน',
-          'legal.termsDesc': 'ข้อกำหนดของ MacRay บน macOS และ MacRay Mobile บน iOS เงื่อนไขสมาชิก MacRay Pro การยกเลิกล่วงหน้า 24 ชั่วโมง และการใช้คีย์ BYOK',
-          'legal.openTerms': 'อ่านข้อกำหนดการใช้งาน',
-          'inst.tag': 'เริ่มต้นอย่างรวดเร็ว',
-          'inst.title': 'ติดตั้งและพร้อมใช้งานใน 1 นาที',
-          'inst.desc': 'MacRay สำหรับ macOS รองรับ Mac ชิป Apple Silicon (arm64) ส่วน MacRay Mobile รองรับ iPhone',
-          'inst.s1t': 'ติดตั้งไฟล์ DMG',
-          'inst.s1d': 'ดาวน์โหลด MacRay-v' + siteData.latestVersion + '.dmg จาก GitHub Releases แล้วลาก MacRay.app เข้าโฟลเดอร์ Applications',
-          'inst.s2t': 'เปิดสิทธิ์การเข้าถึง',
-          'inst.s2d': 'เปิดอนุญาต MacRay ใน System Settings → Accessibility เพื่อสลับแป้นพิมพ์และแทนที่ข้อความที่เลือก',
-          'inst.s3t': 'ออฟไลน์หรือ BYOK',
-          'inst.s3d': 'เริ่มแปลออฟไลน์ได้ทันทีด้วย Apple Offline / Apple Intelligence หรือเพิ่มคีย์ Groq, Gemini, OpenRouter',
-          'inst.s4t': 'คีย์ลัดหลักที่ใช้บ่อย',
-          'inst.s4d': 'กด ⌥T เปิดหน้าต่างหลัก กด ⌥⇧T เปิดแถบอินไลน์ข้างข้อความที่เลือก หรือ ⌥Space แก้คำที่พิมพ์ผิดผังแป้นพิมพ์',
-          'sup.tag': 'ฝ่ายสนับสนุนและคำถามที่พบบ่อย',
-          'sup.title': 'ความช่วยเหลือ การวินิจฉัย และข้อเสนอแนะ',
-          'sup.desc': 'แจ้งปัญหาหรือเสนอแนะฟีเจอร์สำหรับ MacRay ทั้งบน macOS และ iOS ได้ผ่าน GitHub Issues',
-          'sup.trackerTitle': 'ช่องทางสนับสนุนทางการ — GitHub Issues',
-          'sup.trackerDesc': 'สามารถแนบรายงานเทคนิคแบบไม่ระบุตัวตนจากเมนู «การตั้งค่า → ล็อกและซิงค์ → คัดลอกรายงาน» (ไม่มีข้อความหรือ API Key ของคุณ)',
-          'sup.openIssues': 'เปิด GitHub Issues ↗',
-          'sup.openRepo': 'ซอร์สโค้ดบน GitHub ↗',
-          'sup.faqTitle': 'คำถามที่พบบ่อย',
-          'sup.faq1': 'ต้องมี API Key ก่อนเริ่มใช้งานหรือไม่? ไม่ต้อง — Apple Offline และ Apple Intelligence ในเครื่องใช้งานได้ฟรีทันที',
-          'sup.faq2': 'คีย์ BYOK ถูกเก็บไว้ที่ไหน? เก็บไว้ใน Apple Keychain บนอุปกรณ์ของคุณเท่านั้น',
-          'sup.faq3': 'ยกเลิกสมาชิก MacRay Pro บน iOS อย่างไร? ไปที่ การตั้งค่า iPhone → Apple ID → การสมัครสมาชิก อย่างน้อย 24 ชั่วโมงก่อนครบรอบ',
-          'sup.faq4': 'ขอคืนเงินใน App Store ได้ที่ไหน? ดำเนินการผ่าน Apple โดยตรงที่ reportaproblem.apple.com',
-          'footer.copy': '© 2026 KMLD MUSIC LAB · MacRay (macOS) และ MacRay Mobile (iOS)'
         }
       };
 
@@ -2239,7 +2123,7 @@
         for (var s = 0; s < sections.length; s++) secObserver.observe(sections[s]);
       }
 
-      // 3. Dynamic Changelog Renderer (Trilingual from docs/changelog-data.js)
+      // 3. Dynamic Changelog Renderer (Bilingual RU / EN from docs/changelog-data.js)
       var listEl = document.getElementById('changelogList');
       var toggleOlderBtn = document.getElementById('toggleOlderReleasesBtn');
 
@@ -2331,11 +2215,13 @@
         });
       }
 
-      // 4. Interactive Translator Demo (3 Tones + 3 Clean Chips)
+      // 4. Interactive Translator Demo (RU ↔ EN, 3 Tones + 3 Clean Chips)
       var demoSourceEl = document.getElementById('demoSourceText');
       var demoOutputEl = document.getElementById('demoOutputText');
       var leftLangEl = document.getElementById('leftLangActive');
+      var leftLangSecondEl = document.getElementById('leftLangSecond');
       var rightLangEl = document.getElementById('rightLangActive');
+      var rightLangSecondEl = document.getElementById('rightLangSecond');
       var leftBadgeEl = document.getElementById('demoLeftBadge');
       var rightBadgeEl = document.getElementById('demoRightBadge');
       var swapBtn = document.getElementById('demoSwapBtn');
@@ -2351,30 +2237,30 @@
 
       var toneOutputs = {
         casual: {
-          th: 'หวัดดี! วันนี้ทุกอย่างลื่นไหล สบายและไวมากเลย',
+          en: "Hey! Everything's running super smoothly and fast today.",
           ru: 'Привет! Сегодня всё летает — удобно и супер быстро.'
         },
         neutral: {
-          th: 'สวัสดี! วันนี้ทุกอย่างทำงานได้อย่างสะดวกสบายและรวดเร็วมาก',
+          en: 'Hi! Everything is working comfortably and very fast today.',
           ru: 'Привет! Сегодня всё работает комфортно и очень быстро.'
         },
         polite: {
-          th: 'สวัสดีครับ วันนี้ทุกอย่างทำงานได้อย่างราบรื่น สะดวกสบาย และรวดเร็วมากครับ',
+          en: 'Hello! Everything is operating smoothly, comfortably, and promptly today.',
           ru: 'Здравствуйте! Сегодня всё работает максимально комфортно и оперативно.'
         }
       };
 
       var refineOutputs = {
         shorter: {
-          th: 'สวัสดี! วันนี้ทุกอย่างลื่นและเร็วมาก',
+          en: 'Hi! Everything runs fast and smoothly today.',
           ru: 'Привет! Всё работает быстро и удобно.'
         },
         simpler: {
-          th: 'สวัสดี! วันนี้ทุกอย่างใช้ดีและเร็วมาก',
+          en: 'Hi! Everything works great and fast today.',
           ru: 'Привет! Всё работает легко и быстро.'
         },
         fix: {
-          th: 'สวัสดีครับ! วันนี้ทุกอย่างทำงานได้อย่างราบรื่นและรวดเร็วมาก',
+          en: 'Hello! Everything is running seamlessly and quickly today.',
           ru: 'Привет! Сегодня всё работает безупречно комфортно и быстро.'
         }
       };
@@ -2389,13 +2275,15 @@
 
         if (activeDemoKey !== 'translate') {
           var examples = {
-            short: { converted: 'Ну', rest: ' как тебе обновлённый MacRay?', out: 'เป็นไงบ้าง MacRay เวอร์ชันใหม่?' },
-            shortPunct: { converted: 'ну,', rest: ' теперь пунктуация на месте!', out: 'เอาล่ะ ตอนนี้เครื่องหมายวรรคตอนถูกต้องแล้ว!' },
-            punct: { converted: 'будет', rest: ' работать быстро и плавно!', out: 'จะทำงานได้อย่างรวดเร็วและลื่นไหล!' }
+            short: { converted: 'Ну', rest: ' как тебе обновлённый MacRay?', out: 'So, how do you like the updated MacRay?' },
+            shortPunct: { converted: 'ну,', rest: ' теперь пунктуация на месте!', out: 'Well, the punctuation is right in place now!' },
+            punct: { converted: 'будет', rest: ' работать быстро и плавно!', out: 'It will run fast and smoothly!' }
           };
           var ex = examples[activeDemoKey] || examples.short;
           leftLangEl.textContent = 'EN → RU';
-          rightLangEl.textContent = 'ไทย';
+          if (leftLangSecondEl) leftLangSecondEl.textContent = 'English';
+          rightLangEl.textContent = 'English';
+          if (rightLangSecondEl) rightLangSecondEl.textContent = 'Русский';
           leftBadgeEl.textContent = tr('demo.leftAutoSwitch');
           rightBadgeEl.className = 'engine-pill green';
           rightBadgeEl.textContent = tr('demo.rightFixed');
@@ -2415,15 +2303,19 @@
 
         if (!isSwapped) {
           leftLangEl.textContent = 'Auto · RU';
-          rightLangEl.textContent = 'ไทย';
+          if (leftLangSecondEl) leftLangSecondEl.textContent = 'English';
+          rightLangEl.textContent = 'English';
+          if (rightLangSecondEl) rightLangSecondEl.textContent = 'Русский';
           leftBadgeEl.textContent = tr('demo.leftSpell');
           demoSourceEl.textContent = 'Привет! Сегодня всё работает комфортно и быстро.';
-          demoOutputEl.textContent = pack.th;
+          demoOutputEl.textContent = pack.en;
         } else {
-          leftLangEl.textContent = 'ไทย';
+          leftLangEl.textContent = 'English';
+          if (leftLangSecondEl) leftLangSecondEl.textContent = 'Русский';
           rightLangEl.textContent = 'Русский';
+          if (rightLangSecondEl) rightLangSecondEl.textContent = 'English';
           leftBadgeEl.textContent = tr('demo.leftSwapped');
-          demoSourceEl.textContent = 'สวัสดี! วันนี้ทุกอย่างทำงานได้อย่างสะดวกสบายและรวดเร็วมาก';
+          demoSourceEl.textContent = 'Hi! Everything is working comfortably and very fast today.';
           demoOutputEl.textContent = pack.ru;
         }
 
@@ -2518,10 +2410,10 @@
         }, 1500);
       });
 
-      // 5. Instant Client-Side RU / EN / TH Localization & Version Wiring
+      // 5. Instant Client-Side RU / EN Localization (Auto-Detected by Browser/OS + localStorage) & Version Wiring
       function applyVersionBindings() {
-        var ver = siteData.latestVersion || '2.4.0';
-        var bld = siteData.latestBuild || '49';
+        var ver = downloadVersion || '2.4.1';
+        var bld = downloadBuild || '50';
         var dlURL = siteData.macOSDownloadURL || ('https://github.com/KingKemal/MacRay/releases/download/v' + ver + '/MacRay-v' + ver + '.dmg');
 
         var eyebrow = document.getElementById('heroVersionEyebrow');
@@ -2536,26 +2428,38 @@
         if (navDlBtn) navDlBtn.setAttribute('href', dlURL);
       }
 
-      function detectInitialLanguage() {
-        var params = new URLSearchParams(window.location.search);
-        var q = (params.get('lang') || '').toLowerCase();
-        if (q === 'ru' || q === 'en' || q === 'th') return q;
-        try {
-          var saved = localStorage.getItem('macray-lang');
-          if (saved === 'ru' || saved === 'en' || saved === 'th') return saved;
-        } catch (e) {}
-        var langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || 'en'];
+      function detectBrowserLanguage() {
+        var langs = (navigator.languages && navigator.languages.length)
+          ? navigator.languages
+          : [navigator.language || navigator.userLanguage || 'en'];
         for (var i = 0; i < langs.length; i++) {
           var code = String(langs[i] || '').toLowerCase();
           if (code.indexOf('ru') === 0) return 'ru';
-          if (code.indexOf('th') === 0) return 'th';
           if (code.indexOf('en') === 0) return 'en';
         }
         return 'en';
       }
 
-      function setLanguage(code) {
-        currentLang = (code === 'ru' || code === 'th') ? code : 'en';
+      function readSavedLanguage() {
+        try {
+          var saved = localStorage.getItem('macray-lang');
+          if (saved === 'ru' || saved === 'en') return saved;
+          if (saved) localStorage.removeItem('macray-lang');
+        } catch (e) {}
+        return null;
+      }
+
+      function detectInitialLanguage() {
+        var params = new URLSearchParams(window.location.search);
+        var q = (params.get('lang') || '').toLowerCase();
+        if (q === 'ru' || q === 'en') return q;
+        var saved = readSavedLanguage();
+        if (saved) return saved;
+        return detectBrowserLanguage();
+      }
+
+      function setLanguage(code, persist) {
+        currentLang = (code === 'ru') ? 'ru' : 'en';
         root.lang = currentLang;
 
         var pack = I18N[currentLang] || I18N.en;
@@ -2574,7 +2478,9 @@
 
         var langBtns = document.querySelectorAll('[data-lang-btn]');
         for (var b = 0; b < langBtns.length; b++) {
-          langBtns[b].classList.toggle('active', langBtns[b].getAttribute('data-lang-btn') === currentLang);
+          var isActive = langBtns[b].getAttribute('data-lang-btn') === currentLang;
+          langBtns[b].classList.toggle('active', isActive);
+          langBtns[b].setAttribute('aria-pressed', isActive ? 'true' : 'false');
         }
 
         var privHref = 'privacy.html?lang=' + currentLang;
@@ -2588,7 +2494,16 @@
         if (footPriv) footPriv.setAttribute('href', privHref);
         if (footTerms) footTerms.setAttribute('href', termsHref);
 
-        try { localStorage.setItem('macray-lang', currentLang); } catch (e) {}
+        if (persist) {
+          try { localStorage.setItem('macray-lang', currentLang); } catch (e) {}
+          try {
+            var url = new URL(window.location.href);
+            if (url.searchParams.has('lang')) {
+              url.searchParams.set('lang', currentLang);
+              window.history.replaceState(null, '', url.toString());
+            }
+          } catch (e) {}
+        }
 
         applyVersionBindings();
         renderChangelog();
@@ -2598,11 +2513,17 @@
       var langButtons = document.querySelectorAll('[data-lang-btn]');
       for (var lb = 0; lb < langButtons.length; lb++) {
         langButtons[lb].addEventListener('click', function () {
-          setLanguage(this.getAttribute('data-lang-btn'));
+          setLanguage(this.getAttribute('data-lang-btn'), true);
         });
       }
 
-      setLanguage(detectInitialLanguage());
+      window.addEventListener('languagechange', function () {
+        if (!readSavedLanguage()) {
+          setLanguage(detectBrowserLanguage(), false);
+        }
+      });
+
+      setLanguage(detectInitialLanguage(), false);
     })();
   </script>
 </body>
