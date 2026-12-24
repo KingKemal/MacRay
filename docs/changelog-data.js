@@ -1,16 +1,44 @@
 /**
- * Auto-synchronized with docs/changelog.json (v2.4.2 build 51).
+ * Auto-synchronized with docs/changelog.json (v2.4.3 build 52).
  * Single source of truth for the MacRay bilingual (RU / EN) website changelog & download metadata.
  */
 window.MACRAY_SITE_DATA = {
-  "latestVersion": "2.4.2",
-  "downloadVersion": "2.4.2",
-  "downloadBuild": "51",
-  "latestBuild": "51",
+  "latestVersion": "2.4.3",
+  "downloadVersion": "2.4.3",
+  "downloadBuild": "52",
+  "latestBuild": "52",
   "latestDate": "2026-12-24",
-  "macOSDownloadURL": "https://github.com/KingKemal/MacRay/releases/download/v2.4.2/MacRay-v2.4.2.dmg",
+  "macOSDownloadURL": "https://github.com/KingKemal/MacRay/releases/download/v2.4.3/MacRay-v2.4.3.dmg",
   "releasesURL": "https://github.com/KingKemal/MacRay/releases",
   "releases": [
+    {
+      "version": "2.4.3",
+      "build": "52",
+      "date": "2026-12-24",
+      "tags": [
+        "macOS arm64",
+        "Keyboard",
+        "Gemini"
+      ],
+      "i18n": {
+        "ru": {
+          "badge": "Актуальный релиз",
+          "title": "Исправление сбоя при вводе текста",
+          "highlights": [
+            "Исправлен сбой MacRay при вводе текста. Приложение теперь проверяет текущую раскладку клавиатуры в главной очереди macOS.",
+            "Переводчик собирает ответ Gemini из всех видимых частей, сохраняя пробелы между ними."
+          ]
+        },
+        "en": {
+          "badge": "Latest Release",
+          "title": "Fix for a crash while typing",
+          "highlights": [
+            "Fixed a crash while typing. MacRay now checks the active keyboard layout on the macOS main queue.",
+            "Gemini translations now include all visible parts of the response and preserve spaces between them."
+          ]
+        }
+      }
+    },
     {
       "version": "2.4.2",
       "build": "51",
@@ -21,7 +49,7 @@ window.MACRAY_SITE_DATA = {
       ],
       "i18n": {
         "ru": {
-          "badge": "Актуальный релиз",
+          "badge": "2.4.2",
           "title": "Разворачивание окна перевода",
           "highlights": [
             "Исправлен сбой при нажатии «Развернуть» и при переходе из всплывающего окна в отдельное окно перевода.",
@@ -30,7 +58,7 @@ window.MACRAY_SITE_DATA = {
           ]
         },
         "en": {
-          "badge": "Latest Release",
+          "badge": "2.4.2",
           "title": "Translator window expansion",
           "highlights": [
             "Fixed a crash when expanding the translator from the menu bar into a separate window.",
