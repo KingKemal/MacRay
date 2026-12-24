@@ -7,14 +7,14 @@ window.MACRAY_SITE_DATA = {
   "downloadVersion": "2.4.2",
   "downloadBuild": "51",
   "latestBuild": "51",
-  "latestDate": "2026-12-23",
+  "latestDate": "2026-12-24",
   "macOSDownloadURL": "https://github.com/KingKemal/MacRay/releases/download/v2.4.2/MacRay-v2.4.2.dmg",
   "releasesURL": "https://github.com/KingKemal/MacRay/releases",
   "releases": [
     {
       "version": "2.4.2",
       "build": "51",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "tags": [
         "macOS arm64",
         "AppKit"
@@ -25,7 +25,8 @@ window.MACRAY_SITE_DATA = {
           "title": "Разворачивание окна перевода",
           "highlights": [
             "Исправлен сбой при нажатии «Развернуть» и при переходе из всплывающего окна в отдельное окно перевода.",
-            "При возврате к компактному виду MacRay восстанавливает размер окна без повторного пересчёта его рамки во время изменения размера."
+            "При возврате к компактному виду MacRay восстанавливает размер окна без повторного пересчёта его рамки во время изменения размера.",
+            "Панель стилей больше не читает ключи из связки ключей при каждой перерисовке окна."
           ]
         },
         "en": {
@@ -33,7 +34,8 @@ window.MACRAY_SITE_DATA = {
           "title": "Translator window expansion",
           "highlights": [
             "Fixed a crash when expanding the translator from the menu bar into a separate window.",
-            "Returning to compact mode restores the previous window size without nested frame changes."
+            "Returning to compact mode restores the previous window size without nested frame changes.",
+            "The style toolbar no longer reads credentials from Keychain on each redraw."
           ]
         }
       }
