@@ -2,6 +2,16 @@
 
 All notable changes to **MacRay** are documented in this file (synchronized with `AppUpdateConfig.swift` and `docs/changelog.json`).
 
+## [2.4.3] (52) — 2026-12-24
+
+### Изменения (RU)
+- Исправлен сбой MacRay при вводе текста. Приложение теперь проверяет текущую раскладку клавиатуры в главной очереди macOS.
+- Переводчик собирает ответ Gemini из всех видимых частей, сохраняя пробелы между ними.
+
+### Changes (EN)
+- Fixed a crash while typing. MacRay now checks the active keyboard layout on the macOS main queue.
+- Gemini translations now include all visible parts of the response and preserve spaces between them.
+
 ## [2.4.2] (51) — 2026-12-24
 
 ### Изменения (RU)
